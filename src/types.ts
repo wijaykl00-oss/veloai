@@ -209,7 +209,7 @@ export interface AdminAuditLog {
   id: string;
   orderId: string;
   orderNumber: string;
-  action: 'APPROVE' | 'REJECT' | 'LOGIN' | 'STATUS_UPDATE' | 'PRODUCT_UPDATE' | 'DELETE';
+  action: 'APPROVE' | 'REJECT' | 'LOGIN' | 'STATUS_UPDATE' | 'DELETE' | 'PURGE';
   adminId: string;
   adminUsername: string;
   reason?: string;

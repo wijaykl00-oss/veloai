@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   ShieldCheck,
   Activity,
-  Package,
   LogOut,
   RefreshCw,
   Lock,
@@ -12,13 +11,10 @@ import {
   AlertTriangle,
   Users,
 } from 'lucide-react';
-import { Order, Product } from '../types';
+import { Order } from '../types';
 import { AdminTransactionMonitor, AdminTransactionStats } from './admin/AdminTransactionMonitor';
-import { AdminProductEditor } from './admin/AdminProductEditor';
 
 const ADMIN_TOKEN_STORAGE_KEY = 'buybits_admin_session_token';
-
-type AdminMenuTab = 'TRANSACTIONS' | 'PRODUCTS';
 
 interface AdminUser {
   id: string;
@@ -42,7 +38,6 @@ export const AdminDashboardPage: React.FC = () => {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-  const [activeMenu, setActiveMenu] = useState<AdminMenuTab>('TRANSACTIONS');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [orders, setOrders] = useState<Order[]>([]);
@@ -50,9 +45,6 @@ export const AdminDashboardPage: React.FC = () => {
   const [visitorCount, setVisitorCount] = useState<number>(0);
   const [storageMode, setStorageMode] = useState<'REMOTE_KV' | 'LOCAL_DISK' | 'EPHEMERAL_TMP' | null>(null);
   const [ordersLoading, setOrdersLoading] = useState(false);
-
-  const [adminProducts, setAdminProducts] = useState<Product[]>([]);
-  const [productsLoading, setProductsLoading] = useState(false);
 
   const [dataError, setDataError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
@@ -74,7 +66,6 @@ export const AdminDashboardPage: React.FC = () => {
     }
     setAdminUser(null);
     setOrders([]);
-    setAdminProducts([]);
     setStats(DEFAULT_STATS);
     setVisitorCount(0);
   }, []);
@@ -163,21 +154,6 @@ export const AdminDashboardPage: React.FC = () => {
     }
   }, [adminUser, requestAdminJson]);
 
-  const fetchProducts = useCallback(async () => {
-    if (!adminUser) return;
-    setProductsLoading(true);
-    setDataError(null);
-    try {
-      const data = await requestAdminJson<{ products: Product[] }>('/api/admin/products');
-      if (!data) return;
-      setAdminProducts(Array.isArray(data.products) ? data.products : []);
-    } catch (err: any) {
-      setDataError(err?.message || 'Gagal memuat katalog produk.');
-    } finally {
-      setProductsLoading(false);
-    }
-  }, [adminUser, requestAdminJson]);
-
   useEffect(() => {
     verifySession();
   }, [verifySession]);
@@ -185,7 +161,6 @@ export const AdminDashboardPage: React.FC = () => {
   useEffect(() => {
     if (!adminUser) return;
     fetchOrders();
-    fetchProducts();
 
     const timer = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
@@ -204,7 +179,7 @@ export const AdminDashboardPage: React.FC = () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [adminUser, fetchOrders, fetchProducts]);
+  }, [adminUser, fetchOrders]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -297,42 +272,26 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
-  const handleSaveProduct = async (
-    productId: string,
-    payload: {
-      name: string;
-      description: string;
-      priceIdr: number;
-      originalPriceIdr: number;
-      imageUrl: string;
-      isBestSeller: boolean;
-      bestSellerBadgeText: string;
-      isFlashSaleBadge: boolean;
-      flashSaleBadgeText: string;
-      isActive: boolean;
-    }
-  ) => {
+  const handlePurgeOrders = async () => {
     setFeedback(null);
     try {
-      const data = await requestAdminJson<{ message?: string; product?: Product }>(
-        `/api/admin/products/${encodeURIComponent(productId)}`,
-        {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        }
-      );
+      const data = await requestAdminJson<{ message?: string }>('/api/admin/orders/purge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmation: 'PULIHKAN_RIWAYAT_BERSIH' }),
+      });
       if (!data) return;
       setFeedback({
         type: 'success',
-        message: data.message || 'Perubahan produk berhasil disimpan ke database.',
+        message: data.message || 'Riwayat transaksi berhasil dibersihkan.',
       });
-      await fetchProducts();
+      await fetchOrders();
     } catch (err: any) {
       setFeedback({
         type: 'error',
-        message: err?.message || 'Gagal menyimpan perubahan produk.',
+        message: err?.message || 'Gagal membersihkan riwayat transaksi.',
       });
+      await fetchOrders();
     }
   };
 
@@ -468,34 +427,11 @@ export const AdminDashboardPage: React.FC = () => {
           <nav className="space-y-1.5">
             <button
               type="button"
-              onClick={() => {
-                setActiveMenu('TRANSACTIONS');
-                setMobileSidebarOpen(false);
-              }}
-              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
-                activeMenu === 'TRANSACTIONS'
-                  ? 'bg-slate-900 text-white shadow-xs'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
+              onClick={() => setMobileSidebarOpen(false)}
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer bg-slate-900 text-white shadow-xs"
             >
               <Activity className="w-4 h-4 shrink-0" />
-              <span>Monitoring Transaksi</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setActiveMenu('PRODUCTS');
-                setMobileSidebarOpen(false);
-              }}
-              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
-                activeMenu === 'PRODUCTS'
-                  ? 'bg-slate-900 text-white shadow-xs'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              <Package className="w-4 h-4 shrink-0" />
-              <span>Edit Data Produk</span>
+              <span>Kelola &amp; Accept Order</span>
             </button>
           </nav>
         </div>
@@ -552,23 +488,15 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         )}
 
-        {activeMenu === 'TRANSACTIONS' ? (
-          <AdminTransactionMonitor
-            orders={orders}
-            stats={stats}
-            isLoading={ordersLoading}
-            onRefresh={fetchOrders}
-            onUpdateOrderStatus={handleUpdateOrderStatus}
-            onDeleteOrder={handleDeleteOrder}
-          />
-        ) : (
-          <AdminProductEditor
-            products={adminProducts}
-            isLoading={productsLoading}
-            onRefresh={fetchProducts}
-            onSaveProduct={handleSaveProduct}
-          />
-        )}
+        <AdminTransactionMonitor
+          orders={orders}
+          stats={stats}
+          isLoading={ordersLoading}
+          onRefresh={fetchOrders}
+          onUpdateOrderStatus={handleUpdateOrderStatus}
+          onDeleteOrder={handleDeleteOrder}
+          onPurgeAllOrders={handlePurgeOrders}
+        />
       </main>
 
       {/* Bottom-Right Minimal Visitor Counter Badge (User Icon + Count Only) */}

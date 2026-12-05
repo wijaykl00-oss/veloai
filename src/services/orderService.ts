@@ -521,9 +521,14 @@ export async function submitPaymentProof(
   const postProof = (idToPost: string) =>
     fetch(`/api/orders/${encodeURIComponent(idToPost)}/payment-proof`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(order?.customerAccessToken ? { 'X-Order-Token': order.customerAccessToken } : {}),
+      },
       body: JSON.stringify({
         orderId: idToPost,
+        customerEmail: order?.customerEmail,
+        customerAccessToken: order?.customerAccessToken,
         customerCode: proof.customerCode,
         paymentProof: {
           ...proof,

@@ -170,11 +170,6 @@ if (typeof window !== "undefined") {
   syncExchangeRate().catch(() => {
   });
 }
-function convertIdrToUsd(amountIdr, customRates) {
-  if (!amountIdr || isNaN(amountIdr)) return 0;
-  const rates = customRates || activeRates;
-  return Math.round(amountIdr / rates.USD_IDR * 100) / 100;
-}
 
 // src/data/products.ts
 var ALL_PRODUCTS = [
@@ -1843,9 +1838,6 @@ var CATALOG_PRODUCTS = Array.from(
 function findCatalogProduct(productId) {
   return CATALOG_PRODUCTS.find((p) => p.id === productId);
 }
-function convertIdrToUsd2(amountIdr) {
-  return convertIdrToUsd(amountIdr);
-}
 var WIB_OFFSET_MS = 7 * 60 * 60 * 1e3;
 var ROTATION_INTERVAL_MS = 6 * 60 * 60 * 1e3;
 function getFlashSaleRotation(products, nowMs = Date.now()) {
@@ -2159,7 +2151,7 @@ async function saveRemoteDbState(state) {
 // server/db.ts
 var DATA_DIR = getWritableDataDir();
 var DB_FILE = path2.join(DATA_DIR, "db.json");
-var DEFAULT_INITIAL_ADMIN_HASH = "scrypt$e02fcebf1467a7fd6ee847e0be76afe6$6d1718c023e20c88fa16e2bf797778037296dfb82b28227c45337d59a74e09e6d1d4d8e5df6e416a8b6d6716058e72b50ce69f9f951c0ccc730a3fd806d9d3ff";
+var LEGACY_COMPROMISED_DEFAULT_HASH = "scrypt$e02fcebf1467a7fd6ee847e0be76afe6$6d1718c023e20c88fa16e2bf797778037296dfb82b28227c45337d59a74e09e6d1d4d8e5df6e416a8b6d6716058e72b50ce69f9f951c0ccc730a3fd806d9d3ff";
 var AsyncMutex = class {
   constructor() {
     this.queue = [];
@@ -2268,7 +2260,10 @@ var Database = class {
         if (!this.data.adminAuditLogs) {
           this.data.adminAuditLogs = [];
         }
-        if (!this.data.productOverrides) {
+        if (this.data.productOverrides && Object.keys(this.data.productOverrides).length > 0) {
+          this.data.productOverrides = {};
+          this.saveSync();
+        } else {
           this.data.productOverrides = {};
         }
         if (!this.data.sessionSecret) {
@@ -2314,39 +2309,81 @@ var Database = class {
       return { username, email, passwordHash: envHash, isExplicitEnv: true };
     }
     if (envPlain) {
-      return { username, email, passwordHash: hashPasswordScrypt(envPlain), isExplicitEnv: true };
+      return {
+        username,
+        email,
+        passwordHash: hashPasswordScrypt(envPlain),
+        plainPassword: envPlain,
+        isExplicitEnv: true
+      };
     }
-    return { username, email, passwordHash: DEFAULT_INITIAL_ADMIN_HASH, isExplicitEnv: false };
+    return { username, email, passwordHash: LEGACY_COMPROMISED_DEFAULT_HASH, isExplicitEnv: false };
+  }
+  hasExplicitAdminEnvCredential() {
+    const envHash = process.env.ADMIN_PASSWORD_HASH?.trim();
+    const envPlain = process.env.ADMIN_PASSWORD?.trim();
+    return Boolean(envHash && envHash.startsWith("scrypt$") || envPlain);
+  }
+  isUsingCompromisedDefaultAdminCredential() {
+    if (this.hasExplicitAdminEnvCredential()) {
+      const envHash = process.env.ADMIN_PASSWORD_HASH?.trim();
+      const envPlain = process.env.ADMIN_PASSWORD?.trim();
+      if (envHash === LEGACY_COMPROMISED_DEFAULT_HASH) return true;
+      if (envPlain && verifyPasswordScrypt(envPlain, LEGACY_COMPROMISED_DEFAULT_HASH)) return true;
+      return false;
+    }
+    return (this.data.admins || []).some((a) => a.passwordHash === LEGACY_COMPROMISED_DEFAULT_HASH);
   }
   syncConfiguredAdminFromEnv() {
-    const { username, email, passwordHash, isExplicitEnv } = this.resolveConfiguredAdminCredential();
-    if (!this.data.admins) return;
+    const { username, email, passwordHash, plainPassword, isExplicitEnv } = this.resolveConfiguredAdminCredential();
+    if (!this.data.admins) return false;
     const idx = this.data.admins.findIndex(
       (a) => a.username.toLowerCase() === username.toLowerCase() || a.email && a.email.toLowerCase() === email
     );
     if (idx === -1) {
-      this.data.admins.push({
-        id: `adm-${Date.now()}`,
-        username,
-        email,
-        passwordHash,
-        role: "ADMIN",
-        createdAt: (/* @__PURE__ */ new Date()).toISOString()
-      });
+      if (isExplicitEnv) {
+        this.data.admins = [
+          {
+            id: `adm-${Date.now()}`,
+            username,
+            email,
+            passwordHash,
+            role: "ADMIN",
+            createdAt: (/* @__PURE__ */ new Date()).toISOString()
+          }
+        ];
+      } else {
+        this.data.admins.push({
+          id: `adm-${Date.now()}`,
+          username,
+          email,
+          passwordHash,
+          role: "ADMIN",
+          createdAt: (/* @__PURE__ */ new Date()).toISOString()
+        });
+      }
       this.saveSync();
+      return true;
     } else {
       let changed = false;
       if (!this.data.admins[idx].email || process.env.ADMIN_EMAIL?.trim() && this.data.admins[idx].email !== email) {
         this.data.admins[idx] = { ...this.data.admins[idx], email };
         changed = true;
       }
-      if (isExplicitEnv && process.env.ADMIN_PASSWORD_HASH?.trim() && this.data.admins[idx].passwordHash !== passwordHash) {
-        this.data.admins[idx] = { ...this.data.admins[idx], passwordHash };
-        changed = true;
+      if (isExplicitEnv) {
+        const envHash = process.env.ADMIN_PASSWORD_HASH?.trim();
+        if (envHash && envHash.startsWith("scrypt$") && this.data.admins[idx].passwordHash !== envHash) {
+          this.data.admins[idx] = { ...this.data.admins[idx], passwordHash: envHash };
+          changed = true;
+        } else if (plainPassword && !verifyPasswordScrypt(plainPassword, this.data.admins[idx].passwordHash)) {
+          this.data.admins[idx] = { ...this.data.admins[idx], passwordHash };
+          changed = true;
+        }
       }
       if (changed) {
         this.saveSync();
       }
+      return changed;
     }
   }
   createInitialAdmins() {
@@ -2404,7 +2441,8 @@ var Database = class {
         processedWebhooks: Array.isArray(remoteState.processedWebhooks) ? remoteState.processedWebhooks : [],
         admins: Array.isArray(remoteState.admins) && remoteState.admins.length > 0 ? remoteState.admins : this.createInitialAdmins(),
         adminAuditLogs: Array.isArray(remoteState.adminAuditLogs) ? remoteState.adminAuditLogs : [],
-        productOverrides: remoteState.productOverrides || {},
+        // Fitur Edit Produk sudah dinonaktifkan permanen: bersihkan productOverrides terkompromi di remote KV
+        productOverrides: {},
         notifications: Array.isArray(remoteState.notifications) ? remoteState.notifications : [],
         visitorStats: remoteState.visitorStats && typeof remoteState.visitorStats === "object" ? {
           totalUniqueUsers: Number(remoteState.visitorStats.totalUniqueUsers) || 0,
@@ -2418,8 +2456,15 @@ var Database = class {
       if (this.data.sessionSecret) {
         setFallbackSessionSecret(this.data.sessionSecret);
       }
-      this.syncConfiguredAdminFromEnv();
+      const hadTamperedOverrides = Boolean(
+        remoteState.productOverrides && Object.keys(remoteState.productOverrides).length > 0
+      );
       this.dirtyForRemote = false;
+      const adminSynced = this.syncConfiguredAdminFromEnv();
+      if (hadTamperedOverrides || adminSynced) {
+        await saveRemoteDbState(this.data);
+        this.dirtyForRemote = false;
+      }
     } else {
       await saveRemoteDbState(this.data);
       this.dirtyForRemote = false;
@@ -2619,93 +2664,49 @@ var Database = class {
       isNewVisitor
     };
   }
-  // --- Product Overrides & Effective Catalog ---
-  getProductOverrides() {
-    return this.data.productOverrides || {};
+  // --- Recovery: Purge Compromised Order & Notification History ---
+  purgeOrdersAndNotifications(adminUsername) {
+    const purgedCount = this.data.orders.length;
+    this.data.orders = [];
+    this.data.notifications = [];
+    this.data.processedWebhooks = [];
+    this.data.productOverrides = {};
+    this.addAuditLog({
+      id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      orderId: "-",
+      orderNumber: "-",
+      action: "PURGE",
+      adminId: adminUsername,
+      adminUsername,
+      reason: `Pemulihan database: membersihkan ${purgedCount} riwayat transaksi & notifikasi lama.`,
+      timestamp: (/* @__PURE__ */ new Date()).toISOString()
+    });
+    return purgedCount;
   }
-  getProductOverride(productId) {
-    return this.data.productOverrides?.[productId];
-  }
-  saveProductOverride(productId, override) {
-    if (!this.data.productOverrides) {
-      this.data.productOverrides = {};
-    }
-    this.data.productOverrides[productId] = {
-      ...this.data.productOverrides[productId] || {},
-      ...override,
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-    };
-    this.saveSync();
-  }
-  applyProductOverride(base, catalogGroup) {
-    const ov = this.data.productOverrides?.[base.id];
+  // --- Static Clean Catalog (Product Editing Permanently Disabled for Integrity) ---
+  buildCleanCatalogProduct(base, catalogGroup) {
     const group = catalogGroup || (ALL_PRODUCTS.some((p) => p.id === base.id) && FLASH_SALE_PRODUCTS.some((p) => p.id === base.id) ? "BOTH" : FLASH_SALE_PRODUCTS.some((p) => p.id === base.id) ? "FLASH_SALE" : "REGULAR");
-    if (!ov) {
-      return {
-        ...base,
-        isActive: base.isActive ?? true,
-        catalogGroup: group
-      };
-    }
-    const effPriceIdr = typeof ov.priceIdr === "number" && ov.priceIdr > 0 ? Math.round(ov.priceIdr) : base.priceIdr ?? Math.round(base.priceUsd * 16600);
-    const effPriceUsd = typeof ov.priceIdr === "number" && ov.priceIdr > 0 ? convertIdrToUsd2(effPriceIdr) : ov.priceUsd ?? base.priceUsd;
-    let effOriginalPriceIdr = base.originalPriceIdr;
-    let effOriginalPriceUsd = base.originalPriceUsd;
-    let effDiscountPercent = base.discountPercent;
-    if (typeof ov.originalPriceIdr === "number") {
-      if (ov.originalPriceIdr > 0) {
-        effOriginalPriceIdr = Math.round(ov.originalPriceIdr);
-        effOriginalPriceUsd = convertIdrToUsd2(effOriginalPriceIdr);
-        effDiscountPercent = effOriginalPriceIdr > effPriceIdr ? Math.round((effOriginalPriceIdr - effPriceIdr) / effOriginalPriceIdr * 100) : 0;
-      } else {
-        effOriginalPriceIdr = 0;
-        effOriginalPriceUsd = 0;
-        effDiscountPercent = 0;
-      }
-    } else if (typeof ov.priceIdr === "number" && effOriginalPriceIdr && effOriginalPriceIdr > effPriceIdr) {
-      effDiscountPercent = Math.round((effOriginalPriceIdr - effPriceIdr) / effOriginalPriceIdr * 100);
-    } else if (typeof ov.priceIdr === "number" && effOriginalPriceIdr && effOriginalPriceIdr <= effPriceIdr) {
-      effDiscountPercent = 0;
-    }
-    const hasCustomName = typeof ov.name === "string" && ov.name.trim().length > 0;
-    const hasCustomDescription = typeof ov.description === "string" && ov.description.trim().length > 0;
     return {
       ...base,
-      name: hasCustomName ? ov.name.trim() : base.name,
-      description: hasCustomDescription ? ov.description.trim() : base.description,
-      tagline: hasCustomDescription ? ov.description.trim() : ov.tagline ?? base.tagline,
-      priceIdr: effPriceIdr,
-      priceUsd: effPriceUsd,
-      flashSalePriceUsd: typeof ov.priceIdr === "number" ? void 0 : base.flashSalePriceUsd,
-      originalPriceIdr: effOriginalPriceIdr,
-      originalPriceUsd: effOriginalPriceUsd,
-      discountPercent: effDiscountPercent,
-      imageUrl: ov.imageUrl !== void 0 ? ov.imageUrl || void 0 : base.imageUrl,
-      isBestSeller: ov.isBestSeller !== void 0 ? ov.isBestSeller : base.isBestSeller,
-      bestSellerBadgeText: ov.bestSellerBadgeText !== void 0 ? ov.bestSellerBadgeText : base.bestSellerBadgeText,
-      isFlashSaleBadge: ov.isFlashSaleBadge !== void 0 ? ov.isFlashSaleBadge : base.isFlashSaleBadge,
-      flashSaleBadgeText: ov.flashSaleBadgeText !== void 0 ? ov.flashSaleBadgeText : base.flashSaleBadgeText,
-      isActive: ov.isActive !== void 0 ? ov.isActive : base.isActive ?? true,
-      hasCustomName: hasCustomName || base.hasCustomName,
-      hasCustomDescription: hasCustomDescription || base.hasCustomDescription,
+      isActive: base.isActive ?? true,
       catalogGroup: group
     };
   }
   getEffectiveAllProducts() {
-    return ALL_PRODUCTS.map((p) => this.applyProductOverride(p));
+    return ALL_PRODUCTS.map((p) => this.buildCleanCatalogProduct(p));
   }
   getEffectiveFlashSaleProducts() {
-    return FLASH_SALE_PRODUCTS.map((p) => this.applyProductOverride(p));
+    return FLASH_SALE_PRODUCTS.map((p) => this.buildCleanCatalogProduct(p));
   }
   getEffectiveCustomerFavoriteProducts() {
-    return CUSTOMER_FAVORITE_PRODUCTS.map((p) => this.applyProductOverride(p));
+    return CUSTOMER_FAVORITE_PRODUCTS.map((p) => this.buildCleanCatalogProduct(p));
   }
   getAllEffectiveCatalogProducts() {
-    return CATALOG_PRODUCTS.map((p) => this.applyProductOverride(p));
+    return CATALOG_PRODUCTS.map((p) => this.buildCleanCatalogProduct(p));
   }
   getEffectiveCatalogProduct(productId) {
     const base = findCatalogProduct(productId);
-    return base ? this.applyProductOverride(base) : void 0;
+    return base ? this.buildCleanCatalogProduct(base) : void 0;
   }
   // Reset helper for testing
   resetDb() {
@@ -3739,13 +3740,32 @@ function getExchangeRateDetails() {
 var app = express();
 var PORT = process.env.PORT || 3001;
 initExchangeRateSystem();
-var WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || "buybits_secret_webhook_key_2026";
+var IS_PROD_RUNTIME = process.env.VERCEL === "1" || process.env.NODE_ENV === "production";
+var WEBHOOK_SECRET = process.env.WEBHOOK_SECRET?.trim() || "";
+function sanitizePlainText(value, maxLength = 200) {
+  if (typeof value !== "string") return "";
+  return value.replace(/<[^>]*>/g, "").replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, maxLength);
+}
+function isAllowedCorsOrigin(origin) {
+  if (!origin) return false;
+  const configuredOrigin = process.env.APP_URL?.trim();
+  if (configuredOrigin && origin === configuredOrigin) return true;
+  if (/^https:\/\/(www\.)?buybits\.xyz$/i.test(origin)) return true;
+  if (/^https:\/\/buybits[a-z0-9-]*\.vercel\.app$/i.test(origin)) return true;
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+  return false;
+}
 app.use(express.json({ limit: "15mb" }));
 app.use(express.urlencoded({ extended: true, limit: "15mb" }));
 app.use((req, res, next) => {
-  res.header("Access-Control-Allow-Origin", "*");
+  const origin = req.headers.origin;
+  if (origin && isAllowedCorsOrigin(origin)) {
+    res.header("Access-Control-Allow-Origin", origin);
+    res.header("Vary", "Origin");
+    res.header("Access-Control-Allow-Credentials", "true");
+  }
   res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-  res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Webhook-Signature");
+  res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Webhook-Signature, X-Order-Token");
   if (req.method === "OPTIONS") {
     return res.sendStatus(200);
   }
@@ -4004,10 +4024,10 @@ async function createAndSaveValidatedOrder(body, options = {}) {
       hour: "2-digit",
       minute: "2-digit"
     }),
-    customerName: (customerName || "Pelanggan Buybits").trim(),
+    customerName: sanitizePlainText(customerName, 100) || "Pelanggan Buybits",
     customerEmail: cleanEmail,
-    customerWhatsApp: customerWhatsApp?.trim(),
-    customerCode,
+    customerWhatsApp: sanitizePlainText(customerWhatsApp, 32) || void 0,
+    customerCode: sanitizePlainText(customerCode, 80) || void 0,
     customerAccessToken,
     items: validatedCartItems,
     totalUsd: calculatedTotalUsd,
@@ -4211,7 +4231,7 @@ app.post("/api/orders/:id/payment-proof", async (req, res) => {
       }
       order = created.order;
     }
-    if (!order) {
+    if (!order || order.deletedAt) {
       return res.status(404).json({
         success: false,
         uploadStatus: "FAILED",
@@ -4226,6 +4246,18 @@ app.post("/api/orders/:id/payment-proof", async (req, res) => {
         validationStatus: "ERROR",
         error: "Pesanan ini sudah lunas dan terverifikasi."
       });
+    }
+    if (order.paymentProof && order.status === "PENDING") {
+      const providedToken = typeof req.body?.customerAccessToken === "string" && req.body.customerAccessToken || typeof req.headers["x-order-token"] === "string" && req.headers["x-order-token"] || "";
+      const providedEmail = typeof req.body?.customerEmail === "string" ? req.body.customerEmail : typeof req.body?.orderSnapshot?.customerEmail === "string" ? req.body.orderSnapshot.customerEmail : "";
+      if (!isOrderAuthorizedForCustomer(order, providedEmail, providedToken)) {
+        return res.status(403).json({
+          success: false,
+          uploadStatus: "FAILED",
+          validationStatus: "ERROR",
+          error: "Anda tidak memiliki otorisasi untuk mengubah bukti pembayaran pesanan ini."
+        });
+      }
     }
     if (!paymentProof || !paymentProof.imageUrl) {
       return res.status(400).json({
@@ -4258,12 +4290,18 @@ app.post("/api/orders/:id/payment-proof", async (req, res) => {
     }
     order.paymentProof = {
       imageUrl: paymentProof.imageUrl,
-      senderName: paymentProof.senderName || outcome.validation?.extractedSender || order.customerName,
-      senderBank: outcome.validation?.extractedBank || paymentProof.senderBank || (order.paymentMethodCode === "USDT_BEP20" ? "USDT (BEP20)" : "QRIS / E-Wallet / Bank"),
-      senderAccount: paymentProof.senderAccount || "",
+      senderName: sanitizePlainText(
+        paymentProof.senderName || outcome.validation?.extractedSender || order.customerName,
+        100
+      ) || order.customerName,
+      senderBank: sanitizePlainText(
+        outcome.validation?.extractedBank || paymentProof.senderBank || (order.paymentMethodCode === "USDT_BEP20" ? "USDT (BEP20)" : "QRIS / E-Wallet / Bank"),
+        80
+      ),
+      senderAccount: sanitizePlainText(paymentProof.senderAccount, 80),
       transferAmount: outcome.validation?.extractedAmount ?? paymentProof.transferAmount ?? (order.paymentCurrency === "USDT" ? order.totalUsdt : order.finalTotalIdr),
-      customerCode: submittedCustomerCode,
-      notes: paymentProof.notes || "",
+      customerCode: submittedCustomerCode ? sanitizePlainText(submittedCustomerCode, 80) : void 0,
+      notes: sanitizePlainText(paymentProof.notes, 200),
       uploadedAt: paymentProof.uploadedAt || (/* @__PURE__ */ new Date()).toISOString(),
       fileHash: outcome.fileHash,
       mimeType: outcome.mimeType,
@@ -4301,15 +4339,23 @@ app.post("/api/orders/:id/payment-proof", async (req, res) => {
 });
 app.post("/api/webhooks/payment", async (req, res) => {
   try {
-    const { orderId, amount, transactionId, status, signature } = req.body;
+    const { orderId, amount, transactionId, status, signature } = req.body || {};
+    const headerSignature = req.headers["x-webhook-signature"];
+    const providedSignature = typeof headerSignature === "string" && headerSignature.trim() ? headerSignature.trim() : typeof signature === "string" ? signature.trim() : "";
     if (!orderId || !amount || !transactionId) {
       return res.status(400).json({ success: false, error: "Missing required webhook parameters" });
     }
-    if (signature && WEBHOOK_SECRET) {
-      const expectedSignature = crypto4.createHmac("sha256", WEBHOOK_SECRET).update(`${orderId}:${amount}:${transactionId}`).digest("hex");
-      if (signature !== expectedSignature) {
-        return res.status(401).json({ success: false, error: "Invalid webhook signature" });
-      }
+    if (!WEBHOOK_SECRET || !providedSignature) {
+      return res.status(401).json({
+        success: false,
+        error: "Unauthorized: WEBHOOK_SECRET and valid HMAC signature are required."
+      });
+    }
+    const expectedSignature = crypto4.createHmac("sha256", WEBHOOK_SECRET).update(`${orderId}:${amount}:${transactionId}`).digest("hex");
+    const sigBufA = Buffer.from(providedSignature, "utf-8");
+    const sigBufB = Buffer.from(expectedSignature, "utf-8");
+    if (sigBufA.length !== sigBufB.length || !crypto4.timingSafeEqual(sigBufA, sigBufB)) {
+      return res.status(401).json({ success: false, error: "Invalid webhook signature" });
     }
     if (db.isWebhookProcessed(transactionId)) {
       const existingOrder = db.getOrderById(orderId);
@@ -4356,7 +4402,13 @@ app.post("/api/webhooks/payment", async (req, res) => {
     res.status(500).json({ success: false, error: err.message || "Internal webhook error" });
   }
 });
-app.post("/api/admin/login", apiRateLimiter(20), (req, res) => {
+app.post("/api/admin/login", apiRateLimiter(8), async (req, res) => {
+  if (IS_PROD_RUNTIME && db.isUsingCompromisedDefaultAdminCredential()) {
+    return res.status(503).json({
+      success: false,
+      error: "Akses admin dikunci sementara demi keamanan: harap set ADMIN_PASSWORD atau ADMIN_PASSWORD_HASH yang baru di Environment Variables server lalu redeploy."
+    });
+  }
   const { identifier, email, username, password } = req.body || {};
   const rawIdentifier = typeof identifier === "string" ? identifier : typeof email === "string" ? email : typeof username === "string" ? username : "";
   const loginIdentifier = rawIdentifier.trim();
@@ -4388,6 +4440,7 @@ app.post("/api/admin/login", apiRateLimiter(20), (req, res) => {
     adminUsername: adminRecord.username,
     timestamp: (/* @__PURE__ */ new Date()).toISOString()
   });
+  await db.flushPersistence();
   res.cookie(ADMIN_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
@@ -4748,111 +4801,24 @@ app.post("/api/admin/orders/:id/reject", requireAdminAuth, async (req, res) => {
     release();
   }
 });
-app.get("/api/admin/products", requireAdminAuth, (_req, res) => {
-  const stockByProduct = db.getAvailableStockMap();
-  const catalog = db.getAllEffectiveCatalogProducts().map((prod) => ({
-    ...prod,
-    availableStock: stockByProduct.get(prod.id) || 0
-  }));
-  return res.json({
-    success: true,
-    products: catalog
-  });
-});
-app.put("/api/admin/products/:id", requireAdminAuth, async (req, res) => {
+app.post("/api/admin/orders/purge", requireAdminAuth, async (req, res) => {
   const release = await dbMutex.acquire();
   try {
-    const { id } = req.params;
-    const baseProduct = findCatalogProduct(id);
-    if (!baseProduct) {
-      return res.status(404).json({ success: false, error: "Produk tidak ditemukan." });
-    }
-    const {
-      name,
-      description,
-      priceIdr,
-      originalPriceIdr,
-      imageUrl,
-      isBestSeller,
-      bestSellerBadgeText,
-      isFlashSaleBadge,
-      flashSaleBadgeText,
-      isActive
-    } = req.body || {};
-    if (typeof name !== "string" || !name.trim()) {
-      return res.status(400).json({ success: false, error: "Nama produk wajib diisi." });
-    }
-    if (typeof description !== "string" || !description.trim()) {
-      return res.status(400).json({ success: false, error: "Deskripsi produk wajib diisi." });
-    }
-    const parsedPriceIdr = Number(priceIdr);
-    if (!Number.isFinite(parsedPriceIdr) || parsedPriceIdr < 100) {
+    const { confirmation } = req.body || {};
+    if (confirmation !== "PULIHKAN_RIWAYAT_BERSIH") {
       return res.status(400).json({
         success: false,
-        error: "Harga jual produk harus berupa angka valid minimal Rp 100."
+        error: "Konfirmasi pemulihan tidak valid."
       });
     }
-    let parsedOriginalIdr;
-    if (originalPriceIdr !== void 0 && originalPriceIdr !== null && originalPriceIdr !== "") {
-      const n = Number(originalPriceIdr);
-      if (!Number.isFinite(n) || n < 0) {
-        return res.status(400).json({
-          success: false,
-          error: "Harga normal / harga coret harus berupa angka valid (>= 0)."
-        });
-      }
-      parsedOriginalIdr = Math.round(n);
-    }
-    let validatedImageUrl = void 0;
-    if (typeof imageUrl === "string") {
-      const trimmedImg = imageUrl.trim();
-      if (trimmedImg === "") {
-        validatedImageUrl = "";
-      } else if (trimmedImg.startsWith("/") || trimmedImg.startsWith("https://") || trimmedImg.startsWith("http://") || /^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=]+$/.test(trimmedImg)) {
-        if (trimmedImg.length > 28e5) {
-          return res.status(400).json({
-            success: false,
-            error: "Ukuran gambar produk terlalu besar (maksimal 2 MB)."
-          });
-        }
-        validatedImageUrl = trimmedImg;
-      } else {
-        return res.status(400).json({
-          success: false,
-          error: "Format gambar harus berupa URL valid (https:// atau /path) atau unggahan gambar PNG/JPG/WEBP."
-        });
-      }
-    }
-    const override = {
-      name: name.trim(),
-      description: description.trim(),
-      tagline: description.trim(),
-      priceIdr: Math.round(parsedPriceIdr),
-      originalPriceIdr: parsedOriginalIdr ?? 0,
-      imageUrl: validatedImageUrl,
-      isBestSeller: typeof isBestSeller === "boolean" ? isBestSeller : void 0,
-      bestSellerBadgeText: typeof bestSellerBadgeText === "string" ? bestSellerBadgeText.trim() : void 0,
-      isFlashSaleBadge: typeof isFlashSaleBadge === "boolean" ? isFlashSaleBadge : void 0,
-      flashSaleBadgeText: typeof flashSaleBadgeText === "string" ? flashSaleBadgeText.trim() : void 0,
-      isActive: typeof isActive === "boolean" ? isActive : true
-    };
-    db.saveProductOverride(id, override);
-    db.addAuditLog({
-      id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      orderId: id,
-      orderNumber: `PROD:${id}`,
-      action: "PRODUCT_UPDATE",
-      adminId: req.admin.sub,
-      adminUsername: req.admin.username,
-      reason: `Update produk "${override.name}" (Rp ${override.priceIdr?.toLocaleString("id-ID")})`,
-      timestamp: (/* @__PURE__ */ new Date()).toISOString()
-    });
+    const purgedCount = db.purgeOrdersAndNotifications(req.admin.username);
     await db.flushPersistence();
-    const updatedProduct = db.getEffectiveCatalogProduct(id);
     return res.json({
       success: true,
-      message: `Produk "${updatedProduct?.name}" berhasil disimpan.`,
-      product: updatedProduct
+      purgedCount,
+      message: `${purgedCount} riwayat transaksi terkompromi berhasil dibersihkan dari database.`,
+      orders: [],
+      stats: computeAdminOrderStats([])
     });
   } finally {
     release();
@@ -4926,34 +4892,6 @@ app.post("/api/admin/inventory/add", requireAdminAuth, async (req, res) => {
   } finally {
     release();
   }
-});
-app.post("/api/admin/simulate-webhook", requireAdminAuth, async (req, res) => {
-  const { orderId, action } = req.body;
-  const order = db.getOrderById(orderId);
-  if (!order) {
-    return res.status(404).json({ success: false, error: "Order not found" });
-  }
-  const transactionId = `sim_tx_${Date.now()}`;
-  if (action === "EXPIRE") {
-    order.status = "EXPIRED";
-    db.saveOrder(order);
-    return res.json({ success: true, message: "Order marked as EXPIRED", order });
-  }
-  if (action === "FAIL") {
-    order.status = "FAILED";
-    db.saveOrder(order);
-    return res.json({ success: true, message: "Order marked as FAILED", order });
-  }
-  const fulfillment = await fulfillOrderAtomically(order.id, transactionId);
-  db.recordProcessedWebhook(transactionId, order.id, order.finalTotalIdr);
-  if (!fulfillment.success) {
-    return res.status(500).json({ success: false, error: fulfillment.error });
-  }
-  res.json({
-    success: true,
-    message: "Simulasi pembayaran berhasil! Akun langsung dialokasikan.",
-    order: fulfillment.order
-  });
 });
 app.use("/api/*", (_req, res) => {
   return res.status(404).json({

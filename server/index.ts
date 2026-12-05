@@ -24,7 +24,6 @@ import {
   CartItem,
   InventoryItem,
   Product,
-  ProductOverride,
   PaymentMethodCode,
   USDT_BEP20_WALLET_ADDRESS,
   USDT_BEP20_NETWORK,
@@ -36,16 +35,42 @@ const PORT = process.env.PORT || 3001;
 
 // Initialize Exchange Rate System & Background Auto-Sync
 initExchangeRateSystem();
-const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || 'buybits_secret_webhook_key_2026';
+
+const IS_PROD_RUNTIME = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production';
+const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET?.trim() || '';
+
+function sanitizePlainText(value: unknown, maxLength = 200): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/<[^>]*>/g, '')
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .trim()
+    .slice(0, maxLength);
+}
+
+function isAllowedCorsOrigin(origin?: string): boolean {
+  if (!origin) return false;
+  const configuredOrigin = process.env.APP_URL?.trim();
+  if (configuredOrigin && origin === configuredOrigin) return true;
+  if (/^https:\/\/(www\.)?buybits\.xyz$/i.test(origin)) return true;
+  if (/^https:\/\/buybits[a-z0-9-]*\.vercel\.app$/i.test(origin)) return true;
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+  return false;
+}
 
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
-// CORS headers for Vite dev server proxy or direct communication
+// Restricted CORS policy for storefront, localhost, and Vercel previews
 app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', '*');
+  const origin = req.headers.origin;
+  if (origin && isAllowedCorsOrigin(origin)) {
+    res.header('Access-Control-Allow-Origin', origin);
+    res.header('Vary', 'Origin');
+    res.header('Access-Control-Allow-Credentials', 'true');
+  }
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Webhook-Signature');
+  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Webhook-Signature, X-Order-Token');
   if (req.method === 'OPTIONS') {
     return res.sendStatus(200);
   }
@@ -420,10 +445,10 @@ async function createAndSaveValidatedOrder(
       hour: '2-digit',
       minute: '2-digit',
     }),
-    customerName: (customerName || 'Pelanggan Buybits').trim(),
+    customerName: sanitizePlainText(customerName, 100) || 'Pelanggan Buybits',
     customerEmail: cleanEmail,
-    customerWhatsApp: customerWhatsApp?.trim(),
-    customerCode,
+    customerWhatsApp: sanitizePlainText(customerWhatsApp, 32) || undefined,
+    customerCode: sanitizePlainText(customerCode, 80) || undefined,
     customerAccessToken,
     items: validatedCartItems,
     totalUsd: calculatedTotalUsd,
@@ -692,7 +717,7 @@ app.post('/api/orders/:id/payment-proof', async (req, res) => {
       order = created.order;
     }
 
-    if (!order) {
+    if (!order || order.deletedAt) {
       return res.status(404).json({
         success: false,
         uploadStatus: 'FAILED',
@@ -708,6 +733,28 @@ app.post('/api/orders/:id/payment-proof', async (req, res) => {
         validationStatus: 'ERROR',
         error: 'Pesanan ini sudah lunas dan terverifikasi.',
       });
+    }
+
+    // Cegah pihak asing menimpa bukti pembayaran PENDING milik pelanggan lain yang sudah terunggah
+    if (order.paymentProof && order.status === 'PENDING') {
+      const providedToken =
+        (typeof req.body?.customerAccessToken === 'string' && req.body.customerAccessToken) ||
+        (typeof req.headers['x-order-token'] === 'string' && req.headers['x-order-token']) ||
+        '';
+      const providedEmail =
+        typeof req.body?.customerEmail === 'string'
+          ? req.body.customerEmail
+          : typeof req.body?.orderSnapshot?.customerEmail === 'string'
+          ? req.body.orderSnapshot.customerEmail
+          : '';
+      if (!isOrderAuthorizedForCustomer(order, providedEmail, providedToken)) {
+        return res.status(403).json({
+          success: false,
+          uploadStatus: 'FAILED',
+          validationStatus: 'ERROR',
+          error: 'Anda tidak memiliki otorisasi untuk mengubah bukti pembayaran pesanan ini.',
+        });
+      }
     }
 
     if (!paymentProof || !paymentProof.imageUrl) {
@@ -753,20 +800,24 @@ app.post('/api/orders/:id/payment-proof', async (req, res) => {
     order.paymentProof = {
       imageUrl: paymentProof.imageUrl,
       senderName:
-        paymentProof.senderName ||
-        outcome.validation?.extractedSender ||
-        order.customerName,
+        sanitizePlainText(
+          paymentProof.senderName || outcome.validation?.extractedSender || order.customerName,
+          100
+        ) || order.customerName,
       senderBank:
-        outcome.validation?.extractedBank ||
-        paymentProof.senderBank ||
-        (order.paymentMethodCode === 'USDT_BEP20' ? 'USDT (BEP20)' : 'QRIS / E-Wallet / Bank'),
-      senderAccount: paymentProof.senderAccount || '',
+        sanitizePlainText(
+          outcome.validation?.extractedBank ||
+            paymentProof.senderBank ||
+            (order.paymentMethodCode === 'USDT_BEP20' ? 'USDT (BEP20)' : 'QRIS / E-Wallet / Bank'),
+          80
+        ),
+      senderAccount: sanitizePlainText(paymentProof.senderAccount, 80),
       transferAmount:
         outcome.validation?.extractedAmount ??
         paymentProof.transferAmount ??
         (order.paymentCurrency === 'USDT' ? order.totalUsdt : order.finalTotalIdr),
-      customerCode: submittedCustomerCode,
-      notes: paymentProof.notes || '',
+      customerCode: submittedCustomerCode ? sanitizePlainText(submittedCustomerCode, 80) : undefined,
+      notes: sanitizePlainText(paymentProof.notes, 200),
       uploadedAt: paymentProof.uploadedAt || new Date().toISOString(),
       fileHash: outcome.fileHash,
       mimeType: outcome.mimeType,
@@ -814,26 +865,40 @@ app.post('/api/orders/:id/payment-proof', async (req, res) => {
 });
 
 // ==========================================
-// 4. POST /api/webhooks/payment - Webhook Receiver with Verification & Idempotency
+// 4. POST /api/webhooks/payment - Webhook Receiver with Mandatory Verification & Idempotency
 // ==========================================
 app.post('/api/webhooks/payment', async (req, res) => {
   try {
-    const { orderId, amount, transactionId, status, signature } = req.body;
+    const { orderId, amount, transactionId, status, signature } = req.body || {};
+    const headerSignature = req.headers['x-webhook-signature'];
+    const providedSignature =
+      typeof headerSignature === 'string' && headerSignature.trim()
+        ? headerSignature.trim()
+        : typeof signature === 'string'
+        ? signature.trim()
+        : '';
 
     if (!orderId || !amount || !transactionId) {
       return res.status(400).json({ success: false, error: 'Missing required webhook parameters' });
     }
 
-    // Optional HMAC Signature Verification
-    if (signature && WEBHOOK_SECRET) {
-      const expectedSignature = crypto
-        .createHmac('sha256', WEBHOOK_SECRET)
-        .update(`${orderId}:${amount}:${transactionId}`)
-        .digest('hex');
+    // Strict HMAC signature verification — NEVER skip verification when signature is omitted
+    if (!WEBHOOK_SECRET || !providedSignature) {
+      return res.status(401).json({
+        success: false,
+        error: 'Unauthorized: WEBHOOK_SECRET and valid HMAC signature are required.',
+      });
+    }
 
-      if (signature !== expectedSignature) {
-        return res.status(401).json({ success: false, error: 'Invalid webhook signature' });
-      }
+    const expectedSignature = crypto
+      .createHmac('sha256', WEBHOOK_SECRET)
+      .update(`${orderId}:${amount}:${transactionId}`)
+      .digest('hex');
+
+    const sigBufA = Buffer.from(providedSignature, 'utf-8');
+    const sigBufB = Buffer.from(expectedSignature, 'utf-8');
+    if (sigBufA.length !== sigBufB.length || !crypto.timingSafeEqual(sigBufA, sigBufB)) {
+      return res.status(401).json({ success: false, error: 'Invalid webhook signature' });
     }
 
     // Idempotency Check: Prevent duplicate webhook processing
@@ -899,7 +964,15 @@ app.post('/api/webhooks/payment', async (req, res) => {
 // ==========================================
 
 // POST /api/admin/login (accepts admin email or username)
-app.post('/api/admin/login', apiRateLimiter(20), (req, res) => {
+app.post('/api/admin/login', apiRateLimiter(8), async (req, res) => {
+  if (IS_PROD_RUNTIME && db.isUsingCompromisedDefaultAdminCredential()) {
+    return res.status(503).json({
+      success: false,
+      error:
+        'Akses admin dikunci sementara demi keamanan: harap set ADMIN_PASSWORD atau ADMIN_PASSWORD_HASH yang baru di Environment Variables server lalu redeploy.',
+    });
+  }
+
   const { identifier, email, username, password } = req.body || {};
   const rawIdentifier =
     typeof identifier === 'string'
@@ -942,6 +1015,7 @@ app.post('/api/admin/login', apiRateLimiter(20), (req, res) => {
     adminUsername: adminRecord.username,
     timestamp: new Date().toISOString(),
   });
+  await db.flushPersistence();
 
   res.cookie(ADMIN_COOKIE_NAME, token, {
     httpOnly: true,
@@ -1367,130 +1441,27 @@ app.post('/api/admin/orders/:id/reject', requireAdminAuth, async (req: Authentic
   }
 });
 
-// GET /api/admin/products (Protected)
-app.get('/api/admin/products', requireAdminAuth, (_req, res) => {
-  const stockByProduct = db.getAvailableStockMap();
-  const catalog = db.getAllEffectiveCatalogProducts().map((prod) => ({
-    ...prod,
-    availableStock: stockByProduct.get(prod.id) || 0,
-  }));
-
-  return res.json({
-    success: true,
-    products: catalog,
-  });
-});
-
-// PUT /api/admin/products/:id (Protected + Concurrency Safe)
-app.put('/api/admin/products/:id', requireAdminAuth, async (req: AuthenticatedAdminRequest, res) => {
+// POST /api/admin/orders/purge - Recovery cleanup to remove compromised order/notification history (Protected)
+app.post('/api/admin/orders/purge', requireAdminAuth, async (req: AuthenticatedAdminRequest, res) => {
   const release = await dbMutex.acquire();
   try {
-    const { id } = req.params;
-    const baseProduct = findCatalogProduct(id);
-    if (!baseProduct) {
-      return res.status(404).json({ success: false, error: 'Produk tidak ditemukan.' });
-    }
-
-    const {
-      name,
-      description,
-      priceIdr,
-      originalPriceIdr,
-      imageUrl,
-      isBestSeller,
-      bestSellerBadgeText,
-      isFlashSaleBadge,
-      flashSaleBadgeText,
-      isActive,
-    } = req.body || {};
-
-    if (typeof name !== 'string' || !name.trim()) {
-      return res.status(400).json({ success: false, error: 'Nama produk wajib diisi.' });
-    }
-    if (typeof description !== 'string' || !description.trim()) {
-      return res.status(400).json({ success: false, error: 'Deskripsi produk wajib diisi.' });
-    }
-
-    const parsedPriceIdr = Number(priceIdr);
-    if (!Number.isFinite(parsedPriceIdr) || parsedPriceIdr < 100) {
+    const { confirmation } = req.body || {};
+    if (confirmation !== 'PULIHKAN_RIWAYAT_BERSIH') {
       return res.status(400).json({
         success: false,
-        error: 'Harga jual produk harus berupa angka valid minimal Rp 100.',
+        error: 'Konfirmasi pemulihan tidak valid.',
       });
     }
 
-    let parsedOriginalIdr: number | undefined;
-    if (originalPriceIdr !== undefined && originalPriceIdr !== null && originalPriceIdr !== '') {
-      const n = Number(originalPriceIdr);
-      if (!Number.isFinite(n) || n < 0) {
-        return res.status(400).json({
-          success: false,
-          error: 'Harga normal / harga coret harus berupa angka valid (>= 0).',
-        });
-      }
-      parsedOriginalIdr = Math.round(n);
-    }
-
-    let validatedImageUrl: string | undefined = undefined;
-    if (typeof imageUrl === 'string') {
-      const trimmedImg = imageUrl.trim();
-      if (trimmedImg === '') {
-        validatedImageUrl = '';
-      } else if (
-        trimmedImg.startsWith('/') ||
-        trimmedImg.startsWith('https://') ||
-        trimmedImg.startsWith('http://') ||
-        /^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=]+$/.test(trimmedImg)
-      ) {
-        if (trimmedImg.length > 2_800_000) {
-          return res.status(400).json({
-            success: false,
-            error: 'Ukuran gambar produk terlalu besar (maksimal 2 MB).',
-          });
-        }
-        validatedImageUrl = trimmedImg;
-      } else {
-        return res.status(400).json({
-          success: false,
-          error: 'Format gambar harus berupa URL valid (https:// atau /path) atau unggahan gambar PNG/JPG/WEBP.',
-        });
-      }
-    }
-
-    const override: ProductOverride = {
-      name: name.trim(),
-      description: description.trim(),
-      tagline: description.trim(),
-      priceIdr: Math.round(parsedPriceIdr),
-      originalPriceIdr: parsedOriginalIdr ?? 0,
-      imageUrl: validatedImageUrl,
-      isBestSeller: typeof isBestSeller === 'boolean' ? isBestSeller : undefined,
-      bestSellerBadgeText:
-        typeof bestSellerBadgeText === 'string' ? bestSellerBadgeText.trim() : undefined,
-      isFlashSaleBadge: typeof isFlashSaleBadge === 'boolean' ? isFlashSaleBadge : undefined,
-      flashSaleBadgeText:
-        typeof flashSaleBadgeText === 'string' ? flashSaleBadgeText.trim() : undefined,
-      isActive: typeof isActive === 'boolean' ? isActive : true,
-    };
-
-    db.saveProductOverride(id, override);
-    db.addAuditLog({
-      id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      orderId: id,
-      orderNumber: `PROD:${id}`,
-      action: 'PRODUCT_UPDATE',
-      adminId: req.admin!.sub,
-      adminUsername: req.admin!.username,
-      reason: `Update produk "${override.name}" (Rp ${override.priceIdr?.toLocaleString('id-ID')})`,
-      timestamp: new Date().toISOString(),
-    });
+    const purgedCount = db.purgeOrdersAndNotifications(req.admin!.username);
     await db.flushPersistence();
 
-    const updatedProduct = db.getEffectiveCatalogProduct(id);
     return res.json({
       success: true,
-      message: `Produk "${updatedProduct?.name}" berhasil disimpan.`,
-      product: updatedProduct,
+      purgedCount,
+      message: `${purgedCount} riwayat transaksi terkompromi berhasil dibersihkan dari database.`,
+      orders: [],
+      stats: computeAdminOrderStats([]),
     });
   } finally {
     release();
@@ -1585,44 +1556,6 @@ app.post('/api/admin/inventory/add', requireAdminAuth, async (req, res) => {
   } finally {
     release();
   }
-});
-
-// POST /api/admin/simulate-webhook - Interactive simulation tool for testing (Protected)
-app.post('/api/admin/simulate-webhook', requireAdminAuth, async (req, res) => {
-  const { orderId, action } = req.body;
-  const order = db.getOrderById(orderId);
-
-  if (!order) {
-    return res.status(404).json({ success: false, error: 'Order not found' });
-  }
-
-  const transactionId = `sim_tx_${Date.now()}`;
-
-  if (action === 'EXPIRE') {
-    order.status = 'EXPIRED';
-    db.saveOrder(order);
-    return res.json({ success: true, message: 'Order marked as EXPIRED', order });
-  }
-
-  if (action === 'FAIL') {
-    order.status = 'FAILED';
-    db.saveOrder(order);
-    return res.json({ success: true, message: 'Order marked as FAILED', order });
-  }
-
-  // Action: PAY_AND_FULFILL
-  const fulfillment = await fulfillOrderAtomically(order.id, transactionId);
-  db.recordProcessedWebhook(transactionId, order.id, order.finalTotalIdr);
-
-  if (!fulfillment.success) {
-    return res.status(500).json({ success: false, error: fulfillment.error });
-  }
-
-  res.json({
-    success: true,
-    message: 'Simulasi pembayaran berhasil! Akun langsung dialokasikan.',
-    order: fulfillment.order,
-  });
 });
 
 // Ensure unknown /api/* routes always return JSON 404 (never HTML or plain text)

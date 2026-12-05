@@ -34,6 +34,16 @@ interface AdminTransactionMonitorProps {
   onRefresh: () => void;
   onUpdateOrderStatus: (orderId: string, status: 'PAID' | 'FAILED', reason?: string) => Promise<void>;
   onDeleteOrder: (orderId: string) => Promise<void>;
+  onPurgeAllOrders?: () => Promise<void>;
+}
+
+function isSafeProofImageUrl(url?: string): boolean {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+  return /^data:image\/(png|jpeg|jpg|webp|gif|bmp|avif|tiff|x-icon|heic|heif);base64,[a-zA-Z0-9+/=\s]+$/i.test(
+    trimmed
+  );
 }
 
 type StatusFilter = 'ALL' | 'PENDING' | 'PAID' | 'FAILED';
@@ -99,6 +109,7 @@ export const AdminTransactionMonitor: React.FC<AdminTransactionMonitorProps> = (
   onRefresh,
   onUpdateOrderStatus,
   onDeleteOrder,
+  onPurgeAllOrders,
 }) => {
   const [filterStatus, setFilterStatus] = useState<StatusFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -113,6 +124,8 @@ export const AdminTransactionMonitor: React.FC<AdminTransactionMonitorProps> = (
   const [failModalOrder, setFailModalOrder] = useState<Order | null>(null);
   const [failReason, setFailReason] = useState('');
   const [deleteConfirmOrder, setDeleteConfirmOrder] = useState<Order | null>(null);
+  const [isPurgeModalOpen, setIsPurgeModalOpen] = useState(false);
+  const [purgeConfirmText, setPurgeConfirmText] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // Keep open detail modal synced with latest refreshed orders (and close if soft-deleted)
@@ -212,27 +225,56 @@ export const AdminTransactionMonitor: React.FC<AdminTransactionMonitorProps> = (
     }
   };
 
+  const handleConfirmPurgeAll = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onPurgeAllOrders || purgeConfirmText.trim().toUpperCase() !== 'RESET') return;
+    setSubmitting(true);
+    try {
+      await onPurgeAllOrders();
+      setSelectedOrder(null);
+      setIsPurgeModalOpen(false);
+      setPurgeConfirmText('');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-            Monitoring Transaksi
+            Kelola &amp; Accept Order
           </h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Pantau aktivitas checkout, periksa Gmail, kode pelanggan, bukti transfer, dan kelola riwayat transaksi.
+            Verifikasi bukti transfer pelanggan dan klik Accept Order untuk mengonfirmasi pembayaran.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={isLoading}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-medium shadow-xs transition-colors cursor-pointer disabled:opacity-60"
-        >
-          <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-          <span>Refresh Data</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {onPurgeAllOrders && orders.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setPurgeConfirmText('');
+                setIsPurgeModalOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 text-xs sm:text-sm font-semibold shadow-xs transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Bersihkan Riwayat</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={isLoading}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-medium shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+            <span>Refresh Data</span>
+          </button>
+        </div>
       </div>
 
       {/* 4 Summary Stat Cards */}
@@ -407,10 +449,10 @@ export const AdminTransactionMonitor: React.FC<AdminTransactionMonitorProps> = (
                         )}
                       </td>
                       <td className="py-3.5 px-4">
-                        {order.paymentProof?.imageUrl ? (
+                        {isSafeProofImageUrl(order.paymentProof?.imageUrl) ? (
                           <div className="flex items-center gap-2">
                             <img
-                              src={order.paymentProof.imageUrl}
+                              src={order.paymentProof!.imageUrl}
                               alt={`Bukti ${order.orderNumber}`}
                               loading="lazy"
                               decoding="async"
@@ -418,6 +460,11 @@ export const AdminTransactionMonitor: React.FC<AdminTransactionMonitorProps> = (
                             />
                             <span className="text-xs font-medium text-emerald-700">Tersedia</span>
                           </div>
+                        ) : order.paymentProof?.imageUrl ? (
+                          <span className="inline-flex items-center gap-1 text-xs text-rose-600 font-medium">
+                            <FileImage className="w-3.5 h-3.5" />
+                            Format Tidak Aman
+                          </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-xs text-slate-400">
                             <FileImage className="w-3.5 h-3.5" />
@@ -438,7 +485,7 @@ export const AdminTransactionMonitor: React.FC<AdminTransactionMonitorProps> = (
                                 }}
                                 className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer"
                               >
-                                TERIMA
+                                Accept Order
                               </button>
                               <button
                                 type="button"
@@ -449,7 +496,7 @@ export const AdminTransactionMonitor: React.FC<AdminTransactionMonitorProps> = (
                                 }}
                                 className="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer"
                               >
-                                TOLAK
+                                Tolak
                               </button>
                             </>
                           )}
@@ -562,14 +609,18 @@ export const AdminTransactionMonitor: React.FC<AdminTransactionMonitorProps> = (
                   )}
                 </div>
 
-                {selectedOrder.paymentProof?.imageUrl ? (
+                {isSafeProofImageUrl(selectedOrder.paymentProof?.imageUrl) ? (
                   <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 overflow-auto max-h-[420px] flex items-center justify-center">
                     <img
-                      src={selectedOrder.paymentProof.imageUrl}
+                      src={selectedOrder.paymentProof!.imageUrl}
                       alt={`Bukti ${selectedOrder.orderNumber}`}
                       style={{ transform: `scale(${zoomScale})`, transformOrigin: 'center center' }}
                       className="max-w-full h-auto rounded-lg transition-transform duration-150"
                     />
+                  </div>
+                ) : selectedOrder.paymentProof?.imageUrl ? (
+                  <div className="bg-rose-50 border border-rose-200 rounded-xl p-6 text-center text-rose-700 text-xs font-medium">
+                    Preview gambar diblokir karena sumber URL bukti pembayaran bukan format gambar lokal/base64 yang aman.
                   </div>
                 ) : (
                   <div className="bg-slate-50 border border-dashed border-slate-300 rounded-xl p-10 text-center text-slate-400">
@@ -721,7 +772,7 @@ export const AdminTransactionMonitor: React.FC<AdminTransactionMonitorProps> = (
                       disabled={submitting}
                       className="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
                     >
-                      TERIMA (PAID)
+                      Accept Order (PAID)
                     </button>
                     <button
                       type="button"
@@ -755,7 +806,7 @@ export const AdminTransactionMonitor: React.FC<AdminTransactionMonitorProps> = (
       )}
 
       {/* FULLSCREEN LIGHTBOX */}
-      {isLightboxOpen && selectedOrder?.paymentProof?.imageUrl && (
+      {isLightboxOpen && isSafeProofImageUrl(selectedOrder?.paymentProof?.imageUrl) && (
         <div
           className="fixed inset-0 z-[60] bg-slate-950/90 flex items-center justify-center p-4"
           onClick={() => setIsLightboxOpen(false)}
@@ -776,11 +827,11 @@ export const AdminTransactionMonitor: React.FC<AdminTransactionMonitorProps> = (
         </div>
       )}
 
-      {/* CONFIRM PAID MODAL */}
+      {/* CONFIRM PAID / ACCEPT ORDER MODAL */}
       {confirmPaidOrder && (
         <div className="fixed inset-0 z-[60] bg-slate-950/60 flex items-center justify-center p-4">
           <div className="bg-white border border-slate-200 shadow-2xl rounded-2xl max-w-md w-full p-6 space-y-4">
-            <h3 className="text-lg font-bold text-slate-900">Terima Pembayaran (PAID)</h3>
+            <h3 className="text-lg font-bold text-slate-900">Konfirmasi Accept Order (PAID)</h3>
             <p className="text-sm text-slate-600 leading-relaxed">
               Apakah Anda yakin pembayaran sebesar{' '}
               <span className="font-mono font-bold text-slate-900">
@@ -789,7 +840,7 @@ export const AdminTransactionMonitor: React.FC<AdminTransactionMonitorProps> = (
                   : formatIdr(confirmPaidOrder.finalTotalIdr)}
               </span>{' '}
               untuk invoice <span className="font-mono font-bold">#{confirmPaidOrder.orderNumber}</span>{' '}
-              ({confirmPaidOrder.customerEmail}) sudah valid? Transaksi akan masuk ke riwayat <b>PAID</b> dan pelanggan langsung menerima notifikasi.
+              ({confirmPaidOrder.customerEmail}) sudah valid? Status pesanan akan diperbarui ke <b>PAID</b> dan pelanggan langsung menerima notifikasi.
             </p>
             <div className="flex gap-3 pt-2">
               <button
@@ -806,7 +857,7 @@ export const AdminTransactionMonitor: React.FC<AdminTransactionMonitorProps> = (
                 disabled={submitting}
                 className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
               >
-                {submitting ? 'Menyimpan...' : 'Ya, TERIMA (PAID)'}
+                {submitting ? 'Menyimpan...' : 'Ya, Accept Order'}
               </button>
             </div>
           </div>
@@ -893,6 +944,52 @@ export const AdminTransactionMonitor: React.FC<AdminTransactionMonitorProps> = (
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* PURGE COMPROMISED HISTORY CONFIRM MODAL */}
+      {isPurgeModalOpen && onPurgeAllOrders && (
+        <div className="fixed inset-0 z-[60] bg-slate-950/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleConfirmPurgeAll}
+            className="bg-white border border-slate-200 shadow-2xl rounded-2xl max-w-md w-full p-6 space-y-4"
+          >
+            <h3 className="text-lg font-bold text-rose-600">
+              Bersihkan Seluruh Riwayat Transaksi?
+            </h3>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Gunakan fitur pemulihan ini untuk menghapus seluruh riwayat transaksi &amp; notifikasi palsu hasil manipulasi insiden agar dashboard bersih kembali.
+            </p>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                Ketik <code className="bg-slate-100 px-1.5 py-0.5 rounded text-rose-700">RESET</code> untuk konfirmasi
+              </label>
+              <input
+                type="text"
+                value={purgeConfirmText}
+                onChange={(e) => setPurgeConfirmText(e.target.value)}
+                placeholder="RESET"
+                className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-rose-500/20 font-mono uppercase"
+              />
+            </div>
+            <div className="flex gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setIsPurgeModalOpen(false)}
+                disabled={submitting}
+                className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || purgeConfirmText.trim().toUpperCase() !== 'RESET'}
+                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {submitting ? 'Membersihkan...' : 'Bersihkan Sekarang'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

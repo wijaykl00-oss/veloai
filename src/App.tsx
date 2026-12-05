@@ -58,9 +58,6 @@ const OrderLookupModal = lazy(() =>
 const UploadProofModal = lazy(() =>
   import('./components/UploadProofModal').then((m) => ({ default: m.UploadProofModal }))
 );
-const AdminDashboardModal = lazy(() =>
-  import('./components/AdminDashboardModal').then((m) => ({ default: m.AdminDashboardModal }))
-);
 const AdminDashboardPage = lazy(() =>
   import('./components/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
 );
@@ -71,16 +68,10 @@ const AuthModal = lazy(() =>
 function StorefrontApp() {
   const { language, t } = useLanguage();
   const [products, setProducts] = useState<Product[]>(() => {
-    const saved = localStorage.getItem('aistore_products_v10');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length === ALL_PRODUCTS.length) {
-          return parsed;
-        }
-      } catch {
-        return ALL_PRODUCTS;
-      }
+    try {
+      localStorage.removeItem('aistore_products_v10');
+    } catch {
+      // ignore storage restricted context
     }
     return ALL_PRODUCTS;
   });
@@ -131,7 +122,6 @@ function StorefrontApp() {
   const [lookupOrderNumber, setLookupOrderNumber] = useState<string | undefined>(undefined);
   const [isUploadProofOpen, setIsUploadProofOpen] = useState(false);
   const [proofTargetOrder, setProofTargetOrder] = useState<Order | null>(null);
-  const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
   const [customerNotifications, setCustomerNotifications] = useState<CustomerNotification[]>(() =>
     getCachedCustomerNotifications()
@@ -258,13 +248,11 @@ function StorefrontApp() {
     }
   }, [currentUser]);
 
-  // Save products when updated (skip redundant initial mount write)
+  // Keep runtime products synced in state only (clear legacy cache key so tampered snapshots never persist client-side)
   useEffect(() => {
     if (!hasMountedProductsRef.current) {
       hasMountedProductsRef.current = true;
-      return;
     }
-    localStorage.setItem('aistore_products_v10', JSON.stringify(products));
   }, [products]);
 
   // Flash sale rotation is now handled inside FlashSaleSection directly
@@ -537,7 +525,6 @@ function StorefrontApp() {
           setLookupOrderNumber(undefined);
           setIsOrderLookupOpen(true);
         }}
-        onOpenAdminDashboard={() => setIsAdminOpen(true)}
         notifications={customerNotifications}
         unreadNotificationCount={unreadNotificationCount}
         onOpenNotifications={handleOpenNotifications}
@@ -944,17 +931,7 @@ function StorefrontApp() {
         </Suspense>
       )}
 
-      {/* 6. Admin Control Panel & Inventory Modal */}
-      {isAdminOpen && (
-        <Suspense fallback={null}>
-          <AdminDashboardModal
-            isOpen={isAdminOpen}
-            onClose={() => setIsAdminOpen(false)}
-          />
-        </Suspense>
-      )}
-
-      {/* 7. User Auth (Login/Register) Modal */}
+      {/* 6. User Auth (Login/Register) Modal */}
       {isAuthModalOpen && (
         <Suspense fallback={null}>
           <AuthModal

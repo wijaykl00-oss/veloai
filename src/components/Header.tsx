@@ -34,7 +34,7 @@ interface HeaderProps {
   onToggleCurrency: () => void;
   onOpenOrderLookup: () => void;
   onOpenUploadProof: () => void;
-  onOpenAdminDashboard: () => void;
+  onOpenAdminDashboard?: () => void;
   notifications?: CustomerNotification[];
   unreadNotificationCount?: number;
   onOpenNotifications?: () => void;

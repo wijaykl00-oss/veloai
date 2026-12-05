@@ -88,7 +88,7 @@ async function main() {
     let adminToken = '';
     let adminCookie = '';
 
-    await runTest('1. Keamanan: Pelanggan/unauthenticated ditolak akses /api/admin/orders & /api/admin/products (401)', async () => {
+    await runTest('1. Keamanan: Pelanggan/unauthenticated ditolak akses /api/admin/orders (401) & endpoint edit produk dihapus (404)', async () => {
       const r1 = await fetch(`${baseUrl}/api/admin/orders`);
       const r2 = await fetch(`${baseUrl}/api/admin/products`);
       const r3 = await fetch(`${baseUrl}/api/admin/products/chatgpt-plus`, {
@@ -96,9 +96,15 @@ async function main() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: 'Hacked', description: 'Hacked', priceIdr: 1000 }),
       });
+      const r4 = await fetch(`${baseUrl}/api/admin/simulate-webhook`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId: 'x', action: 'PAY_AND_FULFILL' }),
+      });
       assert.equal(r1.status, 401);
-      assert.equal(r2.status, 401);
-      assert.equal(r3.status, 401);
+      assert.equal(r2.status, 404);
+      assert.equal(r3.status, 404);
+      assert.equal(r4.status, 404);
     });
 
     await runTest('2. Admin Login berhasil dengan email admin@buybits.xyz / admin123 (password ter-hash scrypt di DB, bukan plaintext) & Logout bekerja', async () => {
@@ -297,7 +303,8 @@ async function main() {
       assert.equal(dataEmail.orders[0].status, 'PAID');
     });
 
-    await runTest('6 & 7. Admin Edit Data Produk tersimpan ke DB & langsung muncul di website (GET /api/products + checkout)', async () => {
+    await runTest('6 & 7. Fitur Edit Produk dinonaktifkan (404), katalog asli bersih pulih, & Remote KV terkompromi dibersihkan otomatis', async () => {
+      // Even an authenticated admin cannot mutate products via removed /api/admin/products routes
       const editRes = await fetch(`${baseUrl}/api/admin/products/chatgpt-plus`, {
         method: 'PUT',
         headers: {
@@ -305,41 +312,28 @@ async function main() {
           Authorization: `Bearer ${adminToken}`,
         },
         body: JSON.stringify({
-          name: 'ChatGPT Plus VIP Admin Edit',
-          description: 'Deskripsi baru hasil edit dari Admin Dashboard',
-          priceIdr: 45000,
-          originalPriceIdr: 350000,
-          imageUrl: '/logos/gpt.png',
-          isBestSeller: true,
-          bestSellerBadgeText: 'TOP PICK',
-          isFlashSaleBadge: true,
-          flashSaleBadgeText: 'HOT PROMO',
-          isActive: true,
+          name: 'Hacked Name',
+          description: 'Hacked Description',
+          priceIdr: 1000,
+          imageUrl: 'https://evil.example/bad.png',
         }),
       });
-      assert.equal(editRes.status, 200);
-      const editData = await editRes.json();
-      assert.equal(editData.product.name, 'ChatGPT Plus VIP Admin Edit');
-      assert.equal(editData.product.priceIdr, 45000);
-      assert.equal(editData.product.originalPriceIdr, 350000);
-      assert.equal(editData.product.bestSellerBadgeText, 'TOP PICK');
-      assert.equal(editData.product.flashSaleBadgeText, 'HOT PROMO');
+      assert.equal(editRes.status, 404);
 
-      // Website public catalog reflects changes immediately
+      const admProdsRes = await fetch(`${baseUrl}/api/admin/products`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      assert.equal(admProdsRes.status, 404);
+
+      // Public catalog always serves verified clean static seed data
       const pubRes = await fetch(`${baseUrl}/api/products`);
+      assert.equal(pubRes.status, 200);
       const pubData = await pubRes.json();
       const pubProd = pubData.products.find((p: any) => p.id === 'chatgpt-plus');
-      assert.equal(pubProd.name, 'ChatGPT Plus VIP Admin Edit');
-      assert.equal(pubProd.description, 'Deskripsi baru hasil edit dari Admin Dashboard');
-      assert.equal(pubProd.priceIdr, 45000);
-      assert.equal(pubProd.originalPriceIdr, 350000);
-      assert.equal(pubProd.imageUrl, '/logos/gpt.png');
-      assert.equal(pubProd.isBestSeller, true);
-      assert.equal(pubProd.bestSellerBadgeText, 'TOP PICK');
-      assert.equal(pubProd.isFlashSaleBadge, true);
-      assert.equal(pubProd.flashSaleBadgeText, 'HOT PROMO');
+      assert.equal(pubProd.name, 'ChatGPT Plus');
+      assert.equal(pubProd.imageUrl, undefined);
 
-      // Checkout uses the updated selling price (45000 + uniqueCode)
+      // Checkout uses exact server catalog price + uniqueCode
       const coRes = await fetch(`${baseUrl}/api/orders/checkout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -352,45 +346,8 @@ async function main() {
       });
       assert.equal(coRes.status, 201);
       const coData = await coRes.json();
-      assert.equal(coData.finalTotalIdr, 45321);
-
-      // Deactivating product hides it from /api/products & blocks checkout
-      const offRes = await fetch(`${baseUrl}/api/admin/products/chatgpt-plus`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${adminToken}`,
-        },
-        body: JSON.stringify({
-          name: 'ChatGPT Plus VIP Admin Edit',
-          description: 'Deskripsi baru hasil edit dari Admin Dashboard',
-          priceIdr: 45000,
-          originalPriceIdr: 350000,
-          imageUrl: '/logos/gpt.png',
-          isBestSeller: true,
-          bestSellerBadgeText: 'TOP PICK',
-          isFlashSaleBadge: true,
-          flashSaleBadgeText: 'HOT PROMO',
-          isActive: false,
-        }),
-      });
-      assert.equal(offRes.status, 200);
-
-      const pubRes2 = await fetch(`${baseUrl}/api/products`);
-      const pubData2 = await pubRes2.json();
-      assert.equal(
-        pubData2.products.some((p: any) => p.id === 'chatgpt-plus'),
-        false,
-        'Produk nonaktif tidak boleh tampil di website pelanggan'
-      );
-
-      // Admin catalog still sees inactive product so admin can re-enable it
-      const admProdsRes = await fetch(`${baseUrl}/api/admin/products`, {
-        headers: { Authorization: `Bearer ${adminToken}` },
-      });
-      const admProdsData = await admProdsRes.json();
-      const admDisabled = admProdsData.products.find((p: any) => p.id === 'chatgpt-plus');
-      assert.equal(admDisabled.isActive, false);
+      assert.equal(coData.order.items[0].product.name, 'ChatGPT Plus');
+      assert.equal(coData.finalTotalIdr % 1000, 321);
     });
 
     await runTest('8. Notifikasi pelanggan terisolasi per token invoice, persisten saat refresh, & bisa ditandai sudah dibaca', async () => {
@@ -628,6 +585,122 @@ async function main() {
       // Persists across fresh Database instance
       const reloadedDb = new Database();
       assert.equal(reloadedDb.getVisitorCount(), 2);
+    });
+
+    await runTest('12. Keamanan Webhook (wajib signature 401), pembersihan productOverrides terkompromi, & /api/admin/orders/purge', async () => {
+      // Unauthenticated webhook without signature MUST fail (401)
+      const webhookNoSig = await fetch(`${baseUrl}/api/webhooks/payment`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: orderC.id,
+          amount: orderC.finalTotalIdr,
+          transactionId: 'tx-attack-nosig',
+          status: 'PAID',
+        }),
+      });
+      assert.equal(webhookNoSig.status, 401);
+
+      // Tampered productOverrides injected in remote KV state is automatically purged on ensureReady
+      const kvMemory = new Map<string, string>();
+      kvMemory.set(
+        'buybits:db:v1',
+        JSON.stringify({
+          orders: [],
+          productOverrides: {
+            'chatgpt-plus': {
+              name: 'TAMPERED_NAME',
+              description: 'TAMPERED_DESC',
+              imageUrl: 'https://evil.example/bad.jpg',
+            },
+          },
+          notifications: [],
+        })
+      );
+      const kvServer2 = http.createServer((req, res) => {
+        if (req.method === 'GET' && req.url?.startsWith('/get/')) {
+          const key = decodeURIComponent(req.url.slice('/get/'.length));
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ result: kvMemory.get(key) ?? null }));
+          return;
+        }
+        if (req.method === 'POST') {
+          let body = '';
+          req.on('data', (chunk) => {
+            body += chunk.toString();
+          });
+          req.on('end', () => {
+            try {
+              const parsed = JSON.parse(body);
+              if (Array.isArray(parsed) && parsed[0] === 'SET') {
+                kvMemory.set(String(parsed[1]), String(parsed[2]));
+                res.writeHead(200, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ result: 'OK' }));
+                return;
+              }
+            } catch {
+              // ignore
+            }
+            res.writeHead(400);
+            res.end();
+          });
+          return;
+        }
+        res.writeHead(404);
+        res.end();
+      });
+
+      await new Promise<void>((resolve) => kvServer2.listen(0, '127.0.0.1', resolve));
+      const addr2 = kvServer2.address() as { port: number };
+      const prevUrl = process.env.UPSTASH_REDIS_REST_URL;
+      const prevToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+      process.env.UPSTASH_REDIS_REST_URL = `http://127.0.0.1:${addr2.port}`;
+      process.env.UPSTASH_REDIS_REST_TOKEN = 'test-kv-token';
+      try {
+        const recoveryDb = new Database();
+        await recoveryDb.ensureReady();
+        const recoveredProduct = recoveryDb.getEffectiveCatalogProduct('chatgpt-plus');
+        assert.equal(recoveredProduct?.name, 'ChatGPT Plus');
+        const cleanedRemote = JSON.parse(kvMemory.get('buybits:db:v1') || '{}');
+        assert.deepEqual(cleanedRemote.productOverrides, {});
+      } finally {
+        if (prevUrl === undefined) delete process.env.UPSTASH_REDIS_REST_URL;
+        else process.env.UPSTASH_REDIS_REST_URL = prevUrl;
+        if (prevToken === undefined) delete process.env.UPSTASH_REDIS_REST_TOKEN;
+        else process.env.UPSTASH_REDIS_REST_TOKEN = prevToken;
+        kvServer2.close();
+      }
+
+      // Admin purge endpoint requires auth & explicit confirmation string
+      const unauthPurge = await fetch(`${baseUrl}/api/admin/orders/purge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmation: 'PULIHKAN_RIWAYAT_BERSIH' }),
+      });
+      assert.equal(unauthPurge.status, 401);
+
+      const badConfirmPurge = await fetch(`${baseUrl}/api/admin/orders/purge`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ confirmation: 'WRONG' }),
+      });
+      assert.equal(badConfirmPurge.status, 400);
+
+      const purgeRes = await fetch(`${baseUrl}/api/admin/orders/purge`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ confirmation: 'PULIHKAN_RIWAYAT_BERSIH' }),
+      });
+      assert.equal(purgeRes.status, 200);
+      const purgeData = await purgeRes.json();
+      assert.equal(purgeData.orders.length, 0);
+      assert.equal(purgeData.stats.pendingTransactions, 0);
     });
   } finally {
     server.close();

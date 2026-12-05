@@ -15,9 +15,13 @@ import {
   CUSTOMER_FAVORITE_PRODUCTS,
   CATALOG_PRODUCTS,
   findCatalogProduct,
-  convertIdrToUsd,
 } from '../src/data/products.js';
-import { AdminAccountRecord, hashPasswordScrypt, setFallbackSessionSecret } from './adminAuth.js';
+import {
+  AdminAccountRecord,
+  hashPasswordScrypt,
+  verifyPasswordScrypt,
+  setFallbackSessionSecret,
+} from './adminAuth.js';
 import { getWritableDataDir, resolveReadableDataFile, SEED_DATA_DIR } from './dataDir.js';
 import {
   isRemoteKvEnabled,
@@ -29,8 +33,8 @@ import {
 const DATA_DIR = getWritableDataDir();
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
-// Pre-hashed initial credential (scrypt, salted) so no plaintext password exists in source code
-const DEFAULT_INITIAL_ADMIN_HASH =
+// Hash default lama yang sempat terpublikasi — dipakai hanya untuk mendeteksi kredensial lemah dan memblokirnya di production.
+export const LEGACY_COMPROMISED_DEFAULT_HASH =
   'scrypt$e02fcebf1467a7fd6ee847e0be76afe6$6d1718c023e20c88fa16e2bf797778037296dfb82b28227c45337d59a74e09e6d1d4d8e5df6e416a8b6d6716058e72b50ce69f9f951c0ccc730a3fd806d9d3ff';
 
 export interface DatabaseSchema {
@@ -186,7 +190,11 @@ export class Database {
         if (!this.data.adminAuditLogs) {
           this.data.adminAuditLogs = [];
         }
-        if (!this.data.productOverrides) {
+        // Fitur Edit Produk sudah dinonaktifkan permanen: bersihkan productOverrides agar tidak ada sisa data manipulasi
+        if (this.data.productOverrides && Object.keys(this.data.productOverrides).length > 0) {
+          this.data.productOverrides = {};
+          this.saveSync();
+        } else {
           this.data.productOverrides = {};
         }
         if (!this.data.sessionSecret) {
@@ -228,6 +236,7 @@ export class Database {
     username: string;
     email: string;
     passwordHash: string;
+    plainPassword?: string;
     isExplicitEnv: boolean;
   } {
     const username = process.env.ADMIN_USERNAME?.trim() || 'admin';
@@ -238,42 +247,91 @@ export class Database {
       return { username, email, passwordHash: envHash, isExplicitEnv: true };
     }
     if (envPlain) {
-      return { username, email, passwordHash: hashPasswordScrypt(envPlain), isExplicitEnv: true };
+      return {
+        username,
+        email,
+        passwordHash: hashPasswordScrypt(envPlain),
+        plainPassword: envPlain,
+        isExplicitEnv: true,
+      };
     }
-    return { username, email, passwordHash: DEFAULT_INITIAL_ADMIN_HASH, isExplicitEnv: false };
+    return { username, email, passwordHash: LEGACY_COMPROMISED_DEFAULT_HASH, isExplicitEnv: false };
   }
 
-  private syncConfiguredAdminFromEnv(): void {
-    const { username, email, passwordHash, isExplicitEnv } = this.resolveConfiguredAdminCredential();
-    if (!this.data.admins) return;
+  hasExplicitAdminEnvCredential(): boolean {
+    const envHash = process.env.ADMIN_PASSWORD_HASH?.trim();
+    const envPlain = process.env.ADMIN_PASSWORD?.trim();
+    return Boolean((envHash && envHash.startsWith('scrypt$')) || envPlain);
+  }
+
+  isUsingCompromisedDefaultAdminCredential(): boolean {
+    if (this.hasExplicitAdminEnvCredential()) {
+      const envHash = process.env.ADMIN_PASSWORD_HASH?.trim();
+      const envPlain = process.env.ADMIN_PASSWORD?.trim();
+      if (envHash === LEGACY_COMPROMISED_DEFAULT_HASH) return true;
+      if (envPlain && verifyPasswordScrypt(envPlain, LEGACY_COMPROMISED_DEFAULT_HASH)) return true;
+      return false;
+    }
+    return (this.data.admins || []).some((a) => a.passwordHash === LEGACY_COMPROMISED_DEFAULT_HASH);
+  }
+
+  private syncConfiguredAdminFromEnv(): boolean {
+    const { username, email, passwordHash, plainPassword, isExplicitEnv } =
+      this.resolveConfiguredAdminCredential();
+    if (!this.data.admins) return false;
     const idx = this.data.admins.findIndex(
       (a) =>
         a.username.toLowerCase() === username.toLowerCase() ||
         (a.email && a.email.toLowerCase() === email)
     );
     if (idx === -1) {
-      this.data.admins.push({
-        id: `adm-${Date.now()}`,
-        username,
-        email,
-        passwordHash,
-        role: 'ADMIN',
-        createdAt: new Date().toISOString(),
-      });
+      // Replace compromised default admins when an explicit env credential is configured
+      if (isExplicitEnv) {
+        this.data.admins = [
+          {
+            id: `adm-${Date.now()}`,
+            username,
+            email,
+            passwordHash,
+            role: 'ADMIN',
+            createdAt: new Date().toISOString(),
+          },
+        ];
+      } else {
+        this.data.admins.push({
+          id: `adm-${Date.now()}`,
+          username,
+          email,
+          passwordHash,
+          role: 'ADMIN',
+          createdAt: new Date().toISOString(),
+        });
+      }
       this.saveSync();
+      return true;
     } else {
       let changed = false;
-      if (!this.data.admins[idx].email || (process.env.ADMIN_EMAIL?.trim() && this.data.admins[idx].email !== email)) {
+      if (
+        !this.data.admins[idx].email ||
+        (process.env.ADMIN_EMAIL?.trim() && this.data.admins[idx].email !== email)
+      ) {
         this.data.admins[idx] = { ...this.data.admins[idx], email };
         changed = true;
       }
-      if (isExplicitEnv && process.env.ADMIN_PASSWORD_HASH?.trim() && this.data.admins[idx].passwordHash !== passwordHash) {
-        this.data.admins[idx] = { ...this.data.admins[idx], passwordHash };
-        changed = true;
+      if (isExplicitEnv) {
+        const envHash = process.env.ADMIN_PASSWORD_HASH?.trim();
+        if (envHash && envHash.startsWith('scrypt$') && this.data.admins[idx].passwordHash !== envHash) {
+          this.data.admins[idx] = { ...this.data.admins[idx], passwordHash: envHash };
+          changed = true;
+        } else if (plainPassword && !verifyPasswordScrypt(plainPassword, this.data.admins[idx].passwordHash)) {
+          this.data.admins[idx] = { ...this.data.admins[idx], passwordHash };
+          changed = true;
+        }
       }
       if (changed) {
         this.saveSync();
       }
+      return changed;
     }
   }
 
@@ -346,7 +404,8 @@ export class Database {
             ? remoteState.admins
             : this.createInitialAdmins(),
         adminAuditLogs: Array.isArray(remoteState.adminAuditLogs) ? remoteState.adminAuditLogs : [],
-        productOverrides: remoteState.productOverrides || {},
+        // Fitur Edit Produk sudah dinonaktifkan permanen: bersihkan productOverrides terkompromi di remote KV
+        productOverrides: {},
         notifications: Array.isArray(remoteState.notifications) ? remoteState.notifications : [],
         visitorStats:
           remoteState.visitorStats && typeof remoteState.visitorStats === 'object'
@@ -365,8 +424,15 @@ export class Database {
       if (this.data.sessionSecret) {
         setFallbackSessionSecret(this.data.sessionSecret);
       }
-      this.syncConfiguredAdminFromEnv();
+      const hadTamperedOverrides = Boolean(
+        remoteState.productOverrides && Object.keys(remoteState.productOverrides).length > 0
+      );
       this.dirtyForRemote = false;
+      const adminSynced = this.syncConfiguredAdminFromEnv();
+      if (hadTamperedOverrides || adminSynced) {
+        await saveRemoteDbState(this.data);
+        this.dirtyForRemote = false;
+      }
     } else {
       // Seed remote KV on first connect using current local state
       await saveRemoteDbState(this.data);
@@ -606,29 +672,31 @@ export class Database {
     };
   }
 
-  // --- Product Overrides & Effective Catalog ---
-  getProductOverrides(): Record<string, ProductOverride> {
-    return this.data.productOverrides || {};
+  // --- Recovery: Purge Compromised Order & Notification History ---
+  purgeOrdersAndNotifications(adminUsername: string): number {
+    const purgedCount = this.data.orders.length;
+    this.data.orders = [];
+    this.data.notifications = [];
+    this.data.processedWebhooks = [];
+    this.data.productOverrides = {};
+    this.addAuditLog({
+      id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      orderId: '-',
+      orderNumber: '-',
+      action: 'PURGE',
+      adminId: adminUsername,
+      adminUsername,
+      reason: `Pemulihan database: membersihkan ${purgedCount} riwayat transaksi & notifikasi lama.`,
+      timestamp: new Date().toISOString(),
+    });
+    return purgedCount;
   }
 
-  getProductOverride(productId: string): ProductOverride | undefined {
-    return this.data.productOverrides?.[productId];
-  }
-
-  saveProductOverride(productId: string, override: ProductOverride): void {
-    if (!this.data.productOverrides) {
-      this.data.productOverrides = {};
-    }
-    this.data.productOverrides[productId] = {
-      ...(this.data.productOverrides[productId] || {}),
-      ...override,
-      updatedAt: new Date().toISOString(),
-    };
-    this.saveSync();
-  }
-
-  private applyProductOverride(base: Product, catalogGroup?: 'REGULAR' | 'FLASH_SALE' | 'BOTH'): Product {
-    const ov = this.data.productOverrides?.[base.id];
+  // --- Static Clean Catalog (Product Editing Permanently Disabled for Integrity) ---
+  private buildCleanCatalogProduct(
+    base: Product,
+    catalogGroup?: 'REGULAR' | 'FLASH_SALE' | 'BOTH'
+  ): Product {
     const group: 'REGULAR' | 'FLASH_SALE' | 'BOTH' =
       catalogGroup ||
       (ALL_PRODUCTS.some((p) => p.id === base.id) && FLASH_SALE_PRODUCTS.some((p) => p.id === base.id)
@@ -637,93 +705,32 @@ export class Database {
         ? 'FLASH_SALE'
         : 'REGULAR');
 
-    if (!ov) {
-      return {
-        ...base,
-        isActive: base.isActive ?? true,
-        catalogGroup: group,
-      };
-    }
-
-    const effPriceIdr =
-      typeof ov.priceIdr === 'number' && ov.priceIdr > 0
-        ? Math.round(ov.priceIdr)
-        : base.priceIdr ?? Math.round(base.priceUsd * 16600);
-    const effPriceUsd =
-      typeof ov.priceIdr === 'number' && ov.priceIdr > 0
-        ? convertIdrToUsd(effPriceIdr)
-        : ov.priceUsd ?? base.priceUsd;
-
-    let effOriginalPriceIdr = base.originalPriceIdr;
-    let effOriginalPriceUsd = base.originalPriceUsd;
-    let effDiscountPercent = base.discountPercent;
-
-    if (typeof ov.originalPriceIdr === 'number') {
-      if (ov.originalPriceIdr > 0) {
-        effOriginalPriceIdr = Math.round(ov.originalPriceIdr);
-        effOriginalPriceUsd = convertIdrToUsd(effOriginalPriceIdr);
-        effDiscountPercent =
-          effOriginalPriceIdr > effPriceIdr
-            ? Math.round(((effOriginalPriceIdr - effPriceIdr) / effOriginalPriceIdr) * 100)
-            : 0;
-      } else {
-        effOriginalPriceIdr = 0;
-        effOriginalPriceUsd = 0;
-        effDiscountPercent = 0;
-      }
-    } else if (typeof ov.priceIdr === 'number' && effOriginalPriceIdr && effOriginalPriceIdr > effPriceIdr) {
-      effDiscountPercent = Math.round(((effOriginalPriceIdr - effPriceIdr) / effOriginalPriceIdr) * 100);
-    } else if (typeof ov.priceIdr === 'number' && effOriginalPriceIdr && effOriginalPriceIdr <= effPriceIdr) {
-      effDiscountPercent = 0;
-    }
-
-    const hasCustomName = typeof ov.name === 'string' && ov.name.trim().length > 0;
-    const hasCustomDescription = typeof ov.description === 'string' && ov.description.trim().length > 0;
-
     return {
       ...base,
-      name: hasCustomName ? ov.name!.trim() : base.name,
-      description: hasCustomDescription ? ov.description!.trim() : base.description,
-      tagline: hasCustomDescription ? ov.description!.trim() : ov.tagline ?? base.tagline,
-      priceIdr: effPriceIdr,
-      priceUsd: effPriceUsd,
-      flashSalePriceUsd: typeof ov.priceIdr === 'number' ? undefined : base.flashSalePriceUsd,
-      originalPriceIdr: effOriginalPriceIdr,
-      originalPriceUsd: effOriginalPriceUsd,
-      discountPercent: effDiscountPercent,
-      imageUrl: ov.imageUrl !== undefined ? ov.imageUrl || undefined : base.imageUrl,
-      isBestSeller: ov.isBestSeller !== undefined ? ov.isBestSeller : base.isBestSeller,
-      bestSellerBadgeText:
-        ov.bestSellerBadgeText !== undefined ? ov.bestSellerBadgeText : base.bestSellerBadgeText,
-      isFlashSaleBadge: ov.isFlashSaleBadge !== undefined ? ov.isFlashSaleBadge : base.isFlashSaleBadge,
-      flashSaleBadgeText:
-        ov.flashSaleBadgeText !== undefined ? ov.flashSaleBadgeText : base.flashSaleBadgeText,
-      isActive: ov.isActive !== undefined ? ov.isActive : (base.isActive ?? true),
-      hasCustomName: hasCustomName || base.hasCustomName,
-      hasCustomDescription: hasCustomDescription || base.hasCustomDescription,
+      isActive: base.isActive ?? true,
       catalogGroup: group,
     };
   }
 
   getEffectiveAllProducts(): Product[] {
-    return ALL_PRODUCTS.map((p) => this.applyProductOverride(p));
+    return ALL_PRODUCTS.map((p) => this.buildCleanCatalogProduct(p));
   }
 
   getEffectiveFlashSaleProducts(): Product[] {
-    return FLASH_SALE_PRODUCTS.map((p) => this.applyProductOverride(p));
+    return FLASH_SALE_PRODUCTS.map((p) => this.buildCleanCatalogProduct(p));
   }
 
   getEffectiveCustomerFavoriteProducts(): Product[] {
-    return CUSTOMER_FAVORITE_PRODUCTS.map((p) => this.applyProductOverride(p));
+    return CUSTOMER_FAVORITE_PRODUCTS.map((p) => this.buildCleanCatalogProduct(p));
   }
 
   getAllEffectiveCatalogProducts(): Product[] {
-    return CATALOG_PRODUCTS.map((p) => this.applyProductOverride(p));
+    return CATALOG_PRODUCTS.map((p) => this.buildCleanCatalogProduct(p));
   }
 
   getEffectiveCatalogProduct(productId: string): Product | undefined {
     const base = findCatalogProduct(productId);
-    return base ? this.applyProductOverride(base) : undefined;
+    return base ? this.buildCleanCatalogProduct(base) : undefined;
   }
 
   // Reset helper for testing
