@@ -278,61 +278,61 @@ export class Database {
   private syncConfiguredAdminFromEnv(): boolean {
     const { username, email, passwordHash, plainPassword, isExplicitEnv } =
       this.resolveConfiguredAdminCredential();
-    if (!this.data.admins) return false;
+    if (!this.data.admins) {
+      this.data.admins = [];
+    }
+
+    if (isExplicitEnv) {
+      const envHash = process.env.ADMIN_PASSWORD_HASH?.trim();
+      const targetHash = envHash && envHash.startsWith('scrypt$') ? envHash : passwordHash;
+      const existing = this.data.admins.length === 1 ? this.data.admins[0] : null;
+      const matchesSingleAdmin =
+        existing &&
+        existing.username === username &&
+        existing.email === email &&
+        (envHash && envHash.startsWith('scrypt$')
+          ? existing.passwordHash === envHash
+          : plainPassword
+          ? verifyPasswordScrypt(plainPassword, existing.passwordHash)
+          : false);
+
+      if (matchesSingleAdmin) {
+        return false;
+      }
+
+      // Enforce single authoritative admin from env, removing any stale or compromised accounts
+      this.data.admins = [
+        {
+          id: existing?.id || `adm-${Date.now()}`,
+          username,
+          email,
+          passwordHash: targetHash,
+          role: 'ADMIN',
+          createdAt: existing?.createdAt || new Date().toISOString(),
+        },
+      ];
+      this.saveSync();
+      return true;
+    }
+
     const idx = this.data.admins.findIndex(
       (a) =>
         a.username.toLowerCase() === username.toLowerCase() ||
         (a.email && a.email.toLowerCase() === email)
     );
     if (idx === -1) {
-      // Replace compromised default admins when an explicit env credential is configured
-      if (isExplicitEnv) {
-        this.data.admins = [
-          {
-            id: `adm-${Date.now()}`,
-            username,
-            email,
-            passwordHash,
-            role: 'ADMIN',
-            createdAt: new Date().toISOString(),
-          },
-        ];
-      } else {
-        this.data.admins.push({
-          id: `adm-${Date.now()}`,
-          username,
-          email,
-          passwordHash,
-          role: 'ADMIN',
-          createdAt: new Date().toISOString(),
-        });
-      }
+      this.data.admins.push({
+        id: `adm-${Date.now()}`,
+        username,
+        email,
+        passwordHash,
+        role: 'ADMIN',
+        createdAt: new Date().toISOString(),
+      });
       this.saveSync();
       return true;
-    } else {
-      let changed = false;
-      if (
-        !this.data.admins[idx].email ||
-        (process.env.ADMIN_EMAIL?.trim() && this.data.admins[idx].email !== email)
-      ) {
-        this.data.admins[idx] = { ...this.data.admins[idx], email };
-        changed = true;
-      }
-      if (isExplicitEnv) {
-        const envHash = process.env.ADMIN_PASSWORD_HASH?.trim();
-        if (envHash && envHash.startsWith('scrypt$') && this.data.admins[idx].passwordHash !== envHash) {
-          this.data.admins[idx] = { ...this.data.admins[idx], passwordHash: envHash };
-          changed = true;
-        } else if (plainPassword && !verifyPasswordScrypt(plainPassword, this.data.admins[idx].passwordHash)) {
-          this.data.admins[idx] = { ...this.data.admins[idx], passwordHash };
-          changed = true;
-        }
-      }
-      if (changed) {
-        this.saveSync();
-      }
-      return changed;
     }
+    return false;
   }
 
   private createInitialAdmins(): AdminAccountRecord[] {

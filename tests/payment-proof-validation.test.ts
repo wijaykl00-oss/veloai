@@ -8,8 +8,7 @@ import {
   MAX_PROOF_FILE_SIZE_BYTES,
   AiVisionReceiptAnalysis,
 } from '../server/proofValidator.js';
-import { app } from '../server/index.js';
-import { db } from '../server/db.js';
+import { hashPasswordScrypt } from '../server/adminAuth.js';
 
 let passed = 0;
 let failed = 0;
@@ -320,6 +319,17 @@ async function main() {
   });
 
   // 13-16: Full HTTP Integration Test for Admin Login, Approve, Reject, Security & Status Sync
+  const TEST_ADMIN_EMAIL = 'test-admin@local.test';
+  const TEST_ADMIN_PASSWORD = 'TestAdminPass#2026!';
+  process.env.ADMIN_USERNAME = 'admin';
+  process.env.ADMIN_EMAIL = TEST_ADMIN_EMAIL;
+  process.env.ADMIN_PASSWORD_HASH = hashPasswordScrypt(TEST_ADMIN_PASSWORD);
+  process.env.ADMIN_SESSION_SECRET = 'test-session-secret-only-0123456789abcdef0123456789abcdef';
+  process.env.WEBHOOK_SECRET = 'test-webhook-secret-only-0123456789abcdef';
+
+  const { app } = await import('../server/index.js');
+  const { db } = await import('../server/db.js');
+
   db.resetDb();
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -345,8 +355,8 @@ async function main() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          username: process.env.ADMIN_USERNAME || 'admin',
-          password: process.env.ADMIN_PASSWORD || 'admin123',
+          email: TEST_ADMIN_EMAIL,
+          password: TEST_ADMIN_PASSWORD,
         }),
       });
       assert.equal(okRes.status, 200);
