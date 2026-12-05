@@ -456,10 +456,6 @@ export class Database {
     return this.data.orders.filter((o) => !o.deletedAt);
   }
 
-  getSoftDeletedOrders(): Order[] {
-    return this.data.orders.filter((o) => Boolean(o.deletedAt));
-  }
-
   softDeleteOrder(id: string, adminUsername: string): Order | undefined {
     const order = this.getOrderById(id);
     if (!order || order.deletedAt) return undefined;
@@ -476,50 +472,6 @@ export class Database {
     ];
     this.saveSync();
     return order;
-  }
-
-  restoreSoftDeletedOrder(id: string, adminUsername: string): Order | undefined {
-    const order = this.getOrderById(id);
-    if (!order || !order.deletedAt) return undefined;
-    const now = new Date().toISOString();
-    delete order.deletedAt;
-    delete order.deletedByAdminName;
-    order.adminHistory = [
-      ...(order.adminHistory || []),
-      {
-        action: 'RESTORE',
-        adminId: adminUsername,
-        adminUsername,
-        timestamp: now,
-      },
-    ];
-    this.saveSync();
-    return order;
-  }
-
-  restoreSoftDeletedOrders(adminUsername: string, onlyPaid = false): Order[] {
-    const now = new Date().toISOString();
-    const restored: Order[] = [];
-    for (const order of this.data.orders) {
-      if (!order.deletedAt) continue;
-      if (onlyPaid && order.status !== 'PAID' && order.status !== 'FULFILLED') continue;
-      delete order.deletedAt;
-      delete order.deletedByAdminName;
-      order.adminHistory = [
-        ...(order.adminHistory || []),
-        {
-          action: 'RESTORE',
-          adminId: adminUsername,
-          adminUsername,
-          timestamp: now,
-        },
-      ];
-      restored.push(order);
-    }
-    if (restored.length > 0) {
-      this.saveSync();
-    }
-    return restored;
   }
 
   // --- Customer Notifications ---

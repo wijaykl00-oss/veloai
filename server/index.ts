@@ -1280,13 +1280,11 @@ app.post('/api/analytics/visit', apiRateLimiter(60), async (req, res) => {
 // GET /api/admin/orders (Protected)
 app.get('/api/admin/orders', requireAdminAuth, (_req, res) => {
   const activeOrders = db.getActiveOrders();
-  const deletedOrders = db.getSoftDeletedOrders();
   const stats = computeAdminOrderStats(activeOrders);
 
   return res.json({
     success: true,
     orders: activeOrders,
-    deletedOrders,
     stats,
     visitorCount: db.getVisitorCount(),
     storageMode: db.getStorageMode(),
@@ -1437,69 +1435,6 @@ app.post('/api/admin/orders/:id/reject', requireAdminAuth, async (req: Authentic
       success: true,
       message: result.message,
       order,
-    });
-  } finally {
-    release();
-  }
-});
-
-// POST /api/admin/orders/restore - Restore soft-deleted orders back to active history (Protected)
-app.post('/api/admin/orders/restore', requireAdminAuth, async (req: AuthenticatedAdminRequest, res) => {
-  const release = await dbMutex.acquire();
-  try {
-    const { orderId, restoreAllPaid, restoreAll } = req.body || {};
-    let restoredOrders: Order[] = [];
-
-    if (typeof orderId === 'string' && orderId.trim()) {
-      const restored = db.restoreSoftDeletedOrder(orderId.trim(), req.admin!.username);
-      if (!restored) {
-        return res.status(404).json({
-          success: false,
-          error: 'Pesanan terhapus tidak ditemukan atau sudah aktif.',
-        });
-      }
-      restoredOrders = [restored];
-      db.addAuditLog({
-        id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        orderId: restored.id,
-        orderNumber: restored.orderNumber,
-        action: 'RESTORE',
-        adminId: req.admin!.sub,
-        adminUsername: req.admin!.username,
-        reason: `Pemulihan transaksi #${restored.orderNumber} (${restored.status})`,
-        timestamp: new Date().toISOString(),
-      });
-    } else {
-      const onlyPaid = restoreAll === true ? false : restoreAllPaid !== false;
-      restoredOrders = db.restoreSoftDeletedOrders(req.admin!.username, onlyPaid);
-      if (restoredOrders.length > 0) {
-        db.addAuditLog({
-          id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          orderId: '-',
-          orderNumber: `RESTORE:${restoredOrders.length}`,
-          action: 'RESTORE',
-          adminId: req.admin!.sub,
-          adminUsername: req.admin!.username,
-          reason: `Memulihkan ${restoredOrders.length} transaksi dari arsip terhapus.`,
-          timestamp: new Date().toISOString(),
-        });
-      }
-    }
-
-    await db.flushPersistence();
-
-    const activeOrders = db.getActiveOrders();
-    const deletedOrders = db.getSoftDeletedOrders();
-    return res.json({
-      success: true,
-      restoredCount: restoredOrders.length,
-      message:
-        restoredOrders.length > 0
-          ? `${restoredOrders.length} transaksi berhasil dipulihkan ke riwayat aktif.`
-          : 'Tidak ada transaksi terhapus yang memenuhi syarat pemulihan.',
-      orders: activeOrders,
-      deletedOrders,
-      stats: computeAdminOrderStats(activeOrders),
     });
   } finally {
     release();

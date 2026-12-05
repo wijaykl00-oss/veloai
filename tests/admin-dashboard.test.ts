@@ -437,7 +437,7 @@ async function main() {
       assert.equal(delAData.stats.failedTransactions, 1);
       assert.equal(delAData.stats.pendingTransactions, 2); // orderC + checkout price-check order
 
-      // Admin active orders exclude orderA, keep orderB & orderC; deletedOrders exposes orderA
+      // Admin active orders exclude orderA, keep orderB & orderC
       const activeRes = await fetch(`${baseUrl}/api/admin/orders`, {
         headers: { Authorization: `Bearer ${adminToken}` },
       });
@@ -445,7 +445,6 @@ async function main() {
       assert.equal(activeData.orders.some((o: any) => o.id === orderA.id), false);
       assert.equal(activeData.orders.some((o: any) => o.id === orderB.id), true);
       assert.equal(activeData.orders.some((o: any) => o.id === orderC.id), true);
-      assert.equal(activeData.deletedOrders.some((o: any) => o.id === orderA.id), true);
 
       // Soft delete preserved record with deletedAt in persisted DB
       const checkDb = new Database();
@@ -462,23 +461,6 @@ async function main() {
       const delBData = await delB.json();
       assert.equal(delBData.stats.failedTransactions, 0);
       assert.equal(delBData.stats.pendingTransactions, 2);
-
-      // Restore all soft-deleted PAID orders (restores orderA only, leaves FAILED orderB in archive)
-      const restoreRes = await fetch(`${baseUrl}/api/admin/orders/restore`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${adminToken}`,
-        },
-        body: JSON.stringify({ restoreAllPaid: true }),
-      });
-      assert.equal(restoreRes.status, 200);
-      const restoreData = await restoreRes.json();
-      assert.equal(restoreData.restoredCount, 1);
-      assert.equal(restoreData.orders.some((o: any) => o.id === orderA.id), true);
-      assert.equal(restoreData.deletedOrders.some((o: any) => o.id === orderB.id), true);
-      assert.equal(restoreData.stats.totalPaidTransactions, 1);
-      assert.equal(restoreData.stats.totalPaidRevenueIdr, orderA.finalTotalIdr);
     });
 
     await runTest('10. Remote KV Store persistence menyinkronkan data antar instance terpisah (simulasi Vercel Serverless)', async () => {

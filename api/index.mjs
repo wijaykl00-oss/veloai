@@ -2474,9 +2474,6 @@ var Database = class {
   getActiveOrders() {
     return this.data.orders.filter((o) => !o.deletedAt);
   }
-  getSoftDeletedOrders() {
-    return this.data.orders.filter((o) => Boolean(o.deletedAt));
-  }
   softDeleteOrder(id, adminUsername) {
     const order = this.getOrderById(id);
     if (!order || order.deletedAt) return void 0;
@@ -2493,48 +2490,6 @@ var Database = class {
     ];
     this.saveSync();
     return order;
-  }
-  restoreSoftDeletedOrder(id, adminUsername) {
-    const order = this.getOrderById(id);
-    if (!order || !order.deletedAt) return void 0;
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    delete order.deletedAt;
-    delete order.deletedByAdminName;
-    order.adminHistory = [
-      ...order.adminHistory || [],
-      {
-        action: "RESTORE",
-        adminId: adminUsername,
-        adminUsername,
-        timestamp: now
-      }
-    ];
-    this.saveSync();
-    return order;
-  }
-  restoreSoftDeletedOrders(adminUsername, onlyPaid = false) {
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    const restored = [];
-    for (const order of this.data.orders) {
-      if (!order.deletedAt) continue;
-      if (onlyPaid && order.status !== "PAID" && order.status !== "FULFILLED") continue;
-      delete order.deletedAt;
-      delete order.deletedByAdminName;
-      order.adminHistory = [
-        ...order.adminHistory || [],
-        {
-          action: "RESTORE",
-          adminId: adminUsername,
-          adminUsername,
-          timestamp: now
-        }
-      ];
-      restored.push(order);
-    }
-    if (restored.length > 0) {
-      this.saveSync();
-    }
-    return restored;
   }
   // --- Customer Notifications ---
   addCustomerNotification(notification) {
@@ -4704,12 +4659,10 @@ app.post("/api/analytics/visit", apiRateLimiter(60), async (req, res) => {
 });
 app.get("/api/admin/orders", requireAdminAuth, (_req, res) => {
   const activeOrders = db.getActiveOrders();
-  const deletedOrders = db.getSoftDeletedOrders();
   const stats = computeAdminOrderStats(activeOrders);
   return res.json({
     success: true,
     orders: activeOrders,
-    deletedOrders,
     stats,
     visitorCount: db.getVisitorCount(),
     storageMode: db.getStorageMode(),
@@ -4834,61 +4787,6 @@ app.post("/api/admin/orders/:id/reject", requireAdminAuth, async (req, res) => {
       success: true,
       message: result.message,
       order
-    });
-  } finally {
-    release();
-  }
-});
-app.post("/api/admin/orders/restore", requireAdminAuth, async (req, res) => {
-  const release = await dbMutex.acquire();
-  try {
-    const { orderId, restoreAllPaid, restoreAll } = req.body || {};
-    let restoredOrders = [];
-    if (typeof orderId === "string" && orderId.trim()) {
-      const restored = db.restoreSoftDeletedOrder(orderId.trim(), req.admin.username);
-      if (!restored) {
-        return res.status(404).json({
-          success: false,
-          error: "Pesanan terhapus tidak ditemukan atau sudah aktif."
-        });
-      }
-      restoredOrders = [restored];
-      db.addAuditLog({
-        id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        orderId: restored.id,
-        orderNumber: restored.orderNumber,
-        action: "RESTORE",
-        adminId: req.admin.sub,
-        adminUsername: req.admin.username,
-        reason: `Pemulihan transaksi #${restored.orderNumber} (${restored.status})`,
-        timestamp: (/* @__PURE__ */ new Date()).toISOString()
-      });
-    } else {
-      const onlyPaid = restoreAll === true ? false : restoreAllPaid !== false;
-      restoredOrders = db.restoreSoftDeletedOrders(req.admin.username, onlyPaid);
-      if (restoredOrders.length > 0) {
-        db.addAuditLog({
-          id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          orderId: "-",
-          orderNumber: `RESTORE:${restoredOrders.length}`,
-          action: "RESTORE",
-          adminId: req.admin.sub,
-          adminUsername: req.admin.username,
-          reason: `Memulihkan ${restoredOrders.length} transaksi dari arsip terhapus.`,
-          timestamp: (/* @__PURE__ */ new Date()).toISOString()
-        });
-      }
-    }
-    await db.flushPersistence();
-    const activeOrders = db.getActiveOrders();
-    const deletedOrders = db.getSoftDeletedOrders();
-    return res.json({
-      success: true,
-      restoredCount: restoredOrders.length,
-      message: restoredOrders.length > 0 ? `${restoredOrders.length} transaksi berhasil dipulihkan ke riwayat aktif.` : "Tidak ada transaksi terhapus yang memenuhi syarat pemulihan.",
-      orders: activeOrders,
-      deletedOrders,
-      stats: computeAdminOrderStats(activeOrders)
     });
   } finally {
     release();

@@ -41,7 +41,6 @@ export const AdminDashboardPage: React.FC = () => {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [orders, setOrders] = useState<Order[]>([]);
-  const [deletedOrders, setDeletedOrders] = useState<Order[]>([]);
   const [stats, setStats] = useState<AdminTransactionStats>(DEFAULT_STATS);
   const [visitorCount, setVisitorCount] = useState<number>(0);
   const [storageMode, setStorageMode] = useState<'REMOTE_KV' | 'LOCAL_DISK' | 'EPHEMERAL_TMP' | null>(null);
@@ -67,7 +66,6 @@ export const AdminDashboardPage: React.FC = () => {
     }
     setAdminUser(null);
     setOrders([]);
-    setDeletedOrders([]);
     setStats(DEFAULT_STATS);
     setVisitorCount(0);
   }, []);
@@ -127,7 +125,6 @@ export const AdminDashboardPage: React.FC = () => {
     try {
       const data = await requestAdminJson<{
         orders: Order[];
-        deletedOrders?: Order[];
         stats?: Partial<AdminTransactionStats>;
         visitorCount?: number;
         storageMode?: 'REMOTE_KV' | 'LOCAL_DISK' | 'EPHEMERAL_TMP';
@@ -135,7 +132,6 @@ export const AdminDashboardPage: React.FC = () => {
       if (!data) return;
 
       setOrders(Array.isArray(data.orders) ? data.orders : []);
-      setDeletedOrders(Array.isArray(data.deletedOrders) ? data.deletedOrders : []);
       if (typeof data.visitorCount === 'number') {
         setVisitorCount(data.visitorCount);
       }
@@ -294,52 +290,6 @@ export const AdminDashboardPage: React.FC = () => {
       setFeedback({
         type: 'error',
         message: err?.message || 'Gagal membersihkan riwayat transaksi.',
-      });
-      await fetchOrders();
-    }
-  };
-
-  const handleRestoreOrder = async (orderId: string) => {
-    setFeedback(null);
-    try {
-      const data = await requestAdminJson<{ message?: string }>('/api/admin/orders/restore', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderId }),
-      });
-      if (!data) return;
-      setFeedback({
-        type: 'success',
-        message: data.message || 'Transaksi berhasil dipulihkan.',
-      });
-      await fetchOrders();
-    } catch (err: any) {
-      setFeedback({
-        type: 'error',
-        message: err?.message || 'Gagal memulihkan transaksi.',
-      });
-      await fetchOrders();
-    }
-  };
-
-  const handleRestoreAllPaidOrders = async () => {
-    setFeedback(null);
-    try {
-      const data = await requestAdminJson<{ message?: string }>('/api/admin/orders/restore', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ restoreAllPaid: true }),
-      });
-      if (!data) return;
-      setFeedback({
-        type: 'success',
-        message: data.message || 'Transaksi PAID berhasil dipulihkan.',
-      });
-      await fetchOrders();
-    } catch (err: any) {
-      setFeedback({
-        type: 'error',
-        message: err?.message || 'Gagal memulihkan transaksi PAID.',
       });
       await fetchOrders();
     }
@@ -540,15 +490,12 @@ export const AdminDashboardPage: React.FC = () => {
 
         <AdminTransactionMonitor
           orders={orders}
-          deletedOrders={deletedOrders}
           stats={stats}
           isLoading={ordersLoading}
           onRefresh={fetchOrders}
           onUpdateOrderStatus={handleUpdateOrderStatus}
           onDeleteOrder={handleDeleteOrder}
           onPurgeAllOrders={handlePurgeOrders}
-          onRestoreOrder={handleRestoreOrder}
-          onRestoreAllPaidOrders={handleRestoreAllPaidOrders}
         />
       </main>
 
