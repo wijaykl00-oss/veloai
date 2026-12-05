@@ -198,7 +198,7 @@ export interface PaymentProofValidation {
 }
 
 export interface AdminVerificationAction {
-  action: 'APPROVE' | 'REJECT' | 'STATUS_UPDATE' | 'DELETE';
+  action: 'APPROVE' | 'REJECT' | 'STATUS_UPDATE' | 'DELETE' | 'RESTORE';
   adminId: string;
   adminUsername: string;
   reason?: string;
@@ -209,7 +209,7 @@ export interface AdminAuditLog {
   id: string;
   orderId: string;
   orderNumber: string;
-  action: 'APPROVE' | 'REJECT' | 'LOGIN' | 'STATUS_UPDATE' | 'DELETE' | 'PURGE';
+  action: 'APPROVE' | 'REJECT' | 'LOGIN' | 'STATUS_UPDATE' | 'DELETE' | 'PURGE' | 'RESTORE';
   adminId: string;
   adminUsername: string;
   reason?: string;
