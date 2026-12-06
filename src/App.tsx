@@ -808,12 +808,6 @@ function StorefrontApp() {
                   <Send className="w-3.5 h-3.5" />
                   <span>Telegram @buybitsofficial</span>
                 </a>
-                <button
-                  onClick={() => setIsOrderLookupOpen(true)}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#FFFDF8] text-xs font-black uppercase tracking-wider border-2 border-white/25 hover:border-[#F28C28] transition-colors cursor-pointer font-space"
-                >
-                  <span>{{ id: 'Cek Status Pesanan', en: 'Check Order Status', zh: '查询订单状态', ms: 'Semak Status Pesanan' }[language]}</span>
-                </button>
               </div>
             </div>
           </div>
