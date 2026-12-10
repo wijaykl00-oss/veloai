@@ -1,79 +1,119 @@
-import React from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import React, { useEffect, useRef, useState } from 'react';
 
-const TRANSITION_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+type TransitionPhase = 'idle' | 'exiting' | 'gap' | 'entering';
+
+const EXIT_DURATION_MS = 280;
+const GAP_DURATION_MS = 55;
+const ENTER_DURATION_MS = 560;
 
 interface PageTransitionProps {
-  /** Unique key identifying the current page, tab, or checkout step */
+  /** Unique key identifying the current page, tab, product, or checkout step */
   transitionKey: string;
   children: React.ReactNode;
   className?: string;
-  /** Scroll to top cleanly after exit completes and before new view enters */
+  /** Scroll cleanly to top during the blank pause between exit and enter */
   scrollToTop?: boolean;
-  /** Whether to run the enter animation on very first mount */
-  animateOnMount?: boolean;
 }
 
 /**
- * Mode="wait" Fade + Blur Page Transition wrapper powered by motion/react.
- * - Exit: opacity 1 -> 0, blur 0 -> 8px, translateY 0 -> -8px (280ms)
- * - Clean gap + window.scrollTo(0, 0) on exit complete
- * - Enter: opacity 0 -> 1, blur 10px -> 0, translateY 14px -> 0 (550ms)
- * - Respects prefers-reduced-motion automatically.
+ * Deterministic 4-phase Fade + Blur Page Transition for Desktop & Mobile:
+ * 1. exiting (280ms): old content fades + blurs out (opacity 1->0, blur 0->10px, y 0->-8px)
+ * 2. gap (55ms): clean background pause + window.scrollTo(0, 0)
+ * 3. entering (550ms): new content fades + sharpens in (opacity 0->1, blur 12px->0, y 18px->0)
+ * 4. idle: clears transform/filter/will-change so position:sticky and form state stay 100% native
  */
 export const PageTransition: React.FC<PageTransitionProps> = ({
   transitionKey,
   children,
   className = '',
   scrollToTop = true,
-  animateOnMount = false,
 }) => {
-  const prefersReduced = useReducedMotion();
+  const [displayKey, setDisplayKey] = useState<string>(transitionKey);
+  const [phase, setPhase] = useState<TransitionPhase>('idle');
+  const [frozenChildren, setFrozenChildren] = useState<React.ReactNode | null>(null);
+
+  const displayKeyRef = useRef<string>(transitionKey);
+  const timersRef = useRef<number[]>([]);
+
+  // Keep latest live children for the currently active displayKey so exit freezes the exact outgoing view
+  const latestActiveChildrenRef = useRef<React.ReactNode>(children);
+  if (transitionKey === displayKey && phase !== 'exiting' && phase !== 'gap') {
+    latestActiveChildrenRef.current = children;
+  }
+
+  const clearAllTimers = () => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+    }
+    timersRef.current = [];
+  };
+
+  useEffect(() => () => clearAllTimers(), []);
+
+  useEffect(() => {
+    if (transitionKey === displayKeyRef.current) return;
+
+    clearAllTimers();
+    setFrozenChildren(latestActiveChildrenRef.current);
+    setPhase('exiting');
+
+    const t1 = window.setTimeout(() => {
+      if (scrollToTop && typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      }
+      displayKeyRef.current = transitionKey;
+      setDisplayKey(transitionKey);
+      setFrozenChildren(null);
+      setPhase('gap');
+
+      const t2 = window.setTimeout(() => {
+        setPhase('entering');
+
+        const t3 = window.setTimeout(() => {
+          setPhase('idle');
+        }, ENTER_DURATION_MS);
+        timersRef.current.push(t3);
+      }, GAP_DURATION_MS);
+      timersRef.current.push(t2);
+    }, EXIT_DURATION_MS);
+
+    timersRef.current.push(t1);
+  }, [transitionKey, scrollToTop]);
+
+  const isPendingExit = transitionKey !== displayKey;
+
+  if (phase === 'gap') {
+    return (
+      <div
+        key="page-transition-gap"
+        aria-hidden="true"
+        className={`page-transition-stage page-transition-gap ${className}`}
+      />
+    );
+  }
+
+  if (phase === 'exiting' || isPendingExit) {
+    return (
+      <div
+        key={displayKey}
+        data-transition-phase="exiting"
+        className={`page-transition-stage page-transition-exit ${className}`}
+      >
+        {frozenChildren ?? latestActiveChildrenRef.current}
+      </div>
+    );
+  }
+
+  const phaseClass =
+    phase === 'entering' ? 'page-transition-enter' : 'page-transition-idle';
 
   return (
-    <AnimatePresence
-      mode="wait"
-      initial={animateOnMount}
-      onExitComplete={() => {
-        if (scrollToTop && typeof window !== 'undefined') {
-          window.scrollTo(0, 0);
-        }
-      }}
+    <div
+      key={displayKey}
+      data-transition-phase={phase}
+      className={`page-transition-stage ${phaseClass} ${className}`}
     >
-      <motion.div
-        key={transitionKey}
-        className={className}
-        initial={
-          prefersReduced
-            ? { opacity: 0 }
-            : { opacity: 0, y: 14, filter: 'blur(10px)' }
-        }
-        animate={{
-          opacity: 1,
-          y: 0,
-          filter: 'blur(0px)',
-          transition: {
-            duration: prefersReduced ? 0.15 : 0.55,
-            ease: TRANSITION_EASE,
-          },
-        }}
-        exit={
-          prefersReduced
-            ? { opacity: 0, transition: { duration: 0.12 } }
-            : {
-                opacity: 0,
-                y: -8,
-                filter: 'blur(8px)',
-                transition: {
-                  duration: 0.28,
-                  ease: TRANSITION_EASE,
-                },
-              }
-        }
-        style={{ willChange: 'opacity, transform, filter' }}
-      >
-        {children}
-      </motion.div>
-    </AnimatePresence>
+      {children}
+    </div>
   );
 };

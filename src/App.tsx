@@ -245,6 +245,17 @@ function StorefrontApp() {
     }
   }, [cartItems]);
 
+  // Preload ProductDetailPage, CheckoutPage, and secondary views in background so Fade+Blur transitions never flash a Suspense fallback
+  useEffect(() => {
+    const preloadTimer = window.setTimeout(() => {
+      void import('./components/ProductDetailPage');
+      void import('./components/CheckoutPage');
+      void import('./components/MenuView');
+      void import('./components/AboutView');
+    }, 600);
+    return () => window.clearTimeout(preloadTimer);
+  }, []);
+
   // Track open checkout state so mobile browser tab reloads return straight to payment screen
   useEffect(() => {
     setCheckoutModalOpenFlag(isCheckoutOpen);

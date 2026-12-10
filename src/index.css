@@ -357,6 +357,66 @@
 }
 
 /* ========================================================
+   EXPLICIT PAGE TRANSITION (DESKTOP + MOBILE ANTI-SKIP GPU)
+   ======================================================== */
+@keyframes page-fade-blur-exit {
+  0% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translate3d(0, -8px, 0);
+  }
+}
+
+@keyframes page-fade-blur-enter {
+  0% {
+    opacity: 0;
+    filter: blur(12px);
+    transform: translate3d(0, 18px, 0);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.page-transition-stage {
+  position: relative;
+  width: 100%;
+}
+
+.page-transition-exit {
+  will-change: opacity, transform, filter;
+  pointer-events: none;
+  animation: page-fade-blur-exit 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.page-transition-gap {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  min-height: 75vh;
+  will-change: opacity, transform, filter;
+}
+
+.page-transition-enter {
+  will-change: opacity, transform, filter;
+  animation: page-fade-blur-enter 550ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.page-transition-idle {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  will-change: auto;
+}
+
+/* ========================================================
    UNIVERSAL MODAL / POPUP VIEWPORT CENTERING
    ======================================================== */
 @keyframes overlay-fade {
