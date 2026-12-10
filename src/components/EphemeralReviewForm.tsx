@@ -72,7 +72,7 @@ export const EphemeralReviewForm: React.FC<EphemeralReviewFormProps> = ({
   return (
     <form
       onSubmit={handleSubmit}
-      className="p-3.5 rounded-xl border-2 border-[#090D16] bg-white shadow-[2px_2px_0px_#090D16] mb-3.5 space-y-2.5 font-space"
+      className="neo-card-sm p-4 sm:p-5 rounded-2xl mb-4 space-y-3 font-space"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[11px] font-black uppercase tracking-wider text-[#090D16]">
@@ -135,7 +135,7 @@ export const EphemeralReviewForm: React.FC<EphemeralReviewFormProps> = ({
             zh: '昵称（选填，默认 Kamu）',
             ms: 'Nama (pilihan, lalai: Kamu)',
           })}
-          className="sm:col-span-4 px-2.5 py-2 text-xs font-bold text-[#090D16] placeholder-neutral-400 bg-[#FDFBF7] border-2 border-[#090D16] rounded-lg focus:outline-hidden focus:bg-white"
+          className="neo-input sm:col-span-4 px-3 py-2.5 text-xs font-bold text-black placeholder-neutral-400 rounded-xl"
         />
 
         <textarea
@@ -152,7 +152,7 @@ export const EphemeralReviewForm: React.FC<EphemeralReviewFormProps> = ({
             zh: '在这里分享您的使用体验或评论...',
             ms: 'Tulis pengalaman atau komen anda di sini...',
           })}
-          className="sm:col-span-8 px-2.5 py-1.5 text-xs font-medium text-[#090D16] placeholder-neutral-400 bg-[#FDFBF7] border-2 border-[#090D16] rounded-lg focus:outline-hidden focus:bg-white resize-none"
+          className="neo-input sm:col-span-8 px-3 py-2 text-xs font-medium text-black placeholder-neutral-400 rounded-xl resize-none"
         />
       </div>
 
@@ -174,7 +174,7 @@ export const EphemeralReviewForm: React.FC<EphemeralReviewFormProps> = ({
 
         <button
           type="submit"
-          className="ml-auto inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#DC2626] hover:bg-[#b91c1c] text-white text-[11px] font-black uppercase tracking-wider border-2 border-[#090D16] shadow-[2px_2px_0px_#090D16] hover:-translate-x-px hover:-translate-y-px hover:shadow-[3px_3px_0px_#090D16] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
+          className="neo-btn-sm ml-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#DC2626] hover:bg-[#b91c1c] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
         >
           <Send className="w-3 h-3" />
           <span>

@@ -41,8 +41,8 @@ const ProdukAkunView = lazy(() =>
   import('./components/ProdukAkunView').then((m) => ({ default: m.ProdukAkunView }))
 );
 const AboutView = lazy(() => import('./components/AboutView').then((m) => ({ default: m.AboutView })));
-const ProductDetailModal = lazy(() =>
-  import('./components/ProductDetailModal').then((m) => ({ default: m.ProductDetailModal }))
+const ProductDetailPage = lazy(() =>
+  import('./components/ProductDetailPage').then((m) => ({ default: m.ProductDetailPage }))
 );
 const CartDrawer = lazy(() =>
   import('./components/CartDrawer').then((m) => ({ default: m.CartDrawer }))
@@ -106,8 +106,17 @@ function StorefrontApp() {
     return null;
   });
 
-  const [selectedQuickViewProduct, setSelectedQuickViewProduct] = useState<Product | null>(null);
-  const [isProductDetailOpen, setIsProductDetailOpen] = useState(false);
+  const [selectedQuickViewProduct, setSelectedQuickViewProduct] = useState<Product | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const match = window.location.pathname.match(/^\/product\/([^/]+)\/?$/);
+    if (!match) return null;
+    const slug = decodeURIComponent(match[1]);
+    return (
+      FLASH_SALE_PRODUCTS.find((p) => p.id === slug) ||
+      ALL_PRODUCTS.find((p) => p.id === slug) ||
+      null
+    );
+  });
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState<boolean>(() => {
@@ -310,16 +319,45 @@ function StorefrontApp() {
     [getItemKey, flashSaleProducts, products]
   );
 
-  // Dedicated Product Detail Modal Handler
+  // Dedicated Full-Screen Product Detail Page Handler + /product/:slug History Sync
   const openProductDetail = useCallback((product: Product) => {
-    setIsCheckoutOpen(false); // Strict separation: close checkout if open
+    setIsCheckoutOpen(false);
     setSelectedQuickViewProduct(product);
-    setIsProductDetailOpen(true);
+    if (typeof window !== 'undefined') {
+      const targetPath = `/product/${encodeURIComponent(product.id)}`;
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ productId: product.id }, '', targetPath);
+      }
+    }
   }, []);
 
   const closeProductDetail = useCallback(() => {
-    setIsProductDetailOpen(false);
+    setSelectedQuickViewProduct(null);
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/product/')) {
+      window.history.pushState({}, '', '/');
+    }
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      const match = window.location.pathname.match(/^\/product\/([^/]+)\/?$/);
+      if (match) {
+        const slug = decodeURIComponent(match[1]);
+        const found =
+          flashSaleProducts.find((p) => p.id === slug) ||
+          products.find((p) => p.id === slug) ||
+          FLASH_SALE_PRODUCTS.find((p) => p.id === slug) ||
+          ALL_PRODUCTS.find((p) => p.id === slug) ||
+          null;
+        setSelectedQuickViewProduct(found);
+      } else {
+        setSelectedQuickViewProduct(null);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [flashSaleProducts, products]);
 
   // Dedicated Checkout Modal (Order & Delivery Information) Handler
   const handleBuyNow = useCallback(
@@ -521,10 +559,11 @@ function StorefrontApp() {
           aria-hidden="true"
         />
 
-      {/* Persistent Storefront Header (never flickers on tab switches) */}
+      {/* Persistent Storefront Header (never flickers on tab switches or product detail transitions) */}
       <Header
         activeTab={activeTab}
         onSelectTab={(tab) => {
+          closeProductDetail();
           setActiveTab(tab);
         }}
         cartCount={totalCartCount}
@@ -535,8 +574,11 @@ function StorefrontApp() {
         searchQuery={searchQuery}
         onSearchChange={(q) => {
           setSearchQuery(q);
-          if (q && activeTab !== 'MENU') {
-            setActiveTab('MENU');
+          if (q) {
+            closeProductDetail();
+            if (activeTab !== 'MENU') {
+              setActiveTab('MENU');
+            }
           }
         }}
         currencyMode={currencyMode}
@@ -557,9 +599,37 @@ function StorefrontApp() {
         onSelectNotification={handleSelectNotification}
       />
 
-      {/* MAIN VIEW CONTENT ACCORDING TO ACTIVE TAB (Fade + Blur PageTransition) */}
+      {/* MAIN VIEW CONTENT ACCORDING TO ACTIVE TAB OR PRODUCT DETAIL PAGE (Fade + Blur PageTransition) */}
       <main className="flex-1">
-        <PageTransition transitionKey={activeTab}>
+        <PageTransition
+          transitionKey={
+            selectedQuickViewProduct ? `product-${selectedQuickViewProduct.id}` : activeTab
+          }
+        >
+        {selectedQuickViewProduct ? (
+          <Suspense
+            fallback={
+              <div className="min-h-[70vh] checkout-neobrutal-bg flex items-center justify-center font-space text-xs font-black uppercase text-black">
+                Memuat detail produk...
+              </div>
+            }
+          >
+            <ProductDetailPage
+              product={selectedQuickViewProduct}
+              onBackToCatalog={closeProductDetail}
+              onAddToCart={handleAddToCart}
+              onBuyNow={handleBuyNow}
+              currentUser={currentUser}
+              onOpenAuthModal={() => setIsAuthModalOpen(true)}
+              onAddReview={handleAddReview}
+              currencyMode={currencyMode}
+              isFlashSaleActive={
+                selectedQuickViewProduct.inFlashSaleBatch === cycleInfo.currentBatch
+              }
+            />
+          </Suspense>
+        ) : (
+        <>
         {/* 1. HOME VIEW */}
         {activeTab === 'HOME' && (
           <div>
@@ -709,6 +779,8 @@ function StorefrontApp() {
             <AboutView />
           </Suspense>
         )}
+        </>
+        )}
         </PageTransition>
       </main>
 
@@ -750,7 +822,10 @@ function StorefrontApp() {
               <ul className="space-y-2 text-xs text-neutral-300 font-medium">
                 <li>
                   <button
-                    onClick={() => setActiveTab('HOME')}
+                    onClick={() => {
+                      closeProductDetail();
+                      setActiveTab('HOME');
+                    }}
                     className="hover:text-[#F28C28] transition-colors cursor-pointer"
                   >
                     {t('nav.home')}
@@ -769,7 +844,10 @@ function StorefrontApp() {
                 </li>
                 <li>
                   <button
-                    onClick={() => setActiveTab('MENU')}
+                    onClick={() => {
+                      closeProductDetail();
+                      setActiveTab('MENU');
+                    }}
                     className="hover:text-[#F28C28] transition-colors cursor-pointer"
                   >
                     {t('nav.store')}
@@ -777,7 +855,10 @@ function StorefrontApp() {
                 </li>
                 <li>
                   <button
-                    onClick={() => setActiveTab('FLASH SALE')}
+                    onClick={() => {
+                      closeProductDetail();
+                      setActiveTab('FLASH SALE');
+                    }}
                     className="hover:text-[#F28C28] transition-colors cursor-pointer"
                   >
                     {t('nav.flash_sale')}
@@ -785,7 +866,10 @@ function StorefrontApp() {
                 </li>
                 <li>
                   <button
-                    onClick={() => setActiveTab('ABOUT')}
+                    onClick={() => {
+                      closeProductDetail();
+                      setActiveTab('ABOUT');
+                    }}
                     className="hover:text-[#F28C28] transition-colors cursor-pointer"
                   >
                     {t('nav.about')}
@@ -858,26 +942,6 @@ function StorefrontApp() {
       </div>
 
       {/* POPUP MODALS (LAZY-LOADED & VIEWPORT FIXED CENTERING VIA PORTAL) */}
-      {/* 1. Product Detail Modal (Persistent mount once opened for smooth Fade + Blur exit) */}
-      {selectedQuickViewProduct && (
-        <Suspense fallback={null}>
-          <ProductDetailModal
-            product={selectedQuickViewProduct}
-            isOpen={isProductDetailOpen}
-            onClose={closeProductDetail}
-            onAddToCart={handleAddToCart}
-            onBuyNow={handleBuyNow}
-            currentUser={currentUser}
-            onOpenAuthModal={() => setIsAuthModalOpen(true)}
-            onAddReview={handleAddReview}
-            currencyMode={currencyMode}
-            isFlashSaleActive={
-              selectedQuickViewProduct?.inFlashSaleBatch === cycleInfo.currentBatch
-            }
-          />
-        </Suspense>
-      )}
-
       {/* 2. Cart Drawer */}
       {isCartOpen && (
         <Suspense fallback={null}>
