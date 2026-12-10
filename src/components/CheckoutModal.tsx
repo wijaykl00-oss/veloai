@@ -864,28 +864,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   </div>
                 )}
 
-                <div className="flex justify-between text-neutral-600 font-bold">
-                  <span>
-                    {pick({
-                      id: isUsdtSelected ? 'Kurs Konversi USDT:' : 'Kurs Hari Ini:',
-                      en: isUsdtSelected ? 'USDT Conversion Rate:' : 'Exchange Rate Today:',
-                      zh: isUsdtSelected ? 'USDT 折算汇率:' : '今日折算汇率:',
-                      ms: isUsdtSelected ? 'Kadar Tukaran USDT:' : 'Kadar Tukaran Semasa:',
-                    })}
-                  </span>
-                  <span className="font-black text-[#090D16]">
-                    {isUsdtSelected
-                      ? `1 USDT ≈ ${formatIdr(currentExchangeRate)}`
-                      : language === 'zh'
-                      ? `¥1 ≈ ${formatIdr(Math.round(currentExchangeRate / (rates?.USD_CNY || 6.67)))}`
-                      : language === 'ms'
-                      ? `RM 1 ≈ ${formatIdr(Math.round(currentExchangeRate / (rates?.USD_MYR || 4.12)))}`
-                      : language === 'en'
-                      ? `$1 ≈ ${formatIdr(currentExchangeRate)}`
-                      : formatIdr(currentExchangeRate)}
-                  </span>
-                </div>
-
                 {!isUsdtSelected && language !== 'id' && (
                   <div className="flex justify-between text-neutral-600 font-bold">
                     <span>

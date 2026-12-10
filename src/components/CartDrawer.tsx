@@ -253,24 +253,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </span>
                   <span className="font-black text-[#090D16]">{formatPriceByLanguage(totalIdr, language)}</span>
                 </div>
-                <div className="flex justify-between text-neutral-600">
-                  <span>
-                    {{
-                      id: `Kurs ($1 = ${formatIdr(currentExchangeRate)}):`,
-                      en: `Rate ($1 = ${formatIdr(currentExchangeRate)}):`,
-                      zh: `参考汇率 (1 CNY ≈ ${formatIdr(Math.round(currentExchangeRate / (rates?.USD_CNY || 6.67)))}):`,
-                      ms: `Kadar Tukaran (1 MYR ≈ ${formatIdr(Math.round(currentExchangeRate / (rates?.USD_MYR || 4.12)))}):`,
-                    }[language]}
-                  </span>
-                  <span className="font-black text-[#DC2626]">
-                    {{
-                      id: 'Otomatis QRIS',
-                      en: 'Auto QRIS',
-                      zh: '自动 QRIS',
-                      ms: 'QRIS Automatik',
-                    }[language]}
-                  </span>
-                </div>
                 <div className="flex justify-between items-baseline text-[#090D16] pt-2 border-t-2 border-[#090D16]">
                   <div>
                     <span className="text-sm font-black block font-space">
