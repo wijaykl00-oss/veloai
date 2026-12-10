@@ -19,15 +19,15 @@
     -webkit-touch-callout: none;
   }
 
-  /* Universal subtle pressed state & smooth transitions on buttons */
+  /* Universal tactile pressed state & slow smooth transitions on buttons */
   button:not(:disabled) {
     transition-property: color, background-color, border-color, box-shadow, opacity, transform;
-    transition-duration: 180ms;
+    transition-duration: 550ms;
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   button:not(:disabled):active {
-    transform: scale(0.98);
+    transform: translate(2px, 2px) scale(0.985);
   }
 
   /* Preserve selection on text inputs and explicit copyable fields */
@@ -162,21 +162,198 @@
 
 .card-hover-smooth {
   transition:
-    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 260ms ease;
+    transform 550ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 550ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .card-hover-smooth:hover {
-  transform: translateY(-4px);
-  box-shadow:
-    0 16px 32px -12px rgba(16, 19, 33, 0.18),
-    0 6px 14px -6px rgba(242, 140, 40, 0.22);
+  transform: translate(-2px, -3px);
+  box-shadow: 7px 7px 0px #171717;
 }
 
 .card-hover-smooth:active {
-  transform: translateY(-1px) scale(0.99);
-  transition-duration: 120ms;
+  transform: translate(2px, 2px) scale(0.99);
+  box-shadow: 2px 2px 0px #171717;
+  transition-duration: 550ms;
+}
+
+/* ========================================================
+   CHECKOUT NEOBRUTALISM & SLOW TACTILE SHADOW SYSTEM
+   ======================================================== */
+.checkout-neobrutal-bg {
+  background-color: #F5F3EE;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.12) 1px, transparent 1px);
+  background-size: 18px 18px;
+  background-position: 0 0;
+}
+
+.neo-card {
+  background-color: #FFFFFF;
+  border: 2px solid #000000;
+  box-shadow: 6px 6px 0px #000000;
+  transition:
+    transform 550ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 550ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 400ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 350ms ease;
+}
+
+.neo-card-interactive:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 8px 8px 0px #000000;
+}
+
+.neo-card-sm {
+  background-color: #FFFFFF;
+  border: 2px solid #000000;
+  box-shadow: 4px 4px 0px #000000;
+  transition:
+    transform 550ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 550ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 400ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 350ms ease;
+}
+
+.neo-btn {
+  border: 2px solid #000000;
+  box-shadow: 4px 4px 0px #000000;
+  transition:
+    transform 550ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 550ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 350ms ease,
+    color 350ms ease,
+    border-color 350ms ease;
+}
+
+.neo-btn:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0px #000000;
+}
+
+.neo-btn:active:not(:disabled) {
+  transform: translate(3px, 3px) scale(0.99);
+  box-shadow: 1px 1px 0px #000000;
+}
+
+.neo-btn-sm {
+  border: 2px solid #000000;
+  box-shadow: 3px 3px 0px #000000;
+  transition:
+    transform 550ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 550ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 350ms ease,
+    color 350ms ease,
+    border-color 350ms ease;
+}
+
+.neo-btn-sm:hover:not(:disabled) {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 4.5px 4.5px 0px #000000;
+}
+
+.neo-btn-sm:active:not(:disabled) {
+  transform: translate(2px, 2px) scale(0.99);
+  box-shadow: 1px 1px 0px #000000;
+}
+
+.neo-btn-red-shadow {
+  border: 2px solid #DC2626;
+  box-shadow: 4px 4px 0px #DC2626;
+  transition:
+    transform 550ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 550ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 350ms ease,
+    border-color 350ms ease;
+}
+
+.neo-btn-red-shadow:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0px #DC2626;
+}
+
+.neo-btn-red-shadow:active:not(:disabled) {
+  transform: translate(2.5px, 2.5px) scale(0.99);
+  box-shadow: 1px 1px 0px #DC2626;
+}
+
+.neo-input {
+  background-color: #FFFFFF;
+  border: 2px solid #000000;
+  box-shadow: 3px 3px 0px #000000;
+  transition:
+    transform 550ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 550ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 350ms ease;
+}
+
+.neo-input:focus {
+  outline: none;
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0px #000000;
+}
+
+/* Smooth page & step entry animations with slow shadow settle */
+@keyframes checkout-page-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes checkout-step-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes neo-shadow-grow {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+    box-shadow: 0px 0px 0px #000000;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    box-shadow: 6px 6px 0px #000000;
+  }
+}
+
+.checkout-page-animate {
+  animation: checkout-page-enter 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.checkout-step-animate {
+  animation: checkout-step-enter 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.neo-scroll-reveal {
+  animation: neo-shadow-grow 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.neo-scroll-reveal-delay-1 {
+  animation: neo-shadow-grow 680ms cubic-bezier(0.22, 1, 0.36, 1) 110ms both;
+}
+
+.neo-scroll-reveal-delay-2 {
+  animation: neo-shadow-grow 680ms cubic-bezier(0.22, 1, 0.36, 1) 210ms both;
+}
+
+.neo-sticky-card {
+  transition:
+    transform 550ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 550ms cubic-bezier(0.22, 1, 0.36, 1),
+    top 550ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ========================================================
@@ -409,6 +586,18 @@
   .modal-overlay,
   .modal-content,
   .card-hover-smooth,
+  .neo-card,
+  .neo-card-sm,
+  .neo-btn,
+  .neo-btn-sm,
+  .neo-btn-red-shadow,
+  .neo-input,
+  .checkout-page-animate,
+  .checkout-step-animate,
+  .neo-scroll-reveal,
+  .neo-scroll-reveal-delay-1,
+  .neo-scroll-reveal-delay-2,
+  .neo-sticky-card,
   .animate-marquee,
   .zg-bubble,
   .zg-boy {
@@ -418,6 +607,13 @@
 
   .card-hover-smooth:hover,
   .card-hover-smooth:active,
+  .neo-card-interactive:hover,
+  .neo-btn:hover,
+  .neo-btn:active,
+  .neo-btn-sm:hover,
+  .neo-btn-sm:active,
+  .neo-btn-red-shadow:hover,
+  .neo-btn-red-shadow:active,
   button:not(:disabled):active {
     transform: none !important;
   }

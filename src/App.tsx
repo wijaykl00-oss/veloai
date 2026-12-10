@@ -46,8 +46,8 @@ const ProductDetailModal = lazy(() =>
 const CartDrawer = lazy(() =>
   import('./components/CartDrawer').then((m) => ({ default: m.CartDrawer }))
 );
-const CheckoutModal = lazy(() =>
-  import('./components/CheckoutModal').then((m) => ({ default: m.CheckoutModal }))
+const CheckoutPage = lazy(() =>
+  import('./components/CheckoutPage').then((m) => ({ default: m.CheckoutPage }))
 );
 const OrderSuccessModal = lazy(() =>
   import('./components/OrderSuccessModal').then((m) => ({ default: m.OrderSuccessModal }))
@@ -355,6 +355,8 @@ function StorefrontApp() {
 
   const closeCheckout = useCallback(() => {
     setIsCheckoutOpen(false);
+    setActiveTab('HOME');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
   const handleRemoveFromCart = useCallback(
@@ -416,6 +418,16 @@ function StorefrontApp() {
     );
   }, []);
 
+  const handleCheckoutOrderCompleted = useCallback(
+    (_order: Order) => {
+      setCartItems([]);
+      clearPendingCheckoutDraft();
+      fetchLiveProducts();
+      refreshCustomerNotifications();
+    },
+    [fetchLiveProducts, refreshCustomerNotifications]
+  );
+
   const handleOrderSuccess = useCallback(
     (order: Order) => {
       setActiveOrder(order);
@@ -472,6 +484,26 @@ function StorefrontApp() {
       <AntiAiWatermark />
 
       {/* Primary Secured Container (Blackout Target) */}
+      {isCheckoutOpen ? (
+        <div id="secured-content" className="min-h-screen relative">
+          <Suspense
+            fallback={
+              <div className="min-h-screen checkout-neobrutal-bg flex items-center justify-center p-6 font-space">
+                <div className="neo-card rounded-2xl px-6 py-4 text-sm font-black uppercase text-black">
+                  Memuat Halaman Checkout...
+                </div>
+              </div>
+            }
+          >
+            <CheckoutPage
+              items={cartItems}
+              currentUser={currentUser}
+              onBackToCatalog={closeCheckout}
+              onOrderCompleted={handleCheckoutOrderCompleted}
+            />
+          </Suspense>
+        </div>
+      ) : (
       <div
         id="secured-content"
         className="min-h-screen flex flex-col bg-[#F5F0E6] paper-bg text-[#171717] selection:bg-[#F28C28] selection:text-white relative"
@@ -819,6 +851,7 @@ function StorefrontApp() {
         </Reveal>
       </footer>
       </div>
+      )}
 
       {/* POPUP MODALS (LAZY-LOADED & VIEWPORT FIXED CENTERING VIA PORTAL) */}
       {/* 1. Product Detail Modal */}
@@ -855,19 +888,6 @@ function StorefrontApp() {
               setIsCheckoutOpen(true);
             }}
             currencyMode={currencyMode}
-          />
-        </Suspense>
-      )}
-
-      {/* 3. Checkout Modal with Dynamic QRIS Real-time IDR Conversion */}
-      {isCheckoutOpen && (
-        <Suspense fallback={null}>
-          <CheckoutModal
-            isOpen={isCheckoutOpen}
-            onClose={closeCheckout}
-            items={cartItems}
-            currentUser={currentUser}
-            onOrderSuccess={handleOrderSuccess}
           />
         </Suspense>
       )}

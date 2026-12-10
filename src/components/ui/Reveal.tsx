@@ -95,7 +95,7 @@ export const Reveal: React.FC<RevealProps> = ({
     state === 'idle'
       ? undefined
       : {
-          transitionProperty: 'opacity, transform, filter',
+          transitionProperty: 'opacity, transform, filter, box-shadow',
           transitionDuration: `${durationMs}ms`,
           transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
           transitionDelay: isHidden ? '0ms' : `${delayMs}ms`,
