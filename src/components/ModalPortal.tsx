@@ -50,7 +50,7 @@ export const ModalPortal: React.FC<ModalPortalProps> = ({
 
   return createPortal(
     <div
-      className={`modal-overlay bg-[#171C2B]/42 p-0 sm:p-4 backdrop-blur-[4px] ${overlayClassName}`}
+      className={`modal-overlay bg-black/70 p-3 sm:p-4 backdrop-blur-[3px] ${overlayClassName}`}
       role="dialog"
       aria-modal="true"
       onClick={(e) => {

@@ -1,5 +1,19 @@
 import React, { useState, useMemo, useDeferredValue } from 'react';
-import { Search, ShoppingCart, ShieldCheck, X } from 'lucide-react';
+import {
+  Search,
+  ShoppingCart,
+  Zap,
+  ShieldCheck,
+  Sparkles,
+  Info,
+  CheckCircle2,
+  Tv,
+  Film,
+  Music,
+  Share2,
+  Mail,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { Product } from '../types';
 import { BrandLogo } from './BrandLogo';
 import { Reveal } from './ui/Reveal';
@@ -20,325 +34,377 @@ interface SubCategoryGroup {
   id: string;
   title: string;
   badge?: string;
+  icon?: React.ReactNode;
 }
 
-export const ProdukAkunView: React.FC<ProdukAkunViewProps> = React.memo(
-  ({ products, onQuickView, onBuyNow, onAddToCart }) => {
-    const { language, t } = useLanguage();
-    const pick = <T,>(map: Record<Language, T>): T => map[language] ?? map.id;
-    const [activeFilter, setActiveFilter] = useState<'ALL' | 'STREAMING' | 'CREATIVE'>('ALL');
-    const [searchQuery, setSearchQuery] = useState('');
-    const deferredSearchQuery = useDeferredValue(searchQuery);
+export const ProdukAkunView: React.FC<ProdukAkunViewProps> = React.memo(({
+  products,
+  onQuickView,
+  onBuyNow,
+  onAddToCart,
+  currencyMode,
+}) => {
+  const { language, t } = useLanguage();
+  const pick = <T,>(map: Record<Language, T>): T => map[language] ?? map.id;
+  const [activeFilter, setActiveFilter] = useState<'ALL' | 'STREAMING' | 'SOSMED'>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
 
-    const produkAkunList = useMemo(() => {
-      return products.filter((p) => {
-        const cat = (p.category || '').toLowerCase();
-        return cat === 'entertainment' || cat === 'cloud' || cat === 'creative' || cat === 'produk akun';
+  // Extract Entertainment, Cloud, Creative, and Produk Akun items
+  const produkAkunList = useMemo(() => {
+    return products.filter((p) => {
+      const cat = (p.category || '').toLowerCase();
+      return cat === 'entertainment' || cat === 'cloud' || cat === 'creative' || cat === 'produk akun';
+    });
+  }, [products]);
+
+  // Subcategories matching PStore entertainment, cloud & creative catalog
+  const subCategoryGroups: SubCategoryGroup[] = [
+    { id: 'NETFLIX', title: 'NETFLIX PREMIUM 4K', badge: 'Streaming 4K' },
+    { id: 'SPOTIFY', title: 'SPOTIFY PREMIUM', badge: 'Music Premium' },
+    { id: 'GOOGLE', title: 'YOUTUBE PREMIUM', badge: 'No Ads & Music' },
+    { id: 'CAPCUT', title: 'CAPCUT PRO', badge: 'Video Editor' },
+    { id: 'AMAZON', title: 'PRIME VIDEO', badge: 'Movies & Series' },
+    { id: 'VIU', title: 'VIU PREMIUM', badge: 'Asian Drama VIP' },
+    { id: 'APPLE', title: 'APPLE ICLOUD 1TB', badge: 'Cloud Storage' },
+    { id: 'ALIGHT', title: 'ALIGHT MOTION PRO', badge: 'Motion Graphics' },
+  ];
+
+  // Group products by subCategory
+  const groupedProducts = useMemo(() => {
+    const q = deferredSearchQuery.toLowerCase().trim();
+
+    return subCategoryGroups.map((group) => {
+      const groupItems = produkAkunList.filter((p) => {
+        const pKey = `${p.id} ${p.name} ${p.subCategory || ''} ${p.brand || ''} ${p.vendor || ''}`.toUpperCase();
+        const matchesSubCat = pKey.includes(group.id) || (group.id === 'GOOGLE' && pKey.includes('YOUTUBE'));
+        if (!matchesSubCat) return false;
+
+        // Search query
+        if (q) {
+          const matchName = p.name.toLowerCase().includes(q);
+          const matchSub = (p.subCategory || '').toLowerCase().includes(q);
+          const matchDesc = p.description.toLowerCase().includes(q);
+          return matchName || matchSub || matchDesc;
+        }
+
+        return true;
       });
-    }, [products]);
 
-    const subCategoryGroups: SubCategoryGroup[] = [
-      { id: 'NETFLIX', title: 'Netflix Premium 4K', badge: 'Streaming' },
-      { id: 'SPOTIFY', title: 'Spotify Premium', badge: 'Music' },
-      { id: 'GOOGLE', title: 'YouTube Premium', badge: 'Streaming' },
-      { id: 'CAPCUT', title: 'CapCut Pro', badge: 'Creative' },
-      { id: 'AMAZON', title: 'Prime Video', badge: 'Streaming' },
-      { id: 'VIU', title: 'Viu Premium', badge: 'Streaming' },
-      { id: 'APPLE', title: 'Apple iCloud 1TB', badge: 'Cloud Storage' },
-      { id: 'ALIGHT', title: 'Alight Motion Pro', badge: 'Creative' },
-    ];
+      return {
+        ...group,
+        items: groupItems,
+      };
+    }).filter((group) => group.items.length > 0);
+  }, [produkAkunList, deferredSearchQuery]);
 
-    const groupedProducts = useMemo(() => {
-      const q = deferredSearchQuery.toLowerCase().trim();
+  return (
+    <div className="min-h-screen bg-[#F5F0E6] paper-bg text-[#171717] py-8 sm:py-12 relative overflow-hidden">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        {/* Header Title Section */}
+        <Reveal immediate durationMs={720} className="mb-8 sm:mb-10 text-left">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFFDF8] border-2 border-[#171717] text-[#D9252A] text-xs font-black tracking-wider uppercase mb-3 font-space shadow-[2px_2px_0px_#171717]">
+            <Sparkles className="w-3.5 h-3.5 text-[#F28C28]" />
+            <span>
+              {pick({
+                id: 'Katalog Resmi Produk Akun',
+                en: 'Official Accounts Catalog',
+                zh: '官方正版账号目录',
+                ms: 'Katalog Rasmi Produk Akaun',
+              })}
+            </span>
+          </div>
 
-      return subCategoryGroups
-        .filter((group) => {
-          if (activeFilter === 'STREAMING') {
-            return ['NETFLIX', 'SPOTIFY', 'GOOGLE', 'AMAZON', 'VIU'].includes(group.id);
-          }
-          if (activeFilter === 'CREATIVE') {
-            return ['CAPCUT', 'APPLE', 'ALIGHT'].includes(group.id);
-          }
-          return true;
-        })
-        .map((group) => {
-          const groupItems = produkAkunList.filter((p) => {
-            const pKey = `${p.id} ${p.name} ${p.subCategory || ''} ${p.brand || ''} ${p.vendor || ''}`.toUpperCase();
-            const matchesSubCat = pKey.includes(group.id) || (group.id === 'GOOGLE' && pKey.includes('YOUTUBE'));
-            if (!matchesSubCat) return false;
+          <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-[#101321] uppercase font-display">
+            {t('produk_akun.title')}
+          </h1>
 
-            if (q) {
-              const matchName = p.name.toLowerCase().includes(q);
-              const matchSub = (p.subCategory || '').toLowerCase().includes(q);
-              const matchDesc = p.description.toLowerCase().includes(q);
-              return matchName || matchSub || matchDesc;
-            }
-            return true;
-          });
+          <p className="text-[#171717]/75 text-xs sm:text-sm mt-2 max-w-2xl leading-relaxed font-medium">
+            {t('produk_akun.subtitle')}
+          </p>
 
-          return { ...group, items: groupItems };
-        })
-        .filter((group) => group.items.length > 0);
-    }, [produkAkunList, deferredSearchQuery, activeFilter]);
-
-    return (
-      <div className="min-h-screen bg-[#F6F4EF] py-10 sm:py-14">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          {/* Header */}
-          <Reveal immediate durationMs={740} className="mb-8 max-w-2xl">
-            <div className="inline-flex items-center gap-2 text-xs font-medium text-[#747782] mb-2">
-              <span className="w-5 h-[2px] bg-[#C94B50] rounded-full" />
+          {/* Quick Trust Badges */}
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-4 text-xs font-black text-[#171717] font-space">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FFFDF8] border-2 border-[#171717] shadow-[2px_2px_0px_#171717]">
+              <CheckCircle2 className="w-4 h-4 text-[#83B88A]" />
               <span>
                 {pick({
-                  id: 'Katalog Akun Digital',
-                  en: 'Digital Accounts Catalog',
-                  zh: '数字订阅账号目录',
-                  ms: 'Katalog Akaun Digital',
+                  id: '100% Private & Legal',
+                  en: '100% Private & Legal',
+                  zh: '100% 正版独享',
+                  ms: '100% Peribadi & Sah',
                 })}
               </span>
             </div>
-            <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-[-0.025em] text-[#171C2B]">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FFFDF8] border-2 border-[#171717] shadow-[2px_2px_0px_#171717]">
+              <ShieldCheck className="w-4 h-4 text-[#D9252A]" />
+              <span>{t('footer.warranty_badge')}</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FFFDF8] border-2 border-[#171717] shadow-[2px_2px_0px_#171717]">
+              <Zap className="w-4 h-4 text-[#F28C28] fill-[#F28C28]" />
+              <span>
+                {pick({
+                  id: 'Pengiriman Instan 1-3 Menit',
+                  en: 'Instant Delivery 1-3 Mins',
+                  zh: '1-3分钟极速自动发货',
+                  ms: 'Penghantaran Segera 1-3 Minit',
+                })}
+              </span>
+            </div>
+          </div>
+        </Reveal>
+
+        {/* Filter Pills & Search Bar */}
+        <Reveal immediate delayMs={65} durationMs={680} className="bg-[#FFFDF8] rounded-2xl p-4 border-2 border-[#171717] shadow-[4px_4px_0px_#171717] mb-10 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+          {/* Category Filter Pills */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 no-scrollbar font-space">
+            <button
+              onClick={() => setActiveFilter('ALL')}
+              className={`px-4 py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-colors duration-150 cursor-pointer whitespace-nowrap border-2 ${
+                activeFilter === 'ALL'
+                  ? 'bg-[#F28C28] text-white border-[#171717] shadow-[2px_2px_0px_#171717]'
+                  : 'bg-[#F5F0E6] text-[#171717] border-[#171717] shadow-[2px_2px_0px_#171717]'
+              }`}
+            >
+              {t('produk_akun.all')}
+            </button>
+
+            <button
+              onClick={() => setActiveFilter('STREAMING')}
+              className={`px-4 py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-colors duration-150 cursor-pointer whitespace-nowrap border-2 ${
+                activeFilter === 'STREAMING'
+                  ? 'bg-[#F28C28] text-white border-[#171717] shadow-[2px_2px_0px_#171717]'
+                  : 'bg-[#F5F0E6] text-[#171717] border-[#171717] shadow-[2px_2px_0px_#171717]'
+              }`}
+            >
+              {t('produk_akun.streaming')}
+            </button>
+
+            <button
+              onClick={() => setActiveFilter('SOSMED')}
+              className={`px-4 py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-colors duration-150 cursor-pointer whitespace-nowrap border-2 ${
+                activeFilter === 'SOSMED'
+                  ? 'bg-[#F28C28] text-white border-[#171717] shadow-[2px_2px_0px_#171717]'
+                  : 'bg-[#F5F0E6] text-[#171717] border-[#171717] shadow-[2px_2px_0px_#171717]'
+              }`}
+            >
+              {t('produk_akun.sosmed')}
+            </button>
+          </div>
+
+          {/* Search Box */}
+          <div className="relative min-w-[240px]">
+            <Search className="w-4 h-4 text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t('produk_akun.search_placeholder')}
+              className="w-full bg-white border-2 border-[#171717] rounded-xl pl-9 pr-3.5 py-2 text-xs text-[#171717] font-bold placeholder-neutral-400 focus:outline-hidden shadow-[2px_2px_0px_#171717] transition-all"
+            />
+          </div>
+        </Reveal>
+
+        {/* Grouped Product Sections */}
+        {groupedProducts.length === 0 ? (
+          <div className="bg-white rounded-2xl p-12 text-center border border-neutral-300 space-y-3 shadow-xs">
+            <Search className="w-10 h-10 text-neutral-400 mx-auto" />
+            <h3 className="text-base font-bold text-neutral-900">
               {pick({
-                id: 'Akun Hiburan, Kreatif & Cloud',
-                en: 'Streaming, Creative & Cloud Accounts',
-                zh: '影音、创作与云存储订阅账号',
-                ms: 'Akaun Hiburan, Kreatif & Awan',
+                id: 'Produk Akun Tidak Ditemukan',
+                en: 'No Account Products Found',
+                zh: '未找到相关账号商品',
+                ms: 'Produk Akaun Tidak Ditemui',
               })}
-            </h1>
-            <p className="text-sm text-[#747782] mt-2 leading-relaxed">
-              {t('produk_akun.subtitle')}
+            </h3>
+            <p className="text-xs text-neutral-500">
+              {pick({
+                id: `Tidak ada produk yang cocok dengan pencarian "${searchQuery}".`,
+                en: `No products matched "${searchQuery}".`,
+                zh: `没有找到与“${searchQuery}”匹配的商品。`,
+                ms: `Tiada produk yang sepadan dengan carian "${searchQuery}".`,
+              })}
             </p>
-          </Reveal>
-
-          {/* Filter & Search Bar */}
-          <Reveal immediate delayMs={70} durationMs={700} className="bg-white rounded-2xl p-4 border border-[#E3DED5] mb-10 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-              {(
-                [
-                  { id: 'ALL', label: t('produk_akun.all') },
-                  { id: 'STREAMING', label: t('produk_akun.streaming') },
-                  {
-                    id: 'CREATIVE',
-                    label: pick({
-                      id: 'Kreatif & Cloud',
-                      en: 'Creative & Cloud',
-                      zh: '创作与云盘',
-                      ms: 'Kreatif & Awan',
-                    }),
-                  },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveFilter(tab.id)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap border ${
-                    activeFilter === tab.id
-                      ? 'bg-[#171C2B] text-white border-[#171C2B]'
-                      : 'bg-[#F6F4EF] text-[#171C2B] border-[#E3DED5] hover:bg-[#E9E5DC]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="relative min-w-[240px]">
-              <Search className="w-4 h-4 text-[#747782] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t('produk_akun.search_placeholder')}
-                className="w-full h-10 bg-white border border-[#E3DED5] rounded-xl pl-9 pr-8 text-xs sm:text-sm text-[#171C2B] placeholder:text-[#747782]/75 focus:outline-none focus:border-[#171C2B] transition-colors"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#747782] hover:text-[#171C2B] cursor-pointer"
-                  aria-label="Clear search"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </Reveal>
-
-          {/* Grouped Product Sections */}
-          {groupedProducts.length === 0 ? (
-            <div className="bg-white rounded-2xl p-12 text-center border border-[#E3DED5] space-y-3">
-              <Search className="w-8 h-8 text-[#CFC8BA] mx-auto" />
-              <h3 className="font-display text-base font-semibold text-[#171C2B]">
-                {pick({
-                  id: 'Produk akun tidak ditemukan',
-                  en: 'No account products found',
-                  zh: '未找到相关账号商品',
-                  ms: 'Produk akaun tidak ditemui',
-                })}
-              </h3>
-              <p className="text-xs text-[#747782]">
-                {pick({
-                  id: `Tidak ada produk yang cocok dengan pencarian "${searchQuery}".`,
-                  en: `No products matched "${searchQuery}".`,
-                  zh: `没有找到与“${searchQuery}”匹配的商品。`,
-                  ms: `Tiada produk yang sepadan dengan carian "${searchQuery}".`,
-                })}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setActiveFilter('ALL');
-                }}
-                className="h-9 px-4 bg-[#171C2B] text-white text-xs font-medium rounded-xl hover:bg-[#232A3E] transition-colors cursor-pointer"
-              >
-                {pick({ id: 'Reset Filter', en: 'Reset Filter', zh: '重置筛选', ms: 'Tetapkan Semula' })}
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-12">
-              {groupedProducts.map((group) => (
-                <section key={group.id} className="space-y-4">
-                  <Reveal durationMs={700} className="flex items-center justify-between pb-3 border-b border-[#E3DED5]">
-                    <div className="flex items-center gap-2.5">
-                      <h2 className="font-display text-lg font-bold text-[#171C2B]">
-                        {group.title}
-                      </h2>
-                      {group.badge && (
-                        <span className="text-[11px] font-medium text-[#747782] bg-[#E9E5DC] px-2.5 py-0.5 rounded-md">
-                          {group.badge}
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-xs text-[#747782] tabular-nums">
-                      {group.items.length} {pick({ id: 'paket', en: 'plans', zh: '款', ms: 'pakej' })}
+            <button
+              onClick={() => {
+                setSearchQuery('');
+                setActiveFilter('ALL');
+              }}
+              className="px-4 py-2 bg-red-600 text-white text-xs font-black rounded-full hover:bg-red-700 transition-colors cursor-pointer"
+            >
+              {pick({ id: 'Reset Filter', en: 'Reset Filter', zh: '重置筛选', ms: 'Tetapkan Semula Penapis' })}
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-10 sm:space-y-12">
+            {groupedProducts.map((group) => (
+              <section key={group.id} className="space-y-4">
+                {/* Konoha Editorial Category Header */}
+                <div className="flex items-center gap-3 pb-2 border-b-2 border-[#171717]">
+                  <h2 className="text-base sm:text-lg font-black tracking-wider text-[#D9252A] uppercase font-display">
+                    {group.title}
+                  </h2>
+                  {group.badge && (
+                    <span className="text-[10px] font-black text-[#171717] bg-[#FFFDF8] px-2.5 py-0.5 rounded-md border-2 border-[#171717] shadow-[2px_2px_0px_#171717] font-space uppercase">
+                      {group.badge}
                     </span>
-                  </Reveal>
+                  )}
+                </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                    {group.items.map((product, idx) => {
-                      const isSoldOut = product.priceUsd < 2;
-                      const baseIdr = product.priceIdr || convertUsdToIdr(product.priceUsd);
-                      const displayPrice = formatPriceByLanguage(baseIdr, language);
-                      const localized = localizeProduct(product, language);
+                {/* Products Grid for this category */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                  {group.items.map((product, idx) => {
+                    const isSoldOut = product.priceUsd < 2;
+                    const baseIdr = product.priceIdr || convertUsdToIdr(product.priceUsd);
+                    const displayPrice = formatPriceByLanguage(baseIdr, language);
 
-                      return (
-                        <Reveal
-                          key={product.id}
-                          delayMs={(idx % 4) * 75}
-                          durationMs={700}
-                          className="h-full"
-                        >
-                        <div
-                          id={`produk-akun-card-${product.id}`}
-                          onClick={() => onQuickView(product)}
-                          className={`h-full rounded-2xl p-5 flex flex-col justify-between relative cursor-pointer select-none group ${
-                            isSoldOut
-                              ? 'bg-[#F6F4EF] border border-[#E3DED5] opacity-80'
-                              : 'surface-card-interactive'
-                          }`}
-                        >
-                          <div>
-                            <div className="flex items-start justify-between gap-2 mb-4">
-                              <BrandLogo
-                                brand={product.brand}
-                                size="sm"
-                                imageUrl={product.imageUrl}
-                                alt={localized.name}
-                                className="rounded-xl border border-[#E3DED5]"
-                              />
-                              {isSoldOut && (
-                                <span className="px-2 py-0.5 rounded-md bg-[#E9E5DC] text-[#747782] text-[11px] font-medium">
-                                  {t('product.sold_out')}
-                                </span>
-                              )}
+                    const soldOutLabel = {
+                      id: 'SOLD OUT',
+                      en: 'SOLD OUT',
+                      zh: '已售罄',
+                      ms: 'HABIS DIJUAL',
+                    }[language] || 'SOLD OUT';
+
+                    return (
+                      <Reveal
+                        key={product.id}
+                        delayMs={(idx % 4) * 70}
+                        durationMs={700}
+                        className="h-full"
+                      >
+                      <div
+                        id={`produk-akun-card-${product.id}`}
+                        onClick={() => onQuickView(product)}
+                        className={`h-full rounded-2xl p-5 border-2 flex flex-col justify-between group relative overflow-hidden cursor-pointer select-none ${
+                          isSoldOut
+                            ? 'bg-[#EAE4D7] border-neutral-400 shadow-[4px_4px_0px_#6b7280]'
+                            : 'bg-[#FFFDF8] border-[#171717] shadow-[4px_4px_0px_#171717] card-hover-smooth'
+                        }`}
+                      >
+                        {/* Sold Out Tag on Top Right */}
+                        {isSoldOut && (
+                          <div className="absolute top-0 right-0 bg-[#101321] text-white text-[10px] font-black px-3 py-1 rounded-bl-lg z-10 uppercase tracking-wider font-space border-l-2 border-b-2 border-[#171717]">
+                            {soldOutLabel}
+                          </div>
+                        )}
+
+                        {/* Top Area: Title & Brand */}
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-3">
+                            <div
+                              className="cursor-pointer"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onQuickView(product);
+                              }}
+                            >
+                              <BrandLogo brand={product.brand} size="sm" imageUrl={product.imageUrl} alt={product.name} />
                             </div>
-
-                            <h3 className="font-display text-[15px] font-semibold text-[#171C2B] group-hover:text-[#C94B50] transition-colors leading-snug line-clamp-2 min-h-[2.5rem]">
-                              {localized.name}
-                            </h3>
-
-                            <div className="mt-2 inline-flex items-center gap-1 text-xs text-[#386B51] font-medium">
-                              <ShieldCheck className="w-3.5 h-3.5 text-[#4D896A]" />
-                              <span>{localized.durationBadge || '30 Hari'}</span>
-                            </div>
-
-                            <div className="mt-4 pt-3.5 border-t border-[#E3DED5]/80">
-                              <span
-                                className={`text-xl font-bold tabular-nums tracking-[-0.02em] ${
-                                  isSoldOut ? 'text-[#747782]' : 'text-[#C94B50]'
-                                }`}
-                              >
-                                {displayPrice}
-                              </span>
-                            </div>
-
-                            {product.minOrderNote && (
-                              <div className="mt-3 px-2.5 py-1.5 rounded-lg bg-[#F6F4EF] border border-[#E3DED5] text-[11px] font-medium text-[#171C2B]">
-                                {product.minOrderNote}
-                              </div>
-                            )}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onQuickView(product);
+                              }}
+                              className={`w-8 h-8 rounded-lg border-2 flex items-center justify-center transition-colors cursor-pointer ${
+                                isSoldOut
+                                  ? 'bg-neutral-200 text-neutral-600 border-neutral-400 shadow-[2px_2px_0px_#9ca3af]'
+                                  : 'bg-[#F5F0E6] text-[#171717] border-[#171717] shadow-[2px_2px_0px_#171717] hover:bg-[#F28C28] hover:text-white'
+                              }`}
+                              title={t('product.view_details')}
+                            >
+                              <Info className="w-4 h-4 stroke-[2.5]" />
+                            </button>
                           </div>
 
-                          <div className="mt-4 flex items-center gap-2">
-                            {isSoldOut ? (
+                          <h3
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onQuickView(product);
+                            }}
+                            className={`text-sm sm:text-[15px] font-black leading-snug cursor-pointer transition-colors uppercase font-display line-clamp-2 ${
+                              isSoldOut ? 'text-neutral-600' : 'text-[#101321] group-hover:text-[#D9252A]'
+                            }`}
+                          >
+                            {localizeProduct(product, language).name}
+                          </h3>
+
+                          {/* Price */}
+                          <div
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onQuickView(product);
+                            }}
+                            className="mt-2.5 flex flex-wrap items-baseline gap-x-2 cursor-pointer"
+                          >
+                            <span
+                              className={`text-lg sm:text-xl font-black tracking-tight font-space ${
+                                isSoldOut ? 'text-neutral-500' : 'text-[#D9252A]'
+                              }`}
+                            >
+                              {displayPrice}
+                            </span>
+                          </div>
+
+                          {/* Minimal Purchase Alert Box */}
+                          {product.minOrderNote && (
+                            <div className="mt-3 px-2.5 py-1.5 rounded-lg bg-[#F28C28]/15 border-2 border-[#F28C28] text-[11px] font-black text-[#171717] font-space">
+                              {product.minOrderNote}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Bottom Actions */}
+                        <div className="pt-4 mt-3 border-t-2 border-[#171717] flex items-center gap-2">
+                          {isSoldOut ? (
+                            <button
+                              type="button"
+                              disabled
+                              onClick={(e) => {
+                                e.stopPropagation();
+                              }}
+                              className="w-full py-2.5 rounded-lg bg-neutral-300 text-neutral-600 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 font-space cursor-not-allowed border-2 border-neutral-400"
+                            >
+                              <span>{soldOutLabel}</span>
+                            </button>
+                          ) : (
+                            <>
                               <button
                                 type="button"
-                                disabled
-                                onClick={(e) => e.stopPropagation()}
-                                className="flex-1 h-10 rounded-xl bg-[#E9E5DC] text-[#747782] text-xs font-medium cursor-not-allowed"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onBuyNow(product);
+                                }}
+                                className="flex-1 py-2.5 rounded-lg bg-[#101321] hover:bg-[#D9252A] text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 border-2 border-[#171717] shadow-[3px_3px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-colors duration-150 cursor-pointer font-space"
                               >
-                                {t('product.sold_out')}
+                                <ShoppingCart className="w-3.5 h-3.5" />
+                                <span>{t('product.buy')}</span>
                               </button>
-                            ) : (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onQuickView(product);
-                                  }}
-                                  className="h-10 px-3 rounded-xl bg-[#F6F4EF] hover:bg-[#E9E5DC] text-[#171C2B] text-xs font-medium border border-[#E3DED5] transition-colors cursor-pointer"
-                                >
-                                  {pick({ id: 'Detail', en: 'Details', zh: '详情', ms: 'Butiran' })}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onBuyNow(product);
-                                  }}
-                                  className="flex-1 h-10 px-3.5 rounded-xl bg-[#171C2B] hover:bg-[#C94B50] text-white text-xs font-medium transition-colors cursor-pointer"
-                                >
-                                  {pick({ id: 'Beli', en: 'Buy Now', zh: '立即购买', ms: 'Beli' })}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onAddToCart(product);
-                                  }}
-                                  className="w-10 h-10 rounded-xl bg-white hover:bg-[#F6F4EF] text-[#171C2B] border border-[#E3DED5] hover:border-[#CFC8BA] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-                                  title={t('product.add_cart')}
-                                  aria-label={t('product.add_cart')}
-                                >
-                                  <ShoppingCart className="w-4 h-4" />
-                                </button>
-                              </>
-                            )}
-                          </div>
+
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onAddToCart(product);
+                                }}
+                                className="p-2.5 rounded-lg bg-[#F28C28] hover:bg-[#DF7918] border-2 border-[#171717] text-white shadow-[3px_3px_0px_#171717] transition-colors cursor-pointer flex items-center justify-center"
+                                title={t('product.add_cart')}
+                              >
+                                <ShoppingCart className="w-4 h-4" />
+                              </button>
+                            </>
+                          )}
                         </div>
-                        </Reveal>
-                      );
-                    })}
-                  </div>
-                </section>
-              ))}
-            </div>
-          )}
-        </div>
+                      </div>
+                      </Reveal>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
       </div>
-    );
-  }
-);
+    </div>
+  );
+});
