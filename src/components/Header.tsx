@@ -168,14 +168,11 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
 
             <button
-              onClick={() => onSelectTab('PRODUK AKUN')}
-              className={`relative py-1.5 transition-colors flex items-center gap-1.5 cursor-pointer ${
-                activeTab === 'PRODUK AKUN'
-                  ? 'text-[#F28C28] font-black border-b-2 border-[#F28C28]'
-                  : 'text-[#171717] hover:text-[#F28C28]'
-              }`}
+              type="button"
+              onClick={onOpenOrderLookup}
+              className="relative py-1.5 transition-colors flex items-center gap-1.5 cursor-pointer text-[#171717] hover:text-[#F28C28]"
             >
-              <span>{t('nav.account_products')}</span>
+              <span>{t('topbar.track_order')}</span>
             </button>
 
             <button
@@ -507,15 +504,14 @@ export const Header: React.FC<HeaderProps> = ({
                 {t('nav.home')}
               </button>
               <button
+                type="button"
                 onClick={() => {
-                  onSelectTab('PRODUK AKUN');
                   setMobileMenuOpen(false);
+                  onOpenOrderLookup();
                 }}
-                className={`px-4 py-2.5 rounded-xl text-xs font-black text-left border-2 border-[#171717] shadow-[2px_2px_0px_#171717] flex items-center justify-between ${
-                  activeTab === 'PRODUK AKUN' ? 'bg-[#F28C28] text-white' : 'bg-[#FFFDF8] text-[#171717]'
-                }`}
+                className="px-4 py-2.5 rounded-xl text-xs font-black text-left border-2 border-[#171717] shadow-[2px_2px_0px_#171717] flex items-center justify-between bg-[#FFFDF8] text-[#171717] cursor-pointer"
               >
-                <span>{t('nav.account_products')}</span>
+                <span>{t('topbar.track_order')}</span>
               </button>
               <button
                 onClick={() => {

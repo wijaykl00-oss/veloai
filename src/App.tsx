@@ -29,7 +29,6 @@ import { AnnouncementBar } from './components/AnnouncementBar';
 import { FlashSaleSection } from './components/FlashSaleSection';
 import { FlashSaleProductCard } from './components/FlashSaleProductCard';
 import { ProductCard } from './components/ProductCard';
-import { TopBar } from './components/TopBar';
 import { TrustSection } from './components/TrustSection';
 import { Reveal } from './components/ui/Reveal';
 import { useLanguage } from './context/LanguageContext';
@@ -488,12 +487,6 @@ function StorefrontApp() {
           }}
           aria-hidden="true"
         />
-        {/* Top Bar with Clickable Language Menu at the Very Top */}
-        <TopBar
-          currencyMode={currencyMode}
-          onSetCurrency={(curr) => setCurrencyMode(curr)}
-          onOpenOrderLookup={() => setIsOrderLookupOpen(true)}
-        />
 
       {/* Header with buybitsofficial branding, red star icon & Telegram button */}
       <Header
@@ -731,10 +724,13 @@ function StorefrontApp() {
                 </li>
                 <li>
                   <button
-                    onClick={() => setActiveTab('PRODUK AKUN')}
+                    onClick={() => {
+                      setLookupOrderNumber(undefined);
+                      setIsOrderLookupOpen(true);
+                    }}
                     className="hover:text-[#F28C28] transition-colors cursor-pointer text-[#F28C28] font-bold"
                   >
-                    {t('nav.account_products')}
+                    {t('topbar.track_order')}
                   </button>
                 </li>
                 <li>
