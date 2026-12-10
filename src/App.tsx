@@ -574,16 +574,9 @@ function StorefrontApp() {
                 <Reveal durationMs={720}>
                   <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
                     <div>
-                      <div className="flex items-center gap-2 text-[#D9252A] text-xs font-black uppercase tracking-wider mb-1 font-space">
-                        <Sparkles className="w-4 h-4 text-[#F28C28]" />
-                        <span>{t('home.customer_favorites_badge')}</span>
-                      </div>
                       <h2 className="font-display text-2xl sm:text-4xl font-black text-[#101321] uppercase tracking-tight">
                         {t('home.customer_favorites_title')}
                       </h2>
-                      <p className="text-xs sm:text-sm text-[#171717]/75 mt-1 font-medium">
-                        {t('home.customer_favorites_subtitle')}
-                      </p>
                     </div>
 
                     <button

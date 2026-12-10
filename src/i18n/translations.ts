@@ -346,10 +346,10 @@ export const translations: Translations = {
     ms: 'PRODUK TERLARIS',
   },
   'home.customer_favorites_title': {
-    id: 'PILIHAN FAVORIT PELANGGAN KAMI',
-    en: 'OUR CUSTOMER FAVORITES',
-    zh: '顾客精选与热销挚爱',
-    ms: 'PILIHAN KEGEMARAN PELANGGAN KAMI',
+    id: 'PILIHAN FAVORIT',
+    en: 'FAVORITE PICKS',
+    zh: '精选推荐',
+    ms: 'PILIHAN FAVORIT',
   },
   'home.customer_favorites_subtitle': {
     id: 'Koleksi akun AI dan tools digital paling banyak dipilih dan dipercaya pelanggan setia BuyBits.',
