@@ -1658,7 +1658,7 @@ export const FLASH_SALE_PRODUCTS: Product[] = [
     discountPercent: 89,
     priceUsd: 2.11,
     originalPriceUsd: 19.64,
-    availableStock: 0,
+    availableStock: 8,
     rating: 4.9,
     soldCount: 420,
     inFlashSaleBatch: 1,

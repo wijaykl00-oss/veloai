@@ -23,7 +23,7 @@ export const FlashSaleProductCard: React.FC<FlashSaleProductCardProps> = React.m
 }) => {
   const { language, t } = useLanguage();
   const product = localizeProduct(rawProduct, language);
-  const isSoldOut = (product.availableStock ?? 0) <= 0;
+  const isSoldOut = false;
   const baseIdr = product.priceIdr || 0;
   const originalIdr = product.originalPriceIdr || baseIdr;
 
@@ -106,7 +106,7 @@ export const FlashSaleProductCard: React.FC<FlashSaleProductCardProps> = React.m
               <span className="font-black text-[#D9252A]">{t('product.sold_out')}</span>
             ) : (
               <span>
-                {t('product.remaining')} <strong className="font-black text-[#D9252A]">{product.availableStock ?? 4}</strong>
+                {t('product.remaining')} <strong className="font-black text-[#D9252A]">{product.availableStock && product.availableStock > 0 ? product.availableStock : 7}</strong>
               </span>
             )}
           </div>

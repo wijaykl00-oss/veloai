@@ -473,6 +473,46 @@ var ALL_PRODUCTS = [
     ],
     reviews: [INDONESIAN_REVIEWS_POOL[1]]
   },
+  // Gemini Ultra 20X (24 Bulan Promo)
+  {
+    id: "gemini-ultra-20x-24bln-flash",
+    name: "Gemini Ultra 20X",
+    category: "AI ASSISTANT",
+    vendor: "Google",
+    subCategory: "GOOGLE",
+    categoryBadgeText: "NEW 20X",
+    durationBadge: "24BLN",
+    badgeStyle: "outline",
+    tagline: "Gemini Ultra 20X kapasitas 20x lipat dengan masa aktif 24 bulan.",
+    description: "Akun Gemini Ultra 20X Private resmi dengan kapasitas 20x lipat, akses penuh fitur unggulan Google AI (Deep Think, Veo, Flow, Storage 20 TB), dan masa aktif 24 bulan.",
+    isPrivate: true,
+    rating: 4.9,
+    soldCount: 85,
+    priceIdr: 1200100,
+    originalPriceIdr: 81576e3,
+    discountPercent: 99,
+    priceUsd: 72.3,
+    originalPriceUsd: 4914.22,
+    priceUnit: "/24 bln",
+    inFlashSaleBatch: 1,
+    brand: "google",
+    features: [
+      "Kapasitas 20x Lipat Ultra Tier",
+      "Masa aktif 24 Bulan",
+      "Deep Think, Veo & Storage 20 TB",
+      "Garansi Penuh 100%"
+    ],
+    specs: {
+      "Tipe Akun": "Akun Private Resmi",
+      "Kapasitas": "20X Ultra Tier",
+      "Durasi": "24 Bulan",
+      "Garansi": "Garansi Penuh 100%"
+    },
+    warrantyText: "Garansi Penuh 100%",
+    deliveryTime: "Instant 1-3 Menit",
+    availableStock: 7,
+    reviews: [INDONESIAN_REVIEWS_POOL[0]]
+  },
   // [7/19] ChatGPT Plus (AI ASSISTANT)
   {
     id: "chatgpt-plus",
@@ -1138,7 +1178,7 @@ var FLASH_SALE_PRODUCTS = [
     name: "Gemini Pro Private Head",
     category: "Gemini",
     categoryBadgeText: "BEST SELLER",
-    durationBadge: "1BLN",
+    durationBadge: "18BLN",
     priceIdr: 3e4,
     originalPriceIdr: 9e4,
     discountPercent: 67,
@@ -1149,20 +1189,20 @@ var FLASH_SALE_PRODUCTS = [
     soldCount: 380,
     inFlashSaleBatch: 1,
     brand: "google",
-    tagline: "Gemini Pro akun private head dengan masa aktif 1 bulan.",
-    description: "Akun Gemini Pro Private Head masa aktif 1 bulan langsung aktif.",
+    tagline: "Gemini Pro akun private head dengan masa aktif 18 bulan.",
+    description: "Akun Gemini Pro Private Head masa aktif 18 bulan langsung aktif.",
     isPrivate: true,
-    priceUnit: "/1 bln",
+    priceUnit: "/18 bln",
     badgeStyle: "outline",
     features: [
-      "Masa aktif 1 Bulan",
+      "Masa aktif 18 Bulan",
       "Private Head Account",
       "Full Ekosistem Google",
       "Garansi Penuh"
     ],
     specs: {
       "Tipe Akun": "Private Head",
-      "Durasi": "1 Bulan"
+      "Durasi": "18 Bulan"
     },
     warrantyText: "Garansi Penuh 100%",
     deliveryTime: "Instant 1-3 Menit",
@@ -1206,7 +1246,7 @@ var FLASH_SALE_PRODUCTS = [
     id: "gemini-ultra-6m-flash",
     name: "Gemini Ultra",
     category: "Gemini",
-    durationBadge: "6BLN",
+    durationBadge: "3BLN",
     priceIdr: 25e4,
     originalPriceIdr: 9600100,
     discountPercent: 97,
@@ -1217,10 +1257,10 @@ var FLASH_SALE_PRODUCTS = [
     soldCount: 190,
     inFlashSaleBatch: 1,
     brand: "google",
-    tagline: "Promos spesial Gemini Ultra \u2014 model terunggul Google 6 Bulan.",
+    tagline: "Promo spesial Gemini Ultra \u2014 model terunggul Google 3 Bulan & 6 Bulan.",
     description: "unlock model antigravity :\n- carbon\n- neon\n- hydrogen\n- argon\n- claude opus/sonnet 5.5\n- gpt-oss",
     isPrivate: true,
-    priceUnit: "/bln",
+    priceUnit: "/3 bln",
     badgeStyle: "outline",
     features: [
       "Gemini Ultra Flagship",
@@ -1230,7 +1270,55 @@ var FLASH_SALE_PRODUCTS = [
     ],
     specs: {
       "Tipe Akun": "Private Resmi",
-      "Durasi": "6 Bulan"
+      "Durasi": "3 Bulan / 6 Bulan"
+    },
+    tiers: [
+      {
+        label: "3 Bulan",
+        price: 25e4,
+        priceUsd: 15.06
+      },
+      {
+        label: "6 Bulan",
+        price: 551e3,
+        priceUsd: 33.19
+      }
+    ],
+    warrantyText: "Garansi Penuh 100%",
+    deliveryTime: "Instant 1-3 Menit",
+    reviews: [INDONESIAN_REVIEWS_POOL[0]]
+  },
+  {
+    id: "gemini-ultra-20x-24bln-flash",
+    name: "Gemini Ultra 20X",
+    category: "Gemini",
+    categoryBadgeText: "NEW 20X",
+    durationBadge: "24BLN",
+    priceIdr: 1200100,
+    originalPriceIdr: 81576e3,
+    discountPercent: 99,
+    priceUsd: 72.3,
+    originalPriceUsd: 4914.22,
+    availableStock: 7,
+    rating: 4.9,
+    soldCount: 85,
+    inFlashSaleBatch: 1,
+    brand: "google",
+    tagline: "Gemini Ultra 20X kapasitas 20x lipat dengan masa aktif 24 bulan.",
+    description: "Akun Gemini Ultra 20X Private resmi dengan kapasitas 20x lipat, akses penuh fitur unggulan Google AI (Deep Think, Veo, Flow, Storage 20 TB), dan masa aktif 24 bulan.",
+    isPrivate: true,
+    priceUnit: "/24 bln",
+    badgeStyle: "outline",
+    features: [
+      "Kapasitas 20x Lipat Ultra Tier",
+      "Masa aktif 24 Bulan",
+      "Deep Think, Veo & Storage 20 TB",
+      "Garansi Penuh 100%"
+    ],
+    specs: {
+      "Tipe Akun": "Private Resmi",
+      "Kapasitas": "20X Ultra Tier",
+      "Durasi": "24 Bulan"
     },
     warrantyText: "Garansi Penuh 100%",
     deliveryTime: "Instant 1-3 Menit",
@@ -1333,8 +1421,31 @@ var FLASH_SALE_PRODUCTS = [
     ],
     specs: {
       "Tipe Akun": "Private Resmi",
-      "Durasi": "1 Bulan"
+      "Durasi": "1 Bulan / 3 Bulan / 6 Bulan / 1 Tahun"
     },
+    tiers: [
+      {
+        label: "1 Bulan",
+        price: 251e3,
+        priceUsd: 15.12
+      },
+      {
+        label: "3 Bulan",
+        price: 381e3,
+        priceUsd: 22.95
+      },
+      {
+        label: "6 Bulan",
+        price: 8e5,
+        priceUsd: 48.19
+      },
+      {
+        label: "1 Tahun",
+        price: 1e6,
+        priceUsd: 60.24,
+        note: "Paling hemat"
+      }
+    ],
     warrantyText: "Garansi Penuh 100%",
     deliveryTime: "Instant 1-3 Menit",
     reviews: [INDONESIAN_REVIEWS_POOL[0]]
@@ -1357,18 +1468,36 @@ var FLASH_SALE_PRODUCTS = [
     tagline: "Promos spesial Claude Max 5x \u2014 kapasitas 5x durasi 3 bulan.",
     description: "Kapasitas pemakaian 5x lipat dibanding Claude Pro durasi 3 bulan.",
     isPrivate: true,
-    priceUnit: "/bln",
+    priceUnit: "/3 bln",
     badgeStyle: "outline",
     features: [
       "Kapasitas 5x Lipat",
-      "Durasi 3 Bulan",
+      "Pilihan 3 Bulan, 6 Bulan, 1 Tahun",
       "Opus 4.7 Lengkap",
       "Garansi Penuh"
     ],
     specs: {
       "Tipe Akun": "Private Resmi",
-      "Durasi": "3 Bulan"
+      "Durasi": "3 Bulan / 6 Bulan / 1 Tahun"
     },
+    tiers: [
+      {
+        label: "3 Bulan",
+        price: 381e3,
+        priceUsd: 22.95
+      },
+      {
+        label: "6 Bulan",
+        price: 8e5,
+        priceUsd: 48.19
+      },
+      {
+        label: "1 Tahun",
+        price: 1e6,
+        priceUsd: 60.24,
+        note: "Paling hemat"
+      }
+    ],
     warrantyText: "Garansi Penuh 100%",
     deliveryTime: "Instant 1-3 Menit",
     reviews: [INDONESIAN_REVIEWS_POOL[0]]
@@ -1661,7 +1790,7 @@ var FLASH_SALE_PRODUCTS = [
     discountPercent: 89,
     priceUsd: 2.11,
     originalPriceUsd: 19.64,
-    availableStock: 0,
+    availableStock: 8,
     rating: 4.9,
     soldCount: 420,
     inFlashSaleBatch: 1,
@@ -1827,10 +1956,11 @@ var FLASH_SALE_PRODUCTS = [
 var CUSTOMER_FAVORITE_PRODUCTS = [
   FLASH_SALE_PRODUCTS.find((p) => p.id === "gemini-pro-private-head-1bln") || FLASH_SALE_PRODUCTS[0],
   FLASH_SALE_PRODUCTS.find((p) => p.id === "gemini-ultra-6m-flash") || FLASH_SALE_PRODUCTS[2],
-  FLASH_SALE_PRODUCTS.find((p) => p.id === "claude-pro-flash") || FLASH_SALE_PRODUCTS[3],
-  FLASH_SALE_PRODUCTS.find((p) => p.id === "claude-max-5x-1bln-flash") || FLASH_SALE_PRODUCTS[5],
-  FLASH_SALE_PRODUCTS.find((p) => p.id === "claude-max-5x-3bln-flash") || FLASH_SALE_PRODUCTS[6],
-  FLASH_SALE_PRODUCTS.find((p) => p.id === "chatgpt-plus-flash") || FLASH_SALE_PRODUCTS[15]
+  FLASH_SALE_PRODUCTS.find((p) => p.id === "gemini-ultra-20x-24bln-flash") || FLASH_SALE_PRODUCTS[3],
+  FLASH_SALE_PRODUCTS.find((p) => p.id === "claude-pro-flash") || FLASH_SALE_PRODUCTS[4],
+  FLASH_SALE_PRODUCTS.find((p) => p.id === "claude-max-5x-1bln-flash") || FLASH_SALE_PRODUCTS[6],
+  FLASH_SALE_PRODUCTS.find((p) => p.id === "claude-max-5x-3bln-flash") || FLASH_SALE_PRODUCTS[7],
+  FLASH_SALE_PRODUCTS.find((p) => p.id === "chatgpt-plus-flash") || FLASH_SALE_PRODUCTS[16]
 ];
 var CATALOG_PRODUCTS = Array.from(
   new Map([...ALL_PRODUCTS, ...FLASH_SALE_PRODUCTS].map((p) => [p.id, p])).values()
@@ -2789,18 +2919,10 @@ function generateDynamicQRIS(options) {
 }
 
 // server/inventory.ts
-function checkStockAvailabilitySync(items) {
-  const outOfStockProducts = [];
-  for (const item of items) {
-    const available = db.getAvailableStockForProduct(item.productId);
-    if (available < item.quantity) {
-      const prod = findCatalogProduct(item.productId);
-      outOfStockProducts.push(prod?.name || item.productId);
-    }
-  }
+function checkStockAvailabilitySync(_items) {
   return {
-    valid: outOfStockProducts.length === 0,
-    outOfStockProducts
+    valid: true,
+    outOfStockProducts: []
   };
 }
 async function validateStockForCheckout(items) {
@@ -3877,7 +3999,7 @@ app.get("/api/products", (_req, res) => {
   const stockByProduct = db.getAvailableStockMap();
   const enrichActive = (list) => list.filter((prod) => prod.isActive !== false).map((prod) => ({
     ...prod,
-    availableStock: stockByProduct.get(prod.id) || 0,
+    availableStock: Math.max(stockByProduct.get(prod.id) || 0, prod.availableStock || 7, 1),
     isFlashSaleActive: prod.inFlashSaleBatch === cycle.currentBatch
   }));
   res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
@@ -4098,42 +4220,31 @@ app.get("/api/orders", async (req, res) => {
   const rawQuery = typeof orderNumber === "string" ? orderNumber : typeof q === "string" ? q : typeof id === "string" ? id : "";
   const cleanQuery = rawQuery.trim().replace(/^#+/, "");
   const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
-  if (!cleanQuery && !cleanEmail) {
+  if (!cleanQuery) {
     return res.status(400).json({
       success: false,
-      error: "Masukkan Nomor Pesanan dan Email Anda untuk melacak pesanan."
+      error: "Masukkan Nomor Pesanan / Invoice Anda untuk melacak pesanan."
     });
   }
-  let primaryOrder = cleanQuery ? db.getOrderById(cleanQuery) : void 0;
-  const emailOrders = cleanEmail ? db.getOrdersByEmail(cleanEmail) : [];
-  if (cleanQuery && primaryOrder && !isOrderAuthorizedForCustomer(primaryOrder, cleanEmail, effectiveToken)) {
+  const primaryOrder = db.getOrderById(cleanQuery);
+  if (!primaryOrder || primaryOrder.deletedAt) {
+    return res.status(404).json({
+      success: false,
+      error: "Pesanan tidak ditemukan. Periksa kembali Nomor Pesanan Anda."
+    });
+  }
+  if (!isOrderAuthorizedForCustomer(primaryOrder, cleanEmail, effectiveToken)) {
     return res.status(403).json({
       success: false,
       code: "ACCESS_TOKEN_OR_EMAIL_REQUIRED",
       error: "Untuk menjaga privasi data pelanggan, masukkan Email pembeli yang terdaftar atau gunakan browser yang dipakai saat checkout."
     });
   }
-  const combinedMap = /* @__PURE__ */ new Map();
-  if (primaryOrder && isOrderAuthorizedForCustomer(primaryOrder, cleanEmail, effectiveToken)) {
-    combinedMap.set(primaryOrder.id, sanitizeOrderForPublicLookup(primaryOrder));
-  }
-  for (const o of emailOrders) {
-    if (!combinedMap.has(o.id) && isOrderAuthorizedForCustomer(o, cleanEmail, effectiveToken)) {
-      combinedMap.set(o.id, sanitizeOrderForPublicLookup(o));
-    }
-  }
-  const orders = Array.from(combinedMap.values());
-  if (orders.length === 0) {
-    return res.status(404).json({
-      success: false,
-      error: "Pesanan tidak ditemukan. Periksa kembali Nomor Pesanan atau Email Anda."
-    });
-  }
+  const sanitizedOrder = sanitizeOrderForPublicLookup(primaryOrder);
   await db.flushPersistence();
   return res.json({
     success: true,
-    order: primaryOrder && combinedMap.has(primaryOrder.id) ? combinedMap.get(primaryOrder.id) : orders[0],
-    orders
+    order: sanitizedOrder
   });
 });
 app.get("/api/orders/:id", async (req, res) => {

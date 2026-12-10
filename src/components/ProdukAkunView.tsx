@@ -254,7 +254,7 @@ export const ProdukAkunView: React.FC<ProdukAkunViewProps> = React.memo(({
                 {/* Products Grid for this category */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                   {group.items.map((product, idx) => {
-                    const isSoldOut = product.priceUsd < 2;
+                    const isSoldOut = false;
                     const baseIdr = product.priceIdr || convertUsdToIdr(product.priceUsd);
                     const displayPrice = formatPriceByLanguage(baseIdr, language);
 

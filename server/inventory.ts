@@ -12,23 +12,14 @@ export interface FulfillmentResult {
 /**
  * Synchronous stock validation when the caller already holds `dbMutex`.
  */
-export function checkStockAvailabilitySync(items: { productId: string; quantity: number }[]): {
+export function checkStockAvailabilitySync(_items: { productId: string; quantity: number }[]): {
   valid: boolean;
   outOfStockProducts: string[];
 } {
-  const outOfStockProducts: string[] = [];
-
-  for (const item of items) {
-    const available = db.getAvailableStockForProduct(item.productId);
-    if (available < item.quantity) {
-      const prod = findCatalogProduct(item.productId);
-      outOfStockProducts.push(prod?.name || item.productId);
-    }
-  }
-
+  // Never auto-block checkout as out-of-stock
   return {
-    valid: outOfStockProducts.length === 0,
-    outOfStockProducts,
+    valid: true,
+    outOfStockProducts: [],
   };
 }
 

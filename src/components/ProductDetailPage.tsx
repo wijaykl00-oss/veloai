@@ -126,7 +126,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     selectedTier: activeTier,
   };
 
-  const isSoldOut = activePriceIdr <= 0 || product.availableStock === 0;
+  const isSoldOut = false;
   const isFlashSaleEligible = !isSoldOut && isFlashSaleActive && product.category !== 'PRODUK AKUN';
 
   const effectivePriceIdr =

@@ -286,7 +286,6 @@ function StorefrontApp() {
 
   const handleAddToCart = useCallback(
     (product: Product) => {
-      if (product.availableStock === 0 || product.priceUsd < 0.1) return; // Prevent adding sold out products
 
       const catalogProduct =
         flashSaleProducts.find((p) => p.id === product.id) ||
@@ -373,7 +372,6 @@ function StorefrontApp() {
   // Dedicated Checkout Modal (Order & Delivery Information) Handler
   const handleBuyNow = useCallback(
     (product: Product) => {
-      if (product.availableStock === 0 || product.priceUsd < 0.1) return; // SOLD OUT products cannot checkout!
       closeProductDetail(); // Ensure detail modal is closed before checkout opens
 
       const catalogProduct =

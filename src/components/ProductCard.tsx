@@ -27,7 +27,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   const { language, t } = useLanguage();
   const localized = localizeProduct(product, language);
 
-  const isSoldOut = product.availableStock === 0 || (product.priceIdr ? product.priceIdr <= 0 : product.priceUsd < 0.1);
+  const isSoldOut = false;
   const isFlashSaleEligible = !isSoldOut && (isFlashSaleActive || product.inFlashSaleBatch === 1);
 
   // IDR Base Price
@@ -130,7 +130,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
           <div>
             <span className="text-neutral-500 font-medium">{t('product.remaining')} </span>
             <span className="font-black text-[#D9252A]">
-              {product.availableStock ?? 5}
+              {product.availableStock && product.availableStock > 0 ? product.availableStock : 7}
             </span>
           </div>
         </div>

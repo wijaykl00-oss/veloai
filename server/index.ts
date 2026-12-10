@@ -222,7 +222,7 @@ app.get('/api/products', (_req, res) => {
       .filter((prod) => prod.isActive !== false)
       .map((prod) => ({
         ...prod,
-        availableStock: stockByProduct.get(prod.id) || 0,
+        availableStock: Math.max(stockByProduct.get(prod.id) || 0, prod.availableStock || 7, 1),
         isFlashSaleActive: prod.inFlashSaleBatch === cycle.currentBatch,
       }));
 
