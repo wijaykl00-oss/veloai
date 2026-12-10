@@ -1208,8 +1208,31 @@ export const FLASH_SALE_PRODUCTS: Product[] = [
     ],
     specs: {
       "Tipe Akun": "Private Resmi",
-      "Durasi": "1 Bulan"
+      "Durasi": "1 Bulan / 3 Bulan / 6 Bulan / 1 Tahun"
     },
+    tiers: [
+      {
+        label: "1 Bulan",
+        price: 251000,
+        priceUsd: 15.12
+      },
+      {
+        label: "3 Bulan",
+        price: 381000,
+        priceUsd: 22.95
+      },
+      {
+        label: "6 Bulan",
+        price: 800000,
+        priceUsd: 48.19
+      },
+      {
+        label: "1 Tahun",
+        price: 1000000,
+        priceUsd: 60.24,
+        note: "Paling hemat"
+      }
+    ],
     warrantyText: "Garansi Penuh 100%",
     deliveryTime: "Instant 1-3 Menit",
     reviews: [INDONESIAN_REVIEWS_POOL[0]]
@@ -1232,18 +1255,36 @@ export const FLASH_SALE_PRODUCTS: Product[] = [
     tagline: "Promos spesial Claude Max 5x — kapasitas 5x durasi 3 bulan.",
     description: "Kapasitas pemakaian 5x lipat dibanding Claude Pro durasi 3 bulan.",
     isPrivate: true,
-    priceUnit: "/bln",
+    priceUnit: "/3 bln",
     badgeStyle: "outline",
     features: [
       "Kapasitas 5x Lipat",
-      "Durasi 3 Bulan",
+      "Pilihan 3 Bulan, 6 Bulan, 1 Tahun",
       "Opus 4.7 Lengkap",
       "Garansi Penuh"
     ],
     specs: {
       "Tipe Akun": "Private Resmi",
-      "Durasi": "3 Bulan"
+      "Durasi": "3 Bulan / 6 Bulan / 1 Tahun"
     },
+    tiers: [
+      {
+        label: "3 Bulan",
+        price: 381000,
+        priceUsd: 22.95
+      },
+      {
+        label: "6 Bulan",
+        price: 800000,
+        priceUsd: 48.19
+      },
+      {
+        label: "1 Tahun",
+        price: 1000000,
+        priceUsd: 60.24,
+        note: "Paling hemat"
+      }
+    ],
     warrantyText: "Garansi Penuh 100%",
     deliveryTime: "Instant 1-3 Menit",
     reviews: [INDONESIAN_REVIEWS_POOL[0]]
