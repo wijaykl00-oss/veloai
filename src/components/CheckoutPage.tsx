@@ -16,7 +16,6 @@ import {
   Download,
   UploadCloud,
   Upload,
-  FileImage,
   Trash2,
   CheckCircle2,
   Home,
@@ -1735,25 +1734,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       onDragLeave={() => setIsDraggingProof(false)}
                       onDrop={handleProofDrop}
                       onClick={() => proofFileInputRef.current?.click()}
-                      className={`p-6 sm:p-8 rounded-xl border-2 border-dashed text-center cursor-pointer flex flex-col items-center justify-center gap-3 transition-all duration-500 ${isDraggingProof
+                      className={`p-6 sm:p-8 rounded-xl border-2 border-dashed text-center cursor-pointer flex flex-col items-center justify-center transition-all duration-500 ${isDraggingProof
                         ? 'border-[#DC2626] bg-red-50 shadow-[4px_4px_0px_#DC2626]'
                         : 'border-black bg-white hover:bg-[#FAF8F4]'
                         }`}
                     >
-                      <div className="w-11 h-11 rounded-xl bg-white border-2 border-black shadow-[2px_2px_0px_#000] text-black flex items-center justify-center">
-                        <FileImage className="w-5 h-5 stroke-[2.2]" />
-                      </div>
-                      <div className="space-y-1">
-                        <span className="text-xs sm:text-sm font-black uppercase text-black block">
-                          KLIK ATAU TARIK FOTO BUKTI TRANSFER KE SINI
-                        </span>
-                        <span className="text-[11px] text-neutral-500 font-medium block">
-                          Semua foto bisa diupload (Maks. 5MB) atau seret ke sini
-                        </span>
-                      </div>
-                      <span className="neo-btn-sm mt-1 px-4 py-2 bg-[#090D16] text-white rounded-lg text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-1.5">
+                      <span className="neo-btn-sm px-5 py-2.5 bg-[#090D16] text-white rounded-lg text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5">
                         <Upload className="w-3.5 h-3.5" />
-                        <span>UNGGAH BUKTI / STRUK</span>
+                        <span>UPLOAD BUKTI</span>
                       </span>
                     </div>
                   )}
