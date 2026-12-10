@@ -1554,10 +1554,10 @@ export const PRODUCT_CATALOG_LOCALIZATION: Record<
       "ms": "unlock model antigravity :\n- carbon\n- neon\n- hydrogen\n- argon\n- claude opus/sonnet 5.5\n- gpt-oss"
     },
     "durationBadge": {
-      "id": "6BLN",
-      "en": "6 MO",
-      "zh": "6个月",
-      "ms": "6 BULAN"
+      "id": "3BLN",
+      "en": "3 MO",
+      "zh": "3个月",
+      "ms": "3 BULAN"
     }
   },
   "claude-pro-flash": {

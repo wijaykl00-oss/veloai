@@ -744,7 +744,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       })}
                     </span>
                     <span className="font-black text-base text-[#090D16]">
-                      {localized.durationBadge || pick({ id: '30 Hari', en: '30 Days', zh: '30 天', ms: '30 Hari' })}
+                      {activeTier?.label || localized.durationBadge || pick({ id: '30 Hari', en: '30 Days', zh: '30 天', ms: '30 Hari' })}
                     </span>
                   </div>
                   <div className="bg-white p-3.5 rounded-xl border-2 border-[#090D16] shadow-[3px_3px_0px_#090D16]">

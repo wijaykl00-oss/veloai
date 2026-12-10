@@ -1068,7 +1068,7 @@ export const FLASH_SALE_PRODUCTS: Product[] = [
     id: "gemini-ultra-6m-flash",
     name: "Gemini Ultra",
     category: "Gemini",
-    durationBadge: "6BLN",
+    durationBadge: "3BLN",
     priceIdr: 250000,
     originalPriceIdr: 9600100,
     discountPercent: 97,
@@ -1079,10 +1079,10 @@ export const FLASH_SALE_PRODUCTS: Product[] = [
     soldCount: 190,
     inFlashSaleBatch: 1,
     brand: "google",
-    tagline: "Promos spesial Gemini Ultra — model terunggul Google 6 Bulan.",
+    tagline: "Promo spesial Gemini Ultra — model terunggul Google 3 Bulan & 6 Bulan.",
     description: "unlock model antigravity :\n- carbon\n- neon\n- hydrogen\n- argon\n- claude opus/sonnet 5.5\n- gpt-oss",
     isPrivate: true,
-    priceUnit: "/bln",
+    priceUnit: "/3 bln",
     badgeStyle: "outline",
     features: [
       "Gemini Ultra Flagship",
@@ -1092,8 +1092,20 @@ export const FLASH_SALE_PRODUCTS: Product[] = [
     ],
     specs: {
       "Tipe Akun": "Private Resmi",
-      "Durasi": "6 Bulan"
+      "Durasi": "3 Bulan / 6 Bulan"
     },
+    tiers: [
+      {
+        label: "3 Bulan",
+        price: 250000,
+        priceUsd: 15.06
+      },
+      {
+        label: "6 Bulan",
+        price: 551000,
+        priceUsd: 33.19
+      }
+    ],
     warrantyText: "Garansi Penuh 100%",
     deliveryTime: "Instant 1-3 Menit",
     reviews: [INDONESIAN_REVIEWS_POOL[0]]
