@@ -888,21 +888,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         ms: 'Jumlah Bayaran:',
                       })}
                     </span>
-                    <span className="text-[10px] text-amber-800 font-bold block font-space">
-                      {isUsdtSelected
-                        ? pick({
-                            id: '✓ Transfer via jaringan BEP20 (BNB Smart Chain)',
-                            en: '✓ Transfer via BEP20 (BNB Smart Chain) network',
-                            zh: '✓ 通过 BEP20 (BNB Smart Chain) 网络转账',
-                            ms: '✓ Pindahan melalui rangkaian BEP20 (BNB Smart Chain)',
-                          })
-                        : pick({
-                            id: `✓ Termasuk biaya layanan: +${uniqueCode}`,
-                            en: `✓ Includes service fee: +${uniqueCode}`,
-                            zh: `✓ 包含服务费：+${uniqueCode}`,
-                            ms: `✓ Termasuk caj perkhidmatan: +${uniqueCode}`,
-                          })}
-                    </span>
+                    {isUsdtSelected && (
+                      <span className="text-[10px] text-amber-800 font-bold block font-space">
+                        {pick({
+                          id: '✓ Transfer via jaringan BEP20 (BNB Smart Chain)',
+                          en: '✓ Transfer via BEP20 (BNB Smart Chain) network',
+                          zh: '✓ 通过 BEP20 (BNB Smart Chain) 网络转账',
+                          ms: '✓ Pindahan melalui rangkaian BEP20 (BNB Smart Chain)',
+                        })}
+                      </span>
+                    )}
                   </div>
                   <div className="text-right">
                     <span
