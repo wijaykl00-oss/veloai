@@ -127,8 +127,8 @@ function formatPaymentDateTime(order: Order): string {
   const dateObj = order.paymentProof?.uploadedAt
     ? new Date(order.paymentProof.uploadedAt)
     : order.createdAtIso
-    ? new Date(order.createdAtIso)
-    : new Date();
+      ? new Date(order.createdAtIso)
+      : new Date();
   try {
     const formatted = dateObj.toLocaleString('id-ID', {
       day: '2-digit',
@@ -364,7 +364,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       (item.product.selectedTier?.price ??
         item.product.priceIdr ??
         convertUsdToIdr(item.finalPriceUsd)) *
-        item.quantity,
+      item.quantity,
     0
   );
   const isUsdtSelected = paymentMethod === 'USDT_BEP20';
@@ -446,12 +446,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       console.error('Checkout error:', err);
       setCheckoutError(
         err.message ||
-          pick({
-            id: 'Terjadi kesalahan saat memproses checkout.',
-            en: 'An error occurred while processing checkout.',
-            zh: '处理结算时发生错误。',
-            ms: 'Ralat berlaku semasa memproses pembayaran.',
-          })
+        pick({
+          id: 'Terjadi kesalahan saat memproses checkout.',
+          en: 'An error occurred while processing checkout.',
+          zh: '处理结算时发生错误。',
+          ms: 'Ralat berlaku semasa memproses pembayaran.',
+        })
       );
     } finally {
       setIsLoadingCheckout(false);
@@ -464,17 +464,17 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       setProofError(
         check.reason === 'TOO_LARGE'
           ? pick({
-              id: 'Ukuran foto terlalu besar. Maksimal 5MB.',
-              en: 'Photo size is too large. Maximum 5MB.',
-              zh: '照片文件过大，最大限制 5MB。',
-              ms: 'Saiz foto terlalu besar. Maksimum 5MB.',
-            })
+            id: 'Ukuran foto terlalu besar. Maksimal 5MB.',
+            en: 'Photo size is too large. Maximum 5MB.',
+            zh: '照片文件过大，最大限制 5MB。',
+            ms: 'Saiz foto terlalu besar. Maksimum 5MB.',
+          })
           : pick({
-              id: 'Hanya file foto atau screenshot gambar transaksi yang diperbolehkan (bukan SVG/dokumen).',
-              en: 'Only photo or screenshot image files of your transaction are allowed.',
-              zh: '仅允许上传交易截图或照片文件（不支持 SVG/文档）。',
-              ms: 'Hanya fail foto atau tangkap layar transaksi dibenarkan.',
-            })
+            id: 'Hanya file foto atau screenshot gambar transaksi yang diperbolehkan (bukan SVG/dokumen).',
+            en: 'Only photo or screenshot image files of your transaction are allowed.',
+            zh: '仅允许上传交易截图或照片文件（不支持 SVG/文档）。',
+            ms: 'Hanya fail foto atau tangkap layar transaksi dibenarkan.',
+          })
       );
       return;
     }
@@ -798,12 +798,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
       setIsVerifyingPayment(false);
       setProofError(
         err?.message ||
-          pick({
-            id: 'Bukti transfer ditolak. Pastikan foto struk jelas dan sesuai nominal pesanan.',
-            en: 'Transfer receipt rejected. Please upload a clear receipt matching the order amount.',
-            zh: '付款凭证被拒绝，请上传清晰且金额相符的转账截图。',
-            ms: 'Bukti pemindahan ditolak. Sila muat naik resit yang jelas dan sepadan dengan jumlah pesanan.',
-          })
+        pick({
+          id: 'Bukti transfer ditolak. Pastikan foto struk jelas dan sesuai nominal pesanan.',
+          en: 'Transfer receipt rejected. Please upload a clear receipt matching the order amount.',
+          zh: '付款凭证被拒绝，请上传清晰且金额相符的转账截图。',
+          ms: 'Bukti pemindahan ditolak. Sila muat naik resit yang jelas dan sepadan dengan jumlah pesanan.',
+        })
       );
     }
   };
@@ -873,11 +873,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             >
               {/* Step 1 */}
               <div
-                className={`px-3.5 py-1.5 rounded-lg border-2 border-black flex items-center gap-1.5 transition-all duration-500 ${
-                  currentStepNumber === 1
-                    ? 'bg-[#DC2626] text-white shadow-[3px_3px_0px_#000]'
-                    : 'bg-white text-black shadow-[2px_2px_0px_#000]'
-                }`}
+                className={`px-3.5 py-1.5 rounded-lg border-2 border-black flex items-center gap-1.5 transition-all duration-500 ${currentStepNumber === 1
+                  ? 'bg-[#DC2626] text-white shadow-[3px_3px_0px_#000]'
+                  : 'bg-white text-black shadow-[2px_2px_0px_#000]'
+                  }`}
               >
                 {currentStepNumber > 1 && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                 <span>1. DETAIL PESANAN</span>
@@ -887,13 +886,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
               {/* Step 2 */}
               <div
-                className={`px-3.5 py-1.5 rounded-lg border-2 border-black flex items-center gap-1.5 transition-all duration-500 ${
-                  currentStepNumber === 2
-                    ? 'bg-[#DC2626] text-white shadow-[3px_3px_0px_#000]'
-                    : currentStepNumber > 2
+                className={`px-3.5 py-1.5 rounded-lg border-2 border-black flex items-center gap-1.5 transition-all duration-500 ${currentStepNumber === 2
+                  ? 'bg-[#DC2626] text-white shadow-[3px_3px_0px_#000]'
+                  : currentStepNumber > 2
                     ? 'bg-white text-black shadow-[2px_2px_0px_#000]'
                     : 'bg-white text-neutral-600'
-                }`}
+                  }`}
               >
                 {currentStepNumber > 2 && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                 <span>2. PEMBAYARAN</span>
@@ -903,11 +901,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
               {/* Step 3 */}
               <div
-                className={`px-3.5 py-1.5 rounded-lg border-2 border-black flex items-center gap-1.5 transition-all duration-500 ${
-                  currentStepNumber === 3
-                    ? 'bg-[#DC2626] text-white shadow-[3px_3px_0px_#000]'
-                    : 'bg-white text-neutral-600'
-                }`}
+                className={`px-3.5 py-1.5 rounded-lg border-2 border-black flex items-center gap-1.5 transition-all duration-500 ${currentStepNumber === 3
+                  ? 'bg-[#DC2626] text-white shadow-[3px_3px_0px_#000]'
+                  : 'bg-white text-neutral-600'
+                  }`}
               >
                 {currentStepNumber === 3 && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                 <span>3. SELESAI</span>
@@ -943,35 +940,32 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             className="flex lg:hidden items-center justify-center gap-1.5 mt-3 pt-2.5 border-t border-neutral-200 text-[10px] font-black uppercase tracking-wide flex-wrap"
           >
             <div
-              className={`px-2.5 py-1 rounded-md border-2 border-black flex items-center gap-1 ${
-                currentStepNumber === 1
-                  ? 'bg-[#DC2626] text-white shadow-[2px_2px_0px_#000]'
-                  : 'bg-white text-black'
-              }`}
+              className={`px-2.5 py-1 rounded-md border-2 border-black flex items-center gap-1 ${currentStepNumber === 1
+                ? 'bg-[#DC2626] text-white shadow-[2px_2px_0px_#000]'
+                : 'bg-white text-black'
+                }`}
             >
               {currentStepNumber > 1 && <Check className="w-3 h-3 stroke-[3]" />}
               <span>1. DETAIL</span>
             </div>
             <ArrowRight className="w-3 h-3 text-neutral-400 shrink-0" />
             <div
-              className={`px-2.5 py-1 rounded-md border-2 border-black flex items-center gap-1 ${
-                currentStepNumber === 2
-                  ? 'bg-[#DC2626] text-white shadow-[2px_2px_0px_#000]'
-                  : currentStepNumber > 2
+              className={`px-2.5 py-1 rounded-md border-2 border-black flex items-center gap-1 ${currentStepNumber === 2
+                ? 'bg-[#DC2626] text-white shadow-[2px_2px_0px_#000]'
+                : currentStepNumber > 2
                   ? 'bg-white text-black'
                   : 'bg-white text-neutral-500'
-              }`}
+                }`}
             >
               {currentStepNumber > 2 && <Check className="w-3 h-3 stroke-[3]" />}
               <span>2. BAYAR</span>
             </div>
             <ArrowRight className="w-3 h-3 text-neutral-400 shrink-0" />
             <div
-              className={`px-2.5 py-1 rounded-md border-2 border-black flex items-center gap-1 ${
-                currentStepNumber === 3
-                  ? 'bg-[#DC2626] text-white shadow-[2px_2px_0px_#000]'
-                  : 'bg-white text-neutral-500'
-              }`}
+              className={`px-2.5 py-1 rounded-md border-2 border-black flex items-center gap-1 ${currentStepNumber === 3
+                ? 'bg-[#DC2626] text-white shadow-[2px_2px_0px_#000]'
+                : 'bg-white text-neutral-500'
+                }`}
             >
               {currentStepNumber === 3 && <Check className="w-3 h-3 stroke-[3]" />}
               <span>3. SELESAI</span>
@@ -1065,11 +1059,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             setEmailMode('use_mine');
                             setCheckoutError(null);
                           }}
-                          className={`py-2.5 px-4 rounded-xl text-xs font-black uppercase tracking-wide cursor-pointer flex items-center justify-center gap-1.5 ${
-                            emailMode === 'use_mine'
-                              ? 'bg-[#090D16] text-white border-2 border-black shadow-[3px_3px_0px_#DC2626] hover:-translate-x-0.5 hover:-translate-y-0.5'
-                              : 'neo-btn-sm bg-white text-black hover:bg-neutral-50'
-                          }`}
+                          className={`py-2.5 px-4 rounded-xl text-xs font-black uppercase tracking-wide cursor-pointer flex items-center justify-center gap-1.5 ${emailMode === 'use_mine'
+                            ? 'bg-[#090D16] text-white border-2 border-black shadow-[3px_3px_0px_#DC2626] hover:-translate-x-0.5 hover:-translate-y-0.5'
+                            : 'neo-btn-sm bg-white text-black hover:bg-neutral-50'
+                            }`}
                         >
                           {pick({
                             id: 'PAKAI AKUN SAYA',
@@ -1085,11 +1078,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             setEmailMode('create_new');
                             setCheckoutError(null);
                           }}
-                          className={`py-2.5 px-4 rounded-xl text-xs font-black uppercase tracking-wide cursor-pointer flex items-center justify-center gap-1.5 ${
-                            emailMode === 'create_new'
-                              ? 'neo-btn-sm bg-[#DC2626] text-white'
-                              : 'neo-btn-sm bg-white text-black hover:bg-neutral-50'
-                          }`}
+                          className={`py-2.5 px-4 rounded-xl text-xs font-black uppercase tracking-wide cursor-pointer flex items-center justify-center gap-1.5 ${emailMode === 'create_new'
+                            ? 'neo-btn-sm bg-[#DC2626] text-white'
+                            : 'neo-btn-sm bg-white text-black hover:bg-neutral-50'
+                            }`}
                         >
                           <Sparkles className="w-3.5 h-3.5" />
                           <span>
@@ -1239,11 +1231,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     <button
                       type="button"
                       onClick={() => setPaymentMethod('QRIS')}
-                      className={`py-4 px-4 rounded-xl flex items-center justify-center cursor-pointer ${
-                        !isUsdtSelected
-                          ? 'neo-btn-red-shadow bg-[#FEF2F2] text-black'
-                          : 'neo-btn bg-white text-black hover:bg-neutral-50'
-                      }`}
+                      className={`py-4 px-4 rounded-xl flex items-center justify-center cursor-pointer ${!isUsdtSelected
+                        ? 'neo-btn-red-shadow bg-[#FEF2F2] text-black'
+                        : 'neo-btn bg-white text-black hover:bg-neutral-50'
+                        }`}
                     >
                       <span className="text-sm font-black uppercase tracking-wide">QRIS</span>
                     </button>
@@ -1251,11 +1242,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     <button
                       type="button"
                       onClick={() => setPaymentMethod('USDT_BEP20')}
-                      className={`py-4 px-4 rounded-xl flex items-center justify-center cursor-pointer ${
-                        isUsdtSelected
-                          ? 'bg-emerald-50 border-2 border-emerald-700 shadow-[4px_4px_0px_#047857] text-black hover:-translate-x-0.5 hover:-translate-y-0.5'
-                          : 'neo-btn bg-white text-black hover:bg-neutral-50'
-                      }`}
+                      className={`py-4 px-4 rounded-xl flex items-center justify-center cursor-pointer ${isUsdtSelected
+                        ? 'bg-emerald-50 border-2 border-emerald-700 shadow-[4px_4px_0px_#047857] text-black hover:-translate-x-0.5 hover:-translate-y-0.5'
+                        : 'neo-btn bg-white text-black hover:bg-neutral-50'
+                        }`}
                     >
                       <span className="text-sm font-black uppercase tracking-wide">
                         USDT (BEP20)
@@ -1412,9 +1402,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       </span>
                       <div className="text-right">
                         <span
-                          className={`text-xl sm:text-2xl font-black font-mono block ${
-                            isUsdtSelected ? 'text-emerald-700' : 'text-[#DC2626]'
-                          }`}
+                          className={`text-xl sm:text-2xl font-black font-mono block ${isUsdtSelected ? 'text-emerald-700' : 'text-[#DC2626]'
+                            }`}
                         >
                           {isUsdtSelected
                             ? formatUsdt(previewTotalUsdt)
@@ -1433,11 +1422,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   <button
                     type="submit"
                     disabled={isLoadingCheckout}
-                    className={`neo-btn w-full mt-5 py-3.5 sm:py-4 rounded-xl text-white text-xs sm:text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 ${
-                      isUsdtSelected
-                        ? 'bg-emerald-600 hover:bg-emerald-700'
-                        : 'bg-[#DC2626] hover:bg-[#B91C1C]'
-                    }`}
+                    className={`neo-btn w-full mt-5 py-3.5 sm:py-4 rounded-xl text-white text-xs sm:text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 ${isUsdtSelected
+                      ? 'bg-emerald-600 hover:bg-emerald-700'
+                      : 'bg-[#DC2626] hover:bg-[#B91C1C]'
+                      }`}
                   >
                     {isLoadingCheckout ? (
                       <>
@@ -1445,17 +1433,17 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         <span>
                           {isUsdtSelected
                             ? pick({
-                                id: 'MENYIAPKAN WALLET USDT (BEP20)...',
-                                en: 'PREPARING USDT (BEP20) WALLET...',
-                                zh: '正在准备 USDT (BEP20) 钱包...',
-                                ms: 'MENYEDIAKAN DOMPET USDT (BEP20)...',
-                              })
+                              id: 'MENYIAPKAN WALLET USDT (BEP20)...',
+                              en: 'PREPARING USDT (BEP20) WALLET...',
+                              zh: '正在准备 USDT (BEP20) 钱包...',
+                              ms: 'MENYEDIAKAN DOMPET USDT (BEP20)...',
+                            })
                             : pick({
-                                id: 'MEMBUAT DYNAMIC QRIS...',
-                                en: 'GENERATING DYNAMIC QRIS...',
-                                zh: '正在生成动态 QRIS...',
-                                ms: 'MENJANA DYNAMIC QRIS...',
-                              })}
+                              id: 'MEMBUAT DYNAMIC QRIS...',
+                              en: 'GENERATING DYNAMIC QRIS...',
+                              zh: '正在生成动态 QRIS...',
+                              ms: 'MENJANA DYNAMIC QRIS...',
+                            })}
                         </span>
                       </>
                     ) : (
@@ -1505,23 +1493,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     Waktu Habis • Buat Ulang
                   </button>
                 )}
-              </div>
-
-              <div className="flex items-baseline gap-2">
-                <span className="text-xs sm:text-sm font-black uppercase text-neutral-600">
-                  TOTAL TAGIHAN:
-                </span>
-                <span
-                  className={`text-lg sm:text-xl font-black font-mono ${
-                    activeOrder.paymentMethodCode === 'USDT_BEP20'
-                      ? 'text-emerald-700'
-                      : 'text-[#DC2626]'
-                  }`}
-                >
-                  {activeOrder.paymentMethodCode === 'USDT_BEP20' && activeOrder.totalUsdt
-                    ? formatUsdt(activeOrder.totalUsdt)
-                    : formatIdr(activeOrder.finalTotalIdr)}
-                </span>
               </div>
             </div>
 
@@ -1788,11 +1759,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       onDragLeave={() => setIsDraggingProof(false)}
                       onDrop={handleProofDrop}
                       onClick={() => proofFileInputRef.current?.click()}
-                      className={`p-6 sm:p-8 rounded-xl border-2 border-dashed text-center cursor-pointer flex flex-col items-center justify-center gap-3 transition-all duration-500 ${
-                        isDraggingProof
-                          ? 'border-[#DC2626] bg-red-50 shadow-[4px_4px_0px_#DC2626]'
-                          : 'border-black bg-white hover:bg-[#FAF8F4]'
-                      }`}
+                      className={`p-6 sm:p-8 rounded-xl border-2 border-dashed text-center cursor-pointer flex flex-col items-center justify-center gap-3 transition-all duration-500 ${isDraggingProof
+                        ? 'border-[#DC2626] bg-red-50 shadow-[4px_4px_0px_#DC2626]'
+                        : 'border-black bg-white hover:bg-[#FAF8F4]'
+                        }`}
                     >
                       <div className="w-11 h-11 rounded-xl bg-white border-2 border-black shadow-[2px_2px_0px_#000] text-black flex items-center justify-center">
                         <FileImage className="w-5 h-5 stroke-[2.2]" />
@@ -2031,7 +2001,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     <span className="text-sm font-black text-black">Total Pembayaran:</span>
                     <span className="text-lg sm:text-xl font-black text-[#DC2626] font-mono">
                       {completedOrder.paymentMethodCode === 'USDT_BEP20' &&
-                      completedOrder.totalUsdt
+                        completedOrder.totalUsdt
                         ? formatUsdt(completedOrder.totalUsdt)
                         : formatIdr(completedOrder.finalTotalIdr)}
                     </span>
