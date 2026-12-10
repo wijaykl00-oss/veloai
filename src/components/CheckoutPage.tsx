@@ -1460,21 +1460,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       </>
                     ) : (
                       <>
-                        <Sparkles className="w-4 h-4 text-yellow-300" />
                         <span>
-                          {isUsdtSelected
-                            ? pick({
-                                id: 'LANJUT KE BAYAR USDT (BEP20)',
-                                en: 'PROCEED TO PAY USDT (BEP20)',
-                                zh: '前往使用 USDT (BEP20) 付款',
-                                ms: 'TERUSKAN KE BAYARAN USDT (BEP20)',
-                              })
-                            : pick({
-                                id: 'LANJUT KE BAYAR DYNAMIC QRIS',
-                                en: 'PROCEED TO PAY DYNAMIC QRIS',
-                                zh: '前往扫描 QRIS 支付',
-                                ms: 'TERUSKAN KE BAYARAN DYNAMIC QRIS',
-                              })}
+                          {pick({
+                            id: 'LANJUT',
+                            en: 'CONTINUE',
+                            zh: '继续',
+                            ms: 'TERUSKAN',
+                          })}
                         </span>
                       </>
                     )}
