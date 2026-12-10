@@ -1580,26 +1580,6 @@ export const PRODUCT_CATALOG_LOCALIZATION: Record<
       "ms": "24 BULAN"
     }
   },
-  "chatgpt-plus-1bln-openai": {
-    "name": {
-      "id": "ChatGPT Plus",
-      "en": "ChatGPT Plus",
-      "zh": "ChatGPT Plus 独享版",
-      "ms": "ChatGPT Plus"
-    },
-    "description": {
-      "id": "Akun ChatGPT Plus 1 Bulan resmi (Akun Private - No Sharing - No Invite) dengan akses GPT-5.x + reasoning, fitur Plus lengkap, garansi penuh masa aktif, dan proses instan otomatis.",
-      "en": "Official 1-Month ChatGPT Plus account (Private Account - No Sharing - No Invite) with GPT-5.x + reasoning, full Plus features, full active warranty, and instant automated delivery.",
-      "zh": "官方 1 个月 ChatGPT Plus 独享账号（独享不共享、无需邀请），支持 GPT-5.x 与深度推理、完整 Plus 功能、全程质保及自动秒发。",
-      "ms": "Akaun rasmi ChatGPT Plus 1 Bulan (Akaun Private - No Sharing - No Invite) dengan akses GPT-5.x + reasoning, ciri Plus penuh, jaminan penuh tempoh aktif & proses pantas automatik."
-    },
-    "durationBadge": {
-      "id": "1BLN",
-      "en": "1 MO",
-      "zh": "1个月",
-      "ms": "1 BULAN"
-    }
-  },
   "claude-pro-flash": {
     "name": {
       "id": "Claude Pro",

@@ -1169,47 +1169,6 @@ var ALL_PRODUCTS = [
       }
     ],
     reviews: [INDONESIAN_REVIEWS_POOL[0]]
-  },
-  // [NEW] ChatGPT Plus 1BLN OpenAI Promo
-  {
-    id: "chatgpt-plus-1bln-openai",
-    name: "ChatGPT Plus",
-    category: "AI ASSISTANT",
-    vendor: "OpenAI",
-    subCategory: "OPENAI",
-    categoryBadgeText: "OPENAI",
-    durationBadge: "1BLN",
-    badgeStyle: "outline",
-    tagline: "Akun Private - No Sharing - No Invite \u2022 GPT-5.x + reasoning.",
-    description: "Akun ChatGPT Plus 1 Bulan resmi (Akun Private - No Sharing - No Invite) dengan akses GPT-5.x + reasoning, fitur Plus lengkap, garansi penuh masa aktif, dan proses instan otomatis.",
-    isPrivate: true,
-    rating: 4.9,
-    soldCount: 431,
-    priceIdr: 35e3,
-    originalPriceIdr: 326e3,
-    discountPercent: 89,
-    priceUsd: 2.11,
-    originalPriceUsd: 19.64,
-    priceUnit: "/1 bln",
-    brand: "chatgpt",
-    inFlashSaleBatch: 1,
-    features: [
-      "GPT-5.x + reasoning",
-      "Akses penuh fitur Plus",
-      "Akun private no sharing",
-      "Garansi penuh masa aktif & proses instan otomatis"
-    ],
-    specs: {
-      "Brand": "OpenAI",
-      "Tipe Akun": "Akun Private - No Sharing - No Invite",
-      "Durasi": "1 Bulan (1BLN)",
-      "Garansi": "Garansi Penuh Masa Aktif",
-      "Pengiriman": "Proses Instan Otomatis"
-    },
-    warrantyText: "Garansi penuh masa aktif",
-    deliveryTime: "Proses instan otomatis",
-    availableStock: 4,
-    reviews: [INDONESIAN_REVIEWS_POOL[0]]
   }
 ];
 var FLASH_SALE_PRODUCTS = [
@@ -1992,46 +1951,6 @@ var FLASH_SALE_PRODUCTS = [
     warrantyText: "Garansi Penuh 100%",
     deliveryTime: "Instant 1-3 Menit",
     reviews: [INDONESIAN_REVIEWS_POOL[1]]
-  },
-  {
-    id: "chatgpt-plus-1bln-openai",
-    name: "ChatGPT Plus",
-    category: "ChatGPT",
-    vendor: "OpenAI",
-    subCategory: "OPENAI",
-    categoryBadgeText: "OPENAI",
-    durationBadge: "1BLN",
-    priceIdr: 35e3,
-    originalPriceIdr: 326e3,
-    discountPercent: 89,
-    priceUsd: 2.11,
-    originalPriceUsd: 19.64,
-    availableStock: 4,
-    rating: 4.9,
-    soldCount: 431,
-    inFlashSaleBatch: 1,
-    brand: "chatgpt",
-    tagline: "Akun Private - No Sharing - No Invite \u2022 GPT-5.x + reasoning.",
-    description: "Akun ChatGPT Plus 1 Bulan resmi (Akun Private - No Sharing - No Invite) dengan akses GPT-5.x + reasoning, fitur Plus lengkap, garansi penuh masa aktif, dan proses instan otomatis.",
-    isPrivate: true,
-    priceUnit: "/1 bln",
-    badgeStyle: "outline",
-    features: [
-      "GPT-5.x + reasoning",
-      "Akses penuh fitur Plus",
-      "Akun private no sharing",
-      "Garansi penuh masa aktif & proses instan otomatis"
-    ],
-    specs: {
-      "Brand": "OpenAI",
-      "Tipe Akun": "Akun Private - No Sharing - No Invite",
-      "Durasi": "1 Bulan (1BLN)",
-      "Garansi": "Garansi Penuh Masa Aktif",
-      "Pengiriman": "Proses Instan Otomatis"
-    },
-    warrantyText: "Garansi penuh masa aktif",
-    deliveryTime: "Proses instan otomatis",
-    reviews: [INDONESIAN_REVIEWS_POOL[0]]
   }
 ];
 var CUSTOMER_FAVORITE_PRODUCTS = [
@@ -2041,8 +1960,7 @@ var CUSTOMER_FAVORITE_PRODUCTS = [
   FLASH_SALE_PRODUCTS.find((p) => p.id === "claude-pro-flash") || FLASH_SALE_PRODUCTS[4],
   FLASH_SALE_PRODUCTS.find((p) => p.id === "claude-max-5x-1bln-flash") || FLASH_SALE_PRODUCTS[6],
   FLASH_SALE_PRODUCTS.find((p) => p.id === "claude-max-5x-3bln-flash") || FLASH_SALE_PRODUCTS[7],
-  FLASH_SALE_PRODUCTS.find((p) => p.id === "chatgpt-plus-flash") || FLASH_SALE_PRODUCTS[16],
-  FLASH_SALE_PRODUCTS.find((p) => p.id === "chatgpt-plus-1bln-openai") || FLASH_SALE_PRODUCTS[FLASH_SALE_PRODUCTS.length - 1]
+  FLASH_SALE_PRODUCTS.find((p) => p.id === "chatgpt-plus-flash") || FLASH_SALE_PRODUCTS[16]
 ];
 var CATALOG_PRODUCTS = Array.from(
   new Map([...ALL_PRODUCTS, ...FLASH_SALE_PRODUCTS].map((p) => [p.id, p])).values()
