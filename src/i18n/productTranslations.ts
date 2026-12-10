@@ -1508,16 +1508,16 @@ export const PRODUCT_CATALOG_LOCALIZATION: Record<
       "ms": "Gemini Pro Private Head"
     },
     "description": {
-      "id": "Akun Gemini Pro Private Head masa aktif 1 bulan langsung aktif.",
-      "en": "Gemini Pro Private Head account with 1-month active duration and instant delivery.",
-      "zh": "Gemini Pro 独享 Private Head 账号，1 个月有效期，秒级开通即用。",
-      "ms": "Akaun Gemini Pro Private Head tempoh aktif 1 bulan terus aktif."
+      "id": "Akun Gemini Pro Private Head masa aktif 18 bulan langsung aktif.",
+      "en": "Gemini Pro Private Head account with 18-month active duration and instant delivery.",
+      "zh": "Gemini Pro 独享 Private Head 账号，18 个月有效期，秒级开通即用。",
+      "ms": "Akaun Gemini Pro Private Head tempoh aktif 18 bulan terus aktif."
     },
     "durationBadge": {
-      "id": "1BLN",
-      "en": "1 MO",
-      "zh": "1个月",
-      "ms": "1 BULAN"
+      "id": "18BLN",
+      "en": "18 MO",
+      "zh": "18个月",
+      "ms": "18 BULAN"
     }
   },
   "gemini-pro-promo-1bln": {

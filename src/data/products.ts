@@ -1000,7 +1000,7 @@ export const FLASH_SALE_PRODUCTS: Product[] = [
     name: "Gemini Pro Private Head",
     category: "Gemini",
     categoryBadgeText: "BEST SELLER",
-    durationBadge: "1BLN",
+    durationBadge: "18BLN",
     priceIdr: 30000,
     originalPriceIdr: 90000,
     discountPercent: 67,
@@ -1011,20 +1011,20 @@ export const FLASH_SALE_PRODUCTS: Product[] = [
     soldCount: 380,
     inFlashSaleBatch: 1,
     brand: "google",
-    tagline: "Gemini Pro akun private head dengan masa aktif 1 bulan.",
-    description: "Akun Gemini Pro Private Head masa aktif 1 bulan langsung aktif.",
+    tagline: "Gemini Pro akun private head dengan masa aktif 18 bulan.",
+    description: "Akun Gemini Pro Private Head masa aktif 18 bulan langsung aktif.",
     isPrivate: true,
-    priceUnit: "/1 bln",
+    priceUnit: "/18 bln",
     badgeStyle: "outline",
     features: [
-      "Masa aktif 1 Bulan",
+      "Masa aktif 18 Bulan",
       "Private Head Account",
       "Full Ekosistem Google",
       "Garansi Penuh"
     ],
     specs: {
       "Tipe Akun": "Private Head",
-      "Durasi": "1 Bulan"
+      "Durasi": "18 Bulan"
     },
     warrantyText: "Garansi Penuh 100%",
     deliveryTime: "Instant 1-3 Menit",
