@@ -16,7 +16,6 @@ import {
   Package,
   Download,
   UploadCloud,
-  FileImage,
   Trash2,
   CheckCircle2,
 } from 'lucide-react';
@@ -1399,46 +1398,18 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   onDragLeave={() => setIsDraggingProof(false)}
                   onDrop={handleProofDrop}
                   onClick={() => proofFileInputRef.current?.click()}
-                  className={`p-4 rounded-xl border-2 border-dashed transition-all text-center cursor-pointer flex flex-col items-center justify-center gap-1.5 ${
+                  className={`p-4 rounded-xl border-2 border-dashed transition-all text-center cursor-pointer flex flex-col items-center justify-center ${
                     isDraggingProof
                       ? 'border-[#DC2626] bg-red-100'
                       : 'border-[#090D16] bg-white hover:bg-neutral-50'
                   }`}
                 >
-                  <div className="w-10 h-10 rounded-lg bg-amber-100 border-2 border-[#090D16] text-[#090D16] flex items-center justify-center shadow-[2px_2px_0px_#090D16]">
-                    <FileImage className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <span className="text-xs font-black text-[#090D16] block uppercase font-space">
-                      {pick({
-                        id: 'Klik atau Tarik Foto Bukti Transfer ke Sini',
-                        en: 'Click or Drag Transfer Receipt Here',
-                        zh: '点击或拖拽转账凭证图片至此处',
-                        ms: 'Klik atau Seret Gambar Resit Pemindahan ke Sini',
-                      })}
-                    </span>
-                    <span className="text-[10px] text-neutral-600 block font-space">
-                      {pick({
-                        id: 'Semua foto bisa diupload (Maks. 5MB) atau ',
-                        en: 'Any photo format allowed (Max 5MB) or press ',
-                        zh: '支持上传任意照片（最大 5MB）或按 ',
-                        ms: 'Semua foto boleh dimuat naik (Maks. 5MB) atau tekan ',
-                      })}
-                      <kbd className="px-1 py-0.5 bg-neutral-200 border border-[#090D16] rounded text-[9px] font-mono">Ctrl+V</kbd>
-                      {pick({
-                        id: ' paste',
-                        en: ' to paste',
-                        zh: ' 粘贴',
-                        ms: ' untuk tampal',
-                      })}
-                    </span>
-                  </div>
-                  <span className="px-3 py-1 bg-[#090D16] text-white border-2 border-[#090D16] rounded-md text-[10px] font-black uppercase tracking-wider font-space shadow-[2px_2px_0px_#090D16]">
+                  <span className="px-4 py-2 bg-[#090D16] text-white border-2 border-[#090D16] rounded-md text-xs font-black uppercase tracking-wider font-space shadow-[2px_2px_0px_#090D16]">
                     {pick({
-                      id: 'Unggah Bukti Struk',
-                      en: 'Upload Receipt Image',
-                      zh: '上传付款回执',
-                      ms: 'Muat Naik Resit',
+                      id: 'Unggah Bukti',
+                      en: 'Upload Proof',
+                      zh: '上传凭证',
+                      ms: 'Muat Naik Bukti',
                     })}
                   </span>
                 </div>
