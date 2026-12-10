@@ -513,22 +513,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   ms: 'Langkah 1 daripada 2',
                 })}
               </span>
-              <h3 className="text-lg sm:text-xl font-black text-[#090D16] uppercase tracking-tight mt-2 font-display">
-                {pick({
-                  id: 'Data Pemesanan & Pengiriman',
-                  en: 'Order & Delivery Information',
-                  zh: '订单与发货信息',
-                  ms: 'Maklumat Pesanan & Penghantaran',
-                })}
-              </h3>
-              <p className="text-xs text-neutral-600 mt-0.5 font-medium">
-                {pick({
-                  id: 'Kredensial akun (Email, Password, API Key) akan otomatis diberikan dan dikirim ke Email ini.',
-                  en: 'Account credentials (Email, Password, API Key) will be automatically provided and sent to this Email.',
-                  zh: '账号凭据（邮箱、密码、API Key）将自动生成并发送至此邮箱。',
-                  ms: 'Kredensial akaun (E-mel, Kata Laluan, Kunci API) akan diberikan secara automatik dan dihantar ke E-mel ini.',
-                })}
-              </p>
             </div>
 
             {/* List of Products being Checked Out */}
