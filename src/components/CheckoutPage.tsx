@@ -1471,16 +1471,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       </>
                     )}
                   </button>
-
-                  <p className="text-center text-[11px] font-bold text-neutral-500 mt-3">
-                    ✓{' '}
-                    {pick({
-                      id: 'Pembayaran diproses aman & instan',
-                      en: 'Secure & instant payment processing',
-                      zh: '安全即时处理付款',
-                      ms: 'Pembayaran diproses dengan selamat & pantas',
-                    })}
-                  </p>
                 </section>
               </aside>
             </form>
