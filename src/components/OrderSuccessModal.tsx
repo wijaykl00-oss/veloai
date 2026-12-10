@@ -1,11 +1,5 @@
-import React, { useEffect } from 'react';
-import {
-  CheckCircle2,
-  Clock,
-  ExternalLink,
-  MessageCircle,
-} from 'lucide-react';
-import confetti from 'canvas-confetti';
+import React from 'react';
+import { CheckCircle2, Clock, ExternalLink, MessageCircle, X } from 'lucide-react';
 import { Order } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { ModalPortal } from './ModalPortal';
@@ -23,20 +17,6 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
 }) => {
   const { language, t } = useLanguage();
   const isPaid = order?.status === 'PAID';
-
-  useEffect(() => {
-    if (isOpen && order && isPaid) {
-      try {
-        confetti({
-          particleCount: 80,
-          spread: 70,
-          origin: { y: 0.6 },
-        });
-      } catch (err) {
-        // Safe fallback
-      }
-    }
-  }, [isOpen, order, isPaid]);
 
   if (!isOpen || !order) return null;
 
@@ -64,10 +44,10 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
       ms: 'Menunggu Pengesahan Admin (PENDING)',
     }[language],
     title: {
-      id: 'Bukti Pembayaran Terkirim!',
-      en: 'Payment Proof Submitted!',
-      zh: '付款凭证已提交！',
-      ms: 'Bukti Pembayaran Dihantar!',
+      id: 'Bukti Pembayaran Terkirim',
+      en: 'Payment Proof Submitted',
+      zh: '付款凭证已提交',
+      ms: 'Bukti Pembayaran Dihantar',
     }[language],
     boxTitle: {
       id: 'Sedang Diperiksa Admin',
@@ -76,10 +56,10 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
       ms: 'Sedang Disemak Admin',
     }[language],
     boxDesc: {
-      id: 'Bukti transfer Anda telah diterima sistem dengan status PENDING. Admin akan memeriksa mutasi rekening terlebih dahulu sebelum akun/kredensial dikirimkan. Cek status terbaru kapan saja di menu Lacak Pesanan.',
-      en: 'Your payment proof has been received with status PENDING. Our admin will verify the bank transfer before releasing your account credentials. You can check your latest status anytime in Track Order.',
-      zh: '您的付款凭证已提交（当前状态：PENDING）。管理员核实到账后将为您开通/发送账号凭据。您可以随时在“查询订单”中查看最新状态。',
-      ms: 'Bukti pembayaran anda telah diterima dengan status PENDING. Admin akan menyemak mutasi terlebih dahulu sebelum akaun dihantar. Semak status di menu Jejak Pesanan.',
+      id: 'Bukti transfer Anda telah diterima dengan status PENDING. Admin akan memverifikasi mutasi terlebih dahulu sebelum kredensial dikirimkan. Anda dapat memantau status terbaru kapan saja melalui Lacak Pesanan.',
+      en: 'Your payment proof has been received with status PENDING. Our admin will verify your transfer before releasing account credentials. Track status updates anytime via Track Order.',
+      zh: '您的付款凭证已提交（状态 PENDING）。管理员核实到账后将为您发送账号凭据，您可随时通过“订单查询”查看最新状态。',
+      ms: 'Bukti pembayaran anda telah diterima dengan status PENDING. Admin akan menyemak transaksi sebelum kredensial dihantar. Semak status terkini melalui Jejak Pesanan.',
     }[language],
     waBtn: {
       id: 'Konfirmasi ke Admin WhatsApp',
@@ -91,84 +71,80 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
 
   return (
     <ModalPortal isOpen={isOpen} onClose={onClose}>
-      <div className="modal-content bg-[#FFFDF8] rounded-2xl max-w-xl w-full p-5 sm:p-7 border-2 border-[#171717] shadow-[6px_6px_0px_#171717] relative">
-        {/* Top Success / Pending Header */}
-        <div className="text-center pb-4 border-b-2 border-[#171717]">
+      <div className="modal-content bg-white sm:rounded-2xl max-w-lg w-full p-6 sm:p-7 border border-[#E3DED5] shadow-[0_24px_60px_-16px_rgba(23,28,43,0.22)] relative">
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute top-5 right-5 w-8 h-8 rounded-lg bg-[#F6F4EF] border border-[#E3DED5] text-[#747782] hover:text-[#171C2B] flex items-center justify-center transition-colors cursor-pointer"
+          aria-label="Close"
+        >
+          <X className="w-4 h-4" />
+        </button>
+
+        {/* Status Header */}
+        <div className="text-center pb-5 border-b border-[#E3DED5]">
           <div
-            className={`w-14 h-14 rounded-xl border-2 border-[#171717] flex items-center justify-center mx-auto mb-3 shadow-[3px_3px_0px_#171717] ${
-              isPaid ? 'bg-[#83B88A]/30 text-[#1F6B35]' : 'bg-[#F28C28]/20 text-[#D9690B]'
+            className={`w-12 h-12 rounded-2xl border flex items-center justify-center mx-auto mb-3 ${
+              isPaid
+                ? 'bg-[#4D896A]/10 border-[#4D896A]/25 text-[#4D896A]'
+                : 'bg-[#F6F4EF] border-[#E3DED5] text-[#171C2B]'
             }`}
           >
-            {isPaid ? <CheckCircle2 className="w-8 h-8" /> : <Clock className="w-8 h-8" />}
+            {isPaid ? <CheckCircle2 className="w-6 h-6" /> : <Clock className="w-6 h-6" />}
           </div>
+
           <span
-            className={`text-[10px] font-black border-2 border-[#171717] px-3 py-0.5 rounded-full uppercase tracking-wider font-space ${
-              isPaid ? 'text-[#1F6B35] bg-[#83B88A]/35' : 'text-[#171717] bg-[#F28C28]/25'
+            className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-medium ${
+              isPaid
+                ? 'text-[#386B51] bg-[#4D896A]/10'
+                : 'text-[#171C2B] bg-[#E9E5DC]'
             }`}
           >
             {isPaid ? t('order_success.paid_badge') : pendingCopy.badge}
           </span>
-          <h3 className="text-xl sm:text-2xl font-black text-[#101321] uppercase tracking-tight font-display mt-2">
+
+          <h3 className="font-display text-xl sm:text-2xl font-bold text-[#171C2B] tracking-[-0.02em] mt-2.5">
             {isPaid ? t('order_success.title') : pendingCopy.title}
           </h3>
-          <p className="text-xs text-neutral-600 mt-1">
-            No. Invoice:{' '}
-            <span className="font-bold text-[#090D16] font-mono bg-white px-2 py-0.5 border border-[#090D16] rounded-md">
+
+          <p className="text-xs text-[#747782] mt-1.5">
+            Invoice:{' '}
+            <span className="font-semibold text-[#171C2B] font-mono bg-[#F6F4EF] px-2 py-0.5 border border-[#E3DED5] rounded-md">
               #{order.orderNumber}
             </span>{' '}
-            • {order.createdAt}
+            · {order.createdAt}
           </p>
         </div>
 
-        {/* Action Section */}
-        <div
-          className={`my-5 p-6 rounded-xl border-2 border-[#090D16] text-center flex flex-col items-center shadow-[4px_4px_0px_#090D16] ${
-            isPaid ? 'bg-emerald-50' : 'bg-amber-50'
-          }`}
-        >
-          <div
-            className={`w-14 h-14 rounded-xl border-2 border-[#090D16] text-white flex items-center justify-center shadow-[3px_3px_0px_#090D16] mb-3 ${
-              isPaid ? 'bg-emerald-500' : 'bg-amber-500'
-            }`}
-          >
-            {isPaid ? <MessageCircle className="w-7 h-7" /> : <Clock className="w-7 h-7" />}
-          </div>
-          <h4 className="text-base sm:text-lg font-black text-[#090D16] uppercase font-display mb-2">
+        {/* Status Info Card */}
+        <div className="my-5 p-5 rounded-xl bg-[#F6F4EF]/70 border border-[#E3DED5] text-center space-y-2">
+          <h4 className="font-display text-base font-semibold text-[#171C2B]">
             {isPaid ? t('order_success.claim_title') : pendingCopy.boxTitle}
           </h4>
-          <p className="text-xs text-neutral-700 mb-4 max-w-md font-medium">
+          <p className="text-xs sm:text-sm text-[#747782] leading-relaxed">
             {isPaid ? t('order_success.claim_desc') : pendingCopy.boxDesc}
           </p>
-
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-xs uppercase tracking-wider border-2 border-[#090D16] shadow-[4px_4px_0px_#090D16] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_#090D16] active:translate-x-1 active:translate-y-1 active:shadow-none transition-all flex items-center justify-center gap-2 cursor-pointer font-space"
-          >
-            <MessageCircle className="w-4 h-4 fill-white/20" />
-            <span>{isPaid ? t('order_success.claim_btn') : pendingCopy.waBtn}</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
         </div>
 
         {/* Bottom Actions */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <a
             href={whatsappUrl}
             target="_blank"
             rel="noreferrer"
-            className="w-full px-5 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-black uppercase tracking-wider border-2 border-[#090D16] shadow-[3px_3px_0px_#090D16] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_#090D16] active:translate-x-1 active:translate-y-1 active:shadow-none transition-all flex items-center justify-center gap-2 cursor-pointer text-center font-space"
+            className="h-11 px-4 rounded-xl bg-[#4D896A] hover:bg-[#3F7458] text-white text-xs sm:text-sm font-medium transition-colors flex items-center justify-center gap-2 text-center"
           >
             <MessageCircle className="w-4 h-4 shrink-0" />
-            <span>{isPaid ? t('order_success.claim_btn') : pendingCopy.waBtn}</span>
+            <span className="truncate">{isPaid ? t('order_success.claim_btn') : pendingCopy.waBtn}</span>
+            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
           </a>
 
           <button
+            type="button"
             onClick={onClose}
-            className="w-full px-5 py-3.5 rounded-xl bg-[#090D16] hover:bg-neutral-800 text-white text-xs font-black uppercase tracking-wider border-2 border-[#090D16] shadow-[3px_3px_0px_#090D16] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_#090D16] active:translate-x-1 active:translate-y-1 active:shadow-none transition-all cursor-pointer text-center font-space"
+            className="h-11 px-4 rounded-xl bg-[#171C2B] hover:bg-[#232A3E] text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer"
           >
-            {{ id: 'Selesai & Simpan', en: 'Done & Close', zh: '完成并关闭', ms: 'Selesai & Tutup' }[language]}
+            {{ id: 'Selesai & Tutup', en: 'Done & Close', zh: '完成并关闭', ms: 'Selesai & Tutup' }[language]}
           </button>
         </div>
       </div>

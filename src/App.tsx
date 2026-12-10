@@ -1,16 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense, lazy } from 'react';
 import {
-  Sparkles,
-  Zap,
-  ShieldCheck,
-  CheckCircle2,
-  Lock,
   ArrowRight,
-  ArrowUpRight,
-  TrendingUp,
-  MessageSquare,
-  Users,
   Send,
+  ExternalLink,
 } from 'lucide-react';
 import { Product, CartItem, User, Order, Review, CustomerNotification } from './types';
 import { ALL_PRODUCTS, FLASH_SALE_PRODUCTS, CUSTOMER_FAVORITE_PRODUCTS, getFlashSaleCycleInfo } from './data/products';
@@ -25,15 +17,13 @@ import {
 } from './services/orderService';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
-import { AnnouncementBar } from './components/AnnouncementBar';
 import { FlashSaleSection } from './components/FlashSaleSection';
 import { FlashSaleProductCard } from './components/FlashSaleProductCard';
-import { ProductCard } from './components/ProductCard';
-import { TopBar } from './components/TopBar';
 import { TrustSection } from './components/TrustSection';
+import { BrandMark, Toast, ToastData, Reveal } from './components/ui';
 import { useLanguage } from './context/LanguageContext';
+import { Language } from './i18n/translations';
 import { BlackoutDefense } from './security/BlackoutDefense';
-import { AntiAiWatermark } from './security/AntiAiWatermark';
 
 const MenuView = lazy(() => import('./components/MenuView').then((m) => ({ default: m.MenuView })));
 const ProdukAkunView = lazy(() =>
@@ -67,6 +57,19 @@ const AuthModal = lazy(() =>
 
 function StorefrontApp() {
   const { language, t } = useLanguage();
+  const pick = <T,>(map: Record<Language, T>): T => map[language] ?? map.id;
+  const [toast, setToast] = useState<ToastData | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((message: string, tone: 'success' | 'info' = 'success') => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToast({ id: Date.now(), message, tone });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+    }, 2600);
+  }, []);
   const [products, setProducts] = useState<Product[]>(() => {
     try {
       localStorage.removeItem('aistore_products_v10');
@@ -304,8 +307,17 @@ function StorefrontApp() {
       });
 
       setIsCartOpen(true);
+      showToast(
+        language === 'en'
+          ? `${product.name} added to cart`
+          : language === 'zh'
+          ? `已将 ${product.name} 加入购物车`
+          : language === 'ms'
+          ? `${product.name} ditambah ke troli`
+          : `${product.name} ditambahkan ke keranjang`
+      );
     },
-    [getItemKey, flashSaleProducts, products]
+    [getItemKey, flashSaleProducts, products, language, showToast]
   );
 
   // Dedicated Product Detail Modal Handler
@@ -465,362 +477,416 @@ function StorefrontApp() {
 
   return (
     <>
-      {/* 1. Blackout Total & Focus Loss Shield Overlay */}
+      {/* Focus Loss Shield Overlay */}
       <BlackoutDefense securedContentSelector="#secured-content" />
 
-      {/* 4. Dynamic Watermark Anti-AI & Anti-OCR (Diagonal Pattern) */}
-      <AntiAiWatermark />
-
-      {/* Primary Secured Container (Blackout Target) */}
+      {/* Primary Application Container */}
       <div
         id="secured-content"
-        className="min-h-screen flex flex-col bg-[#F5F0E6] paper-bg text-[#171717] selection:bg-[#F28C28] selection:text-white relative"
+        className="min-h-screen flex flex-col bg-[#F6F4EF] text-[#171C2B] selection:bg-[#C94B50]/15 selection:text-[#171C2B] relative"
       >
-        {/* Realistic Tactile Paper Fiber & Grain Overlay (GPU isolated to avoid scroll repaint) */}
-        <div
-          className="fixed inset-0 pointer-events-none z-30 opacity-[0.035] mix-blend-multiply"
-          style={{
-            backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='paperNoise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23paperNoise)'/%3E%3C/svg%3E")`,
-            willChange: 'transform',
-            transform: 'translateZ(0)',
-            contain: 'strict',
+        {/* Minimalist Sticky Navbar */}
+        <Header
+          activeTab={activeTab}
+          onSelectTab={(tab) => {
+            setActiveTab(tab);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          aria-hidden="true"
-        />
-        {/* Top Bar with Clickable Language Menu at the Very Top */}
-        <TopBar
+          cartCount={totalCartCount}
+          onOpenCart={() => setIsCartOpen(true)}
+          currentUser={currentUser}
+          onOpenAuthModal={() => setIsAuthModalOpen(true)}
+          onLogout={() => setCurrentUser(null)}
+          searchQuery={searchQuery}
+          onSearchChange={(q) => {
+            setSearchQuery(q);
+            if (q && activeTab !== 'MENU') {
+              setActiveTab('MENU');
+            }
+          }}
           currencyMode={currencyMode}
-          onSetCurrency={(curr) => setCurrencyMode(curr)}
-          onOpenOrderLookup={() => setIsOrderLookupOpen(true)}
+          onToggleCurrency={() =>
+            setCurrencyMode((prev) => (prev === 'USD' ? 'IDR' : 'USD'))
+          }
+          onOpenUploadProof={() => {
+            setProofTargetOrder(null);
+            setIsUploadProofOpen(true);
+          }}
+          onOpenOrderLookup={() => {
+            setLookupOrderNumber(undefined);
+            setIsOrderLookupOpen(true);
+          }}
+          notifications={customerNotifications}
+          unreadNotificationCount={unreadNotificationCount}
+          onOpenNotifications={handleOpenNotifications}
+          onSelectNotification={handleSelectNotification}
         />
 
-      {/* Header with buybitsofficial branding, red star icon & Telegram button */}
-      <Header
-        activeTab={activeTab}
-        onSelectTab={(tab) => {
-          setActiveTab(tab);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        cartCount={totalCartCount}
-        onOpenCart={() => setIsCartOpen(true)}
-        currentUser={currentUser}
-        onOpenAuthModal={() => setIsAuthModalOpen(true)}
-        onLogout={() => setCurrentUser(null)}
-        searchQuery={searchQuery}
-        onSearchChange={(q) => {
-          setSearchQuery(q);
-          if (q && activeTab !== 'MENU') {
-            setActiveTab('MENU');
-          }
-        }}
-        currencyMode={currencyMode}
-        onToggleCurrency={() =>
-          setCurrencyMode((prev) => (prev === 'USD' ? 'IDR' : 'USD'))
-        }
-        onOpenUploadProof={() => {
-          setProofTargetOrder(null);
-          setIsUploadProofOpen(true);
-        }}
-        onOpenOrderLookup={() => {
-          setLookupOrderNumber(undefined);
-          setIsOrderLookupOpen(true);
-        }}
-        notifications={customerNotifications}
-        unreadNotificationCount={unreadNotificationCount}
-        onOpenNotifications={handleOpenNotifications}
-        onSelectNotification={handleSelectNotification}
-      />
+        {/* MAIN VIEW CONTENT ACCORDING TO ACTIVE TAB */}
+        <main className="flex-1">
+          {/* 1. HOME VIEW */}
+          {activeTab === 'HOME' && (
+            <div>
+              {/* Editorial Hero Section */}
+              <HeroSection
+                onShopNow={() => {
+                  setActiveTab('MENU');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                onHowToOrder={() => {
+                  setActiveTab('ABOUT');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                onSelectProduct={openProductDetail}
+                products={activeProducts}
+              />
 
-      {/* MAIN VIEW CONTENT ACCORDING TO ACTIVE TAB */}
-      <main className="flex-1">
-        {/* 1. HOME VIEW */}
-        {activeTab === 'HOME' && (
-          <div>
-            {/* HERO SECTION MATCHING REFERENCE DESIGN */}
-            <HeroSection
-              onShopNow={() => {
-                setActiveTab('MENU');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              onHowToOrder={() => {
-                setActiveTab('ABOUT');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              onSelectProduct={openProductDetail}
-              products={activeProducts}
-            />
+              {/* Flash Sale Section (White Surface + Deep Navy Banner) */}
+              <FlashSaleSection
+                products={activeFlashSaleProducts}
+                onQuickView={openProductDetail}
+                onBuyNow={handleBuyNow}
+                onAddToCart={handleAddToCart}
+                onViewAllFlashSale={() => {
+                  setActiveTab('FLASH SALE');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                currencyMode={currencyMode}
+                compactMode={true}
+              />
 
-            {/* MARQUEE TICKER BAR WITH RED ASTERISKS */}
-            <AnnouncementBar />
+              {/* Curated Customer Favorites (Soft Ivory Surface) */}
+              <section className="py-14 sm:py-20 bg-[#F6F4EF] text-[#171C2B]">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                  <Reveal durationMs={740}>
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+                      <div className="max-w-xl">
+                        <div className="inline-flex items-center gap-2 text-xs font-medium text-[#747782] mb-2">
+                          <span className="w-5 h-[2px] bg-[#C94B50] rounded-full" />
+                          <span>
+                            {pick({
+                              id: 'Katalog Pilihan',
+                              en: 'Curated Selection',
+                              zh: '精选推荐',
+                              ms: 'Pilihan Utama',
+                            })}
+                          </span>
+                        </div>
+                        <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#171C2B] tracking-[-0.02em]">
+                          {pick({
+                            id: 'Produk Favorit Pelanggan',
+                            en: 'Most Requested Digital Tools',
+                            zh: '热门订阅产品',
+                            ms: 'Produk Pilihan Pelanggan',
+                          })}
+                        </h2>
+                        <p className="text-xs sm:text-sm text-[#747782] mt-1.5 leading-relaxed">
+                          {t('home.customer_favorites_subtitle')}
+                        </p>
+                      </div>
 
-            {/* FLASH SALE ROTATING SECTION */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab('MENU');
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="inline-flex items-center gap-1.5 text-sm font-medium text-[#171C2B] hover:text-[#C94B50] transition-colors cursor-pointer group self-start sm:self-auto"
+                      >
+                        <span>{t('home.view_all_products')}</span>
+                        <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+                      </button>
+                    </div>
+                  </Reveal>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                    {topTrendingProducts.map((product, idx) => (
+                      <Reveal
+                        key={`favorite-${product.id}`}
+                        delayMs={(idx % 4) * 75}
+                        durationMs={720}
+                        className="h-full"
+                      >
+                        <FlashSaleProductCard
+                          product={product}
+                          onQuickView={openProductDetail}
+                          onBuyNow={handleBuyNow}
+                          onAddToCart={handleAddToCart}
+                          currencyMode={currencyMode}
+                        />
+                      </Reveal>
+                    ))}
+                  </div>
+                </div>
+              </section>
+
+              {/* Minimalist 4-Pillar Trust Section */}
+              <TrustSection />
+            </div>
+          )}
+
+          {/* 2. PRODUK AKUN VIEW */}
+          {activeTab === 'PRODUK AKUN' && (
+            <Suspense
+              fallback={
+                <div className="min-h-[60vh] flex items-center justify-center text-xs font-medium text-[#747782]">
+                  {pick({ id: 'Memuat halaman...', en: 'Loading page...', zh: '正在加载...', ms: 'Memuatkan...' })}
+                </div>
+              }
+            >
+              <ProdukAkunView
+                products={activeProducts}
+                onQuickView={openProductDetail}
+                onBuyNow={handleBuyNow}
+                onAddToCart={handleAddToCart}
+                currencyMode={currencyMode}
+              />
+            </Suspense>
+          )}
+
+          {/* 3. MENU CATALOG VIEW */}
+          {activeTab === 'MENU' && (
+            <Suspense
+              fallback={
+                <div className="min-h-[60vh] flex items-center justify-center text-xs font-medium text-[#747782]">
+                  {pick({ id: 'Memuat katalog...', en: 'Loading catalog...', zh: '正在加载目录...', ms: 'Memuatkan katalog...' })}
+                </div>
+              }
+            >
+              <MenuView
+                products={activeProducts}
+                onQuickView={openProductDetail}
+                onBuyNow={handleBuyNow}
+                onAddToCart={handleAddToCart}
+                currencyMode={currencyMode}
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+              />
+            </Suspense>
+          )}
+
+          {/* 4. FLASH SALE FULL VIEW */}
+          {activeTab === 'FLASH SALE' && (
             <FlashSaleSection
               products={activeFlashSaleProducts}
               onQuickView={openProductDetail}
               onBuyNow={handleBuyNow}
               onAddToCart={handleAddToCart}
-              onViewAllFlashSale={() => {
-                setActiveTab('FLASH SALE');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
               currencyMode={currencyMode}
-              compactMode={true}
+              compactMode={false}
             />
+          )}
 
-            {/* PILIHAN FAVORIT PELANGGAN KAMI */}
-            <section className="py-10 sm:py-16 bg-[#F5F0E6] paper-bg text-[#171717] border-t-2 border-[#171717]">
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-                  <div>
-                    <div className="flex items-center gap-2 text-[#D9252A] text-xs font-black uppercase tracking-wider mb-1 font-space">
-                      <Sparkles className="w-4 h-4 text-[#F28C28]" />
-                      <span>{t('home.customer_favorites_badge')}</span>
-                    </div>
-                    <h2 className="font-display text-2xl sm:text-4xl font-black text-[#101321] uppercase tracking-tight">
-                      {t('home.customer_favorites_title')}
-                    </h2>
-                    <p className="text-xs sm:text-sm text-[#171717]/75 mt-1 font-medium">
-                      {t('home.customer_favorites_subtitle')}
-                    </p>
-                  </div>
-
-                  <button
-                    onClick={() => {
-                      setActiveTab('FLASH SALE');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[#101321] hover:text-[#F28C28] transition-colors cursor-pointer font-space group"
-                  >
-                    <span className="underline underline-offset-4">{t('home.view_all_products')}</span>
-                    <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                  </button>
+          {/* 5. ABOUT VIEW */}
+          {activeTab === 'ABOUT' && (
+            <Suspense
+              fallback={
+                <div className="min-h-[60vh] flex items-center justify-center text-xs font-medium text-[#747782]">
+                  {pick({ id: 'Memuat informasi...', en: 'Loading information...', zh: '正在加载...', ms: 'Memuatkan...' })}
                 </div>
+              }
+            >
+              <AboutView />
+            </Suspense>
+          )}
+        </main>
 
-                {/* Customer Favorite Product Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                  {topTrendingProducts.map((product) => (
-                    <FlashSaleProductCard
-                      key={`favorite-${product.id}`}
-                      product={product}
-                      onQuickView={openProductDetail}
-                      onBuyNow={handleBuyNow}
-                      onAddToCart={handleAddToCart}
-                      currencyMode={currencyMode}
-                    />
-                  ))}
+        {/* DEEP NAVY MINIMALIST FOOTER */}
+        <footer className="bg-[#171C2B] text-[#F6F4EF] pt-14 pb-10 border-t border-white/10">
+          <Reveal durationMs={780} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8 pb-12 border-b border-white/10">
+              {/* Brand Column */}
+              <div className="lg:col-span-2 space-y-4">
+                <div className="flex items-center gap-2.5">
+                  <BrandMark className="w-8 h-8" inverted />
+                  <span className="font-display text-lg font-bold tracking-[-0.02em] text-white">
+                    BuyBits<span className="text-[#C94B50]">Official</span>
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-white/65 leading-relaxed max-w-sm">
+                  {t('footer.description')}
+                </p>
+                <div className="pt-1">
+                  <a
+                    href="https://t.me/buybitsofficial"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white transition-colors"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Telegram @buybitsofficial</span>
+                    <ExternalLink className="w-3 h-3 text-white/60" />
+                  </a>
                 </div>
               </div>
-            </section>
 
-            {/* Comprehensive Trust & Service Quality Section */}
-            <TrustSection />
-          </div>
-        )}
-
-        {/* 2. PRODUK AKUN VIEW */}
-        {activeTab === 'PRODUK AKUN' && (
-          <Suspense
-            fallback={
-              <div className="min-h-[60vh] flex items-center justify-center font-space text-xs font-black uppercase text-neutral-500">
-                Memuat halaman...
+              {/* Navigation Column */}
+              <div>
+                <h4 className="font-display text-xs font-semibold uppercase tracking-wider text-white/50 mb-4">
+                  {pick({ id: 'Navigasi', en: 'Navigation', zh: '导航', ms: 'Navigasi' })}
+                </h4>
+                <ul className="space-y-2.5 text-xs sm:text-sm text-white/75">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('HOME');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="hover:text-white transition-colors cursor-pointer"
+                    >
+                      {pick({ id: 'Home', en: 'Home', zh: '首页', ms: 'Utama' })}
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('MENU');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="hover:text-white transition-colors cursor-pointer"
+                    >
+                      {pick({ id: 'Produk', en: 'Products', zh: '全部产品', ms: 'Produk' })}
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('PRODUK AKUN');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="hover:text-white transition-colors cursor-pointer"
+                    >
+                      {pick({ id: 'Akun Digital', en: 'Digital Accounts', zh: '数字账号', ms: 'Akaun Digital' })}
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('FLASH SALE');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="hover:text-white transition-colors cursor-pointer"
+                    >
+                      Flash Sale
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('ABOUT');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="hover:text-white transition-colors cursor-pointer"
+                    >
+                      {pick({ id: 'Tentang Kami', en: 'About Us', zh: '关于我们', ms: 'Tentang Kami' })}
+                    </button>
+                  </li>
+                </ul>
               </div>
-            }
-          >
-            <ProdukAkunView
-              products={activeProducts}
-              onQuickView={openProductDetail}
-              onBuyNow={handleBuyNow}
-              onAddToCart={handleAddToCart}
-              currencyMode={currencyMode}
-            />
-          </Suspense>
-        )}
 
-        {/* 3. MENU CATALOG VIEW */}
-        {activeTab === 'MENU' && (
-          <Suspense
-            fallback={
-              <div className="min-h-[60vh] flex items-center justify-center font-space text-xs font-black uppercase text-neutral-500">
-                Memuat katalog...
+              {/* Product Info & Order Tools Column */}
+              <div>
+                <h4 className="font-display text-xs font-semibold uppercase tracking-wider text-white/50 mb-4">
+                  {pick({ id: 'Layanan & Pesanan', en: 'Orders & Info', zh: '订单与服务', ms: 'Pesanan & Info' })}
+                </h4>
+                <ul className="space-y-2.5 text-xs sm:text-sm text-white/75">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLookupOrderNumber(undefined);
+                        setIsOrderLookupOpen(true);
+                      }}
+                      className="hover:text-white transition-colors cursor-pointer"
+                    >
+                      {t('topbar.track_order')}
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProofTargetOrder(null);
+                        setIsUploadProofOpen(true);
+                      }}
+                      className="hover:text-white transition-colors cursor-pointer"
+                    >
+                      {pick({
+                        id: 'Unggah Bukti Bayar',
+                        en: 'Upload Payment Proof',
+                        zh: '上传付款凭证',
+                        ms: 'Muat Naik Bukti Bayaran',
+                      })}
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('ABOUT');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="hover:text-white transition-colors cursor-pointer"
+                    >
+                      {pick({
+                        id: 'Kebijakan & FAQ',
+                        en: 'Policies & FAQ',
+                        zh: '条款与常见问题',
+                        ms: 'Dasar & Soalan Lazim',
+                      })}
+                    </button>
+                  </li>
+                </ul>
               </div>
-            }
-          >
-            <MenuView
-              products={activeProducts}
-              onQuickView={openProductDetail}
-              onBuyNow={handleBuyNow}
-              onAddToCart={handleAddToCart}
-              currencyMode={currencyMode}
-              searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
-            />
-          </Suspense>
-        )}
 
-        {/* 4. FLASH SALE FULL VIEW */}
-        {activeTab === 'FLASH SALE' && (
-          <FlashSaleSection
-            products={activeFlashSaleProducts}
-            onQuickView={openProductDetail}
-            onBuyNow={handleBuyNow}
-            onAddToCart={handleAddToCart}
-            currencyMode={currencyMode}
-            compactMode={false}
-          />
-        )}
-
-        {/* 5. ABOUT VIEW */}
-        {activeTab === 'ABOUT' && (
-          <Suspense
-            fallback={
-              <div className="min-h-[60vh] flex items-center justify-center font-space text-xs font-black uppercase text-neutral-500">
-                Memuat informasi...
-              </div>
-            }
-          >
-            <AboutView />
-          </Suspense>
-        )}
-      </main>
-
-      {/* FOOTER */}
-      <footer className="bg-[#101321] text-[#FFFDF8] border-t-2 border-[#171717] pt-12 pb-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-10 border-b border-white/15">
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-[#D9252A] border-2 border-[#171717] flex items-center justify-center text-white p-1.5 shadow-[2px_2px_0px_#F28C28]">
-                  <svg viewBox="0 0 24 24" fill="currentColor" className="w-full h-full text-white">
-                    <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
-                  </svg>
-                </div>
-                <span className="text-lg font-black tracking-tight font-display uppercase">
-                  buybits<span className="text-[#F28C28]">official</span>
-                </span>
-              </div>
-              <p className="text-xs text-neutral-300 leading-relaxed font-medium">
-                {t('footer.description')}
-              </p>
-              <div className="pt-1">
-                <a
-                  href="https://t.me/buybitsofficial"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#2AABEE] text-white text-xs font-black uppercase tracking-wider border-2 border-[#171717] shadow-[3px_3px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all font-space"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Telegram: @buybitsofficial</span>
-                </a>
-              </div>
-            </div>
-
-            <div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-[#F28C28] mb-3 font-space">
-                {t('footer.quick_menu')}
-              </h4>
-              <ul className="space-y-2 text-xs text-neutral-300 font-medium">
-                <li>
-                  <button
-                    onClick={() => setActiveTab('HOME')}
-                    className="hover:text-[#F28C28] transition-colors cursor-pointer"
-                  >
-                    {t('nav.home')}
-                  </button>
-                </li>
-                <li>
-                  <button
-                    onClick={() => setActiveTab('PRODUK AKUN')}
-                    className="hover:text-[#F28C28] transition-colors cursor-pointer text-[#F28C28] font-bold"
-                  >
-                    {t('nav.account_products')}
-                  </button>
-                </li>
-                <li>
-                  <button
-                    onClick={() => setActiveTab('MENU')}
-                    className="hover:text-[#F28C28] transition-colors cursor-pointer"
-                  >
-                    {t('nav.store')}
-                  </button>
-                </li>
-                <li>
-                  <button
-                    onClick={() => setActiveTab('FLASH SALE')}
-                    className="hover:text-[#F28C28] transition-colors cursor-pointer"
-                  >
-                    {t('nav.flash_sale')}
-                  </button>
-                </li>
-                <li>
-                  <button
-                    onClick={() => setActiveTab('ABOUT')}
-                    className="hover:text-[#F28C28] transition-colors cursor-pointer"
-                  >
-                    {t('nav.about')}
-                  </button>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-[#F28C28] mb-3 font-space">
-                {t('footer.security_guarantee')}
-              </h4>
-              <ul className="space-y-2 text-xs text-neutral-300 font-medium">
-                <li className="flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#83B88A]" />
-                  <span>{t('footer.warranty_badge')}</span>
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <Zap className="w-3.5 h-3.5 text-[#F28C28]" />
-                  <span>{t('footer.delivery_badge')}</span>
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#83B88A]" />
-                  <span>{t('footer.legal_badge')}</span>
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <Lock className="w-3.5 h-3.5 text-[#D9252A]" />
-                  <span>Dynamic QRIS Standar Bank Indonesia</span>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-[#F28C28] mb-3 font-space">
-                {{ id: 'Layanan Pelanggan & Support', en: 'Customer Care & Support', zh: '客户服务与支持', ms: 'Khidmat Pelanggan & Sokongan' }[language]}
-              </h4>
-              <p className="text-xs text-neutral-300 mb-3 font-medium">
-                {{
-                  id: 'Hubungi kami kapan saja untuk konsultasi atau klaim garansi.',
-                  en: 'Contact us anytime for assistance or warranty replacement.',
-                  zh: '如需咨询或申请质保换新，欢迎随时联系我们。',
-                  ms: 'Hubungi kami bila-bila masa untuk bantuan atau tuntutan jaminan.',
-                }[language]}
-              </p>
-              <div className="flex flex-col gap-2.5">
-                <a
-                  href="https://t.me/buybitsofficial"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#F28C28] hover:bg-[#DF7918] text-white text-xs font-black uppercase tracking-wider border-2 border-[#171717] shadow-[3px_3px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all cursor-pointer font-space"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Telegram @buybitsofficial</span>
-                </a>
+              {/* Support Column */}
+              <div>
+                <h4 className="font-display text-xs font-semibold uppercase tracking-wider text-white/50 mb-4">
+                  {pick({ id: 'Customer Support', en: 'Customer Support', zh: '客户支持', ms: 'Sokongan Pelanggan' })}
+                </h4>
+                <ul className="space-y-2.5 text-xs sm:text-sm text-white/75">
+                  <li>
+                    <a
+                      href="https://t.me/buybitsofficial"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:text-white transition-colors"
+                    >
+                      Telegram · @buybitsofficial
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="https://wa.me/6285124935573"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:text-white transition-colors"
+                    >
+                      WhatsApp Support
+                    </a>
+                  </li>
+                  <li className="text-xs text-white/50 pt-1">
+                    QRIS &amp; USDT (BEP20)
+                  </li>
+                </ul>
               </div>
             </div>
-          </div>
 
-          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-[11px] text-neutral-400 gap-3 font-space">
-            <p>© {new Date().getFullYear()} buybitsofficial. {t('footer.copyright')}</p>
-            <p>
-              Telegram: @buybitsofficial • Dynamic QRIS Bank Indonesia
-            </p>
-          </div>
-        </div>
-      </footer>
+            <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-white/50 gap-3">
+              <p>© {new Date().getFullYear()} BuyBitsOfficial. {t('footer.copyright')}</p>
+              <p>Dynamic QRIS · USDT BEP20</p>
+            </div>
+          </Reveal>
+        </footer>
       </div>
+
+      {/* Subtle Toast Notification */}
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
 
       {/* POPUP MODALS (LAZY-LOADED & VIEWPORT FIXED CENTERING VIA PORTAL) */}
       {/* 1. Product Detail Modal */}
@@ -948,9 +1014,9 @@ export default function App() {
     return (
       <Suspense
         fallback={
-          <div className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-6 font-space">
-            <p className="text-sm font-black uppercase text-[#090D16]">
-              Memuat Buybits Admin...
+          <div className="min-h-screen bg-[#F6F4EF] flex items-center justify-center p-6">
+            <p className="text-sm font-medium text-[#171C2B]">
+              Memuat BuyBits Admin...
             </p>
           </div>
         }

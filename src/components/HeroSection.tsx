@@ -1,13 +1,12 @@
 import React from 'react';
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Sparkles,
-  Star,
-} from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CheckCircle2, ShieldCheck, QrCode, SearchCheck } from 'lucide-react';
 import { Product } from '../types';
 import { useLanguage } from '../context/LanguageContext';
-import { ZeroGravityHeroCard, ZeroGravityHeroCardData } from './ZeroGravityHeroCard';
+import { Language } from '../i18n/translations';
+import { BrandLogo } from './BrandLogo';
+import { Reveal } from './ui/Reveal';
+import { formatPriceByLanguage, convertUsdToIdr } from '../data/products';
+import { localizeProduct } from '../i18n/productTranslations';
 
 interface HeroSectionProps {
   onShopNow: () => void;
@@ -22,302 +21,250 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   onHowToOrder,
   products,
 }) => {
-  const { language, t } = useLanguage();
+  const { language } = useLanguage();
+  const pick = <T,>(map: Record<Language, T>): T => map[language] ?? map.id;
 
-  const gptProduct = products.find((p) => p.brand === 'chatgpt') || products[0];
-  const cursorProduct = products.find((p) => p.brand === 'cursor') || products[1];
-  const higgsfieldProduct = products.find((p) => p.brand === 'higgsfield') || products[2];
-  const geminiProduct = products.find((p) => p.brand === 'google') || products[3];
-  const claudeProduct = products.find((p) => p.brand === 'claude') || products[4];
+  // Curated live featured products from existing catalog (interactive, not decorative)
+  const featuredProducts = React.useMemo(() => {
+    const preferredBrands: Array<Product['brand']> = ['chatgpt', 'claude', 'google', 'cursor'];
+    const selected: Product[] = [];
+    for (const brand of preferredBrands) {
+      const found = products.find((p) => p.brand === brand && p.isActive !== false && (p.availableStock ?? 1) > 0);
+      if (found && !selected.some((s) => s.id === found.id)) {
+        selected.push(found);
+      }
+    }
+    if (selected.length < 4) {
+      for (const p of products) {
+        if (selected.length >= 4) break;
+        if (p.isActive !== false && !selected.some((s) => s.id === p.id)) {
+          selected.push(p);
+        }
+      }
+    }
+    return selected.slice(0, 4);
+  }, [products]);
 
-  const heroCards: ZeroGravityHeroCardData[] = [
+  const trustHighlights = [
     {
-      title: 'GPT',
-      badge: 'PLUS / PRO',
-      isRed: true,
-      product: gptProduct,
-      boySprite: '/naruto/naruto-grip-1.png',
-      cardIndex: 1,
-      floatDuration: 3.8,
-      emblemType: 'gpt',
+      icon: ShieldCheck,
+      label: pick({
+        id: 'Akun Private (No Sharing)',
+        en: 'Private Accounts (No Sharing)',
+        zh: '独享私有账号（不共享）',
+        ms: 'Akaun Peribadi (Tiada Kongsi)',
+      }),
     },
     {
-      title: 'CURSOR',
-      badge: 'AI IDE',
-      isRed: false,
-      product: cursorProduct,
-      boySprite: '/naruto/naruto-grip-2.png',
-      cardIndex: 2,
-      floatDuration: 4.3,
-      emblemType: 'cursor',
+      icon: QrCode,
+      label: pick({
+        id: 'Pembayaran QRIS & USDT',
+        en: 'QRIS & USDT Payments',
+        zh: '支持 QRIS 与 USDT 支付',
+        ms: 'Pembayaran QRIS & USDT',
+      }),
     },
     {
-      title: 'HIGGSFIELD',
-      badge: 'VIDEO AI',
-      isRed: true,
-      product: higgsfieldProduct,
-      boySprite: '/naruto/naruto-grip-3.png',
-      cardIndex: 3,
-      floatDuration: 3.6,
-      emblemType: 'higgsfield',
-    },
-    {
-      title: 'GEMINI',
-      badge: 'ULTRA / PRO',
-      isRed: false,
-      product: geminiProduct,
-      boySprite: '/naruto/naruto-grip-4.png',
-      cardIndex: 4,
-      floatDuration: 4.5,
-      emblemType: 'gemini',
-    },
-    {
-      title: 'CLAUDE',
-      badge: 'MAX / PRO',
-      isRed: true,
-      product: claudeProduct,
-      boySprite: '/naruto/naruto-grip-5.png',
-      cardIndex: 5,
-      floatDuration: 4.0,
-      emblemType: 'claude',
+      icon: SearchCheck,
+      label: pick({
+        id: 'Status Pesanan Terlacak',
+        en: 'Trackable Order Status',
+        zh: '订单状态实时可查',
+        ms: 'Status Pesanan Boleh Dijejak',
+      }),
     },
   ];
 
   return (
-    <section className="w-full bg-[#F5F0E6] pt-4 sm:pt-8 pb-6 sm:pb-11 border-b-2 border-[#171717] relative overflow-hidden">
-      {/* Soft Konoha Hokage Rock Village Landscape Backdrop (Right side fade into warm cream left) */}
-      <div className="absolute inset-x-0 top-0 h-[430px] sm:h-[500px] pointer-events-none overflow-hidden z-0">
-        <img
-          src="/naruto/konoha-bg.jpg"
-          alt=""
-          decoding="async"
-          className="w-full h-full object-cover object-right-top opacity-35 sm:opacity-45 select-none"
-          style={{
-            maskImage: 'linear-gradient(to left, rgba(0,0,0,0.92) 25%, rgba(0,0,0,0.4) 55%, rgba(0,0,0,0) 82%)',
-            WebkitMaskImage:
-              'linear-gradient(to left, rgba(0,0,0,0.92) 25%, rgba(0,0,0,0.4) 55%, rgba(0,0,0,0) 82%)',
-          }}
-        />
-        {/* Warm vertical blend into Cream #F5F0E6 */}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(245,240,230,0.45) 0%, rgba(245,240,230,0.12) 45%, rgba(245,240,230,0.98) 92%, #F5F0E6 100%)',
-          }}
-        />
-      </div>
-
-      {/* Minimal Konoha Decorative Leaves & Crisp Shuriken Accent (Sparingly placed) */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden z-[1]">
-        {/* Soft Stylized Konoha Clouds behind card boundary extending full to bottom */}
-        <div className="absolute top-[300px] sm:top-[340px] bottom-0 inset-x-0 flex flex-col opacity-[0.92] pointer-events-none">
-          <svg
-            viewBox="0 0 1440 170"
-            fill="none"
-            preserveAspectRatio="none"
-            className="w-full h-24 sm:h-32 shrink-0 block"
-          >
-            <path
-              d="M0 118C55 88 120 92 162 120C196 86 266 84 304 114C348 76 420 76 462 112C510 74 585 74 630 112C680 78 750 80 792 114C844 74 920 72 968 112C1022 72 1105 70 1158 110C1208 76 1280 76 1326 112C1368 86 1412 92 1440 108V170H0V118Z"
-              fill="#FFFDF8"
-            />
-          </svg>
-          <div className="w-full flex-1 bg-[#FFFDF8] -mt-px" />
-        </div>
-
-        {/* Left Edge Ninja Shuriken Accent */}
-        <svg
-          viewBox="0 0 36 36"
-          fill="none"
-          className="hidden md:block w-7 h-7 absolute top-[210px] left-5 text-[#171717]/80"
-        >
-          <path
-            d="M18 2L22 14L34 18L22 22L18 34L14 22L2 18L14 14L18 2Z"
-            fill="#8E96A8"
-            stroke="#171717"
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
-          <circle cx="18" cy="18" r="3" fill="#FFFDF8" stroke="#171717" strokeWidth="1.8" />
-        </svg>
-
-        {/* Minimal Konoha Sage Green Leaves */}
-        <svg
-          viewBox="0 0 28 20"
-          fill="none"
-          className="konoha-leaf-drift w-6 h-4 absolute top-14 left-6 sm:left-10"
-        >
-          <path
-            d="M2 12C9 2 20 2 26 8C20 16 9 18 2 12Z"
-            fill="#83B88A"
-            stroke="#171717"
-            strokeWidth="1.6"
-          />
-          <path d="M5 11.5C12 9 18 8.5 23 8.5" stroke="#171717" strokeWidth="1.2" />
-        </svg>
-
-        <svg
-          viewBox="0 0 28 20"
-          fill="none"
-          className="konoha-leaf-drift hidden sm:block w-6 h-4 absolute top-44 right-8"
-          style={{ animationDelay: '-3.5s' }}
-        >
-          <path
-            d="M2 12C9 2 20 2 26 8C20 16 9 18 2 12Z"
-            fill="#83B88A"
-            stroke="#171717"
-            strokeWidth="1.6"
-          />
-          <path d="M5 11.5C12 9 18 8.5 23 8.5" stroke="#171717" strokeWidth="1.2" />
-        </svg>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 relative z-10">
-        {/* Two-Column Balanced Editorial Hero */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-6 lg:gap-4">
-          {/* LEFT COLUMN: Editorial Headline, Stats & CTAs */}
-          <div className="lg:col-span-7 space-y-4 sm:space-y-5">
-            {/* Marketplace Label */}
-            <div className="inline-flex items-center gap-2 bg-[#FFFDF8] border-2 border-[#171717] px-3 py-1 rounded-full shadow-[2px_2px_0px_#171717]">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                className="w-3.5 h-3.5 text-[#D9252A] flex-shrink-0"
-              >
-                <path
-                  d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"
-                  fill="currentColor"
-                />
-              </svg>
-              <span className="text-[10px] sm:text-xs font-black text-[#171717] tracking-[0.12em] uppercase font-space">
-                {t('hero.trusted_marketplace')}
+    <section className="w-full bg-[#F6F4EF] border-b border-[#E3DED5]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          {/* Left Column: Editorial Headline, Concise Value Prop & Clear Actions */}
+          <Reveal immediate delayMs={0} durationMs={760} className="lg:col-span-7 space-y-6">
+            <div className="inline-flex items-center gap-2 text-xs font-medium text-[#747782]">
+              <span className="w-5 h-[2px] bg-[#C94B50] rounded-full" />
+              <span className="tracking-wide">
+                {pick({
+                  id: 'Marketplace Produk Digital & Akun AI',
+                  en: 'Digital Subscriptions & AI Accounts Marketplace',
+                  zh: '正版 AI 账号与数字工具严选平台',
+                  ms: 'Pasaran Produk Digital & Akaun AI',
+                })}
               </span>
             </div>
 
-            {/* Large Headline */}
-            <div>
-              <h1 className="font-display text-2xl xs:text-3xl sm:text-4xl lg:text-[48px] font-black text-[#101321] tracking-tight leading-[1.08] uppercase break-words">
-                {t('hero.title_part1')}{' '}
-                <span className="inline-flex items-center justify-center align-middle mx-1 px-2.5 py-0.5 sm:px-3 sm:py-1 bg-[#D9252A] text-white rounded-lg border-2 border-[#171717] shadow-[3px_3px_0px_#171717]">
-                  <ArrowRight className="w-3.5 h-3.5 sm:w-5 sm:h-5 stroke-[3]" />
-                </span>{' '}
-                {t('hero.title_part2')}
-              </h1>
+            <h1 className="font-display text-3xl sm:text-4xl lg:text-[44px] font-bold text-[#171C2B] tracking-[-0.025em] leading-[1.14]">
+              {pick({
+                id: 'Langganan AI dan Software Digital yang Rapi, Transparan, dan Siap Pakai.',
+                en: 'Premium AI Accounts and Digital Tools, Curated with Clarity.',
+                zh: '简洁、透明、即买即用的精选 AI 账号与数字软件平台。',
+                ms: 'Langganan AI dan Perisian Digital yang Kemas, Telus, dan Sedia Digunakan.',
+              })}
+            </h1>
 
-              <p className="text-xs sm:text-sm text-[#171717]/80 mt-3 max-w-xl font-medium leading-relaxed">
-                {{
-                  id: 'Penyedia Akun AI Resmi & Tools Digital Terpercaya — Akun Private, Legal, Bergaransi Penuh 30 Hari & Pengiriman Instan Otomatis.',
-                  en: 'Official & Trusted AI Accounts Marketplace — Private, 100% Legal, 30-Day Full Warranty & Instant Automated Delivery.',
-                  zh: '官方正版 AI 账号与开发工具精选商城 — 独享私有、合规质保、秒级自动发货与 24 小时售后支持。',
-                  ms: 'Pasaran Akaun AI & Alat Digital Rasmi Terpercaya — Akaun Peribadi, Sah, Waranti Penuh 30 Hari & Penghantaran Automatik.',
-                }[language]}
-              </p>
-            </div>
+            <p className="text-sm sm:text-base text-[#747782] max-w-xl leading-relaxed">
+              {pick({
+                id: 'Temukan akun private resmi untuk kebutuhan riset, pemrograman, dan produktivitas harian. Harga tampil jelas, pembayaran terverifikasi, dan status pesanan dapat dipantau langsung.',
+                en: 'Access private subscriptions for coding, research, and daily creative workflows. Transparent pricing, verified checkout, and real-time order tracking in one place.',
+                zh: '专为开发、科研与日常创作打造的独享订阅目录。透明定价、清晰结账流程与实时订单追踪，一站式完成选购。',
+                ms: 'Dapatkan akaun peribadi rasmi untuk pembangunan, penyelidikan dan produktiviti harian. Harga telus, pembayaran disahkan, dan status pesanan boleh dijejak terus.',
+              })}
+            </p>
 
-            {/* Customer Stats & Primary/Secondary CTAs Row */}
-            <div className="pt-1 flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-5">
-              {/* 3 Stat Cards Capsule (Matching Reference) */}
-              <div className="grid grid-cols-3 bg-[#FFFDF8] border-2 border-[#171717] shadow-[4px_4px_0px_#171717] rounded-xl overflow-hidden divide-x-2 divide-[#171717]">
-                <div className="text-center px-3 sm:px-4 py-2.5">
-                  <div className="text-base sm:text-xl font-black text-[#101321] font-space leading-none flex items-center justify-center gap-1">
-                    <span className="text-[#F28C28] text-xs">⚡</span>
-                    <span>3K+</span>
-                  </div>
-                  <div className="text-[8px] sm:text-[10px] text-[#171717]/70 font-bold uppercase tracking-wider mt-1">
-                    {t('hero.customers')}
-                  </div>
-                </div>
-                <div className="text-center px-3 sm:px-4 py-2.5">
-                  <div className="text-base sm:text-xl font-black text-[#101321] font-space leading-none flex items-center justify-center gap-1">
-                    <span className="text-[#83B88A] text-xs">✔</span>
-                    <span>2K+</span>
-                  </div>
-                  <div className="text-[8px] sm:text-[10px] text-[#171717]/70 font-bold uppercase tracking-wider mt-1">
-                    {t('hero.orders')}
-                  </div>
-                </div>
-                <div className="text-center px-3 sm:px-4 py-2.5">
-                  <div className="text-base sm:text-xl font-black text-[#101321] font-space flex items-center justify-center gap-1 leading-none">
-                    <span>4.9</span>
-                    <span className="text-[#F28C28] text-xs sm:text-sm font-black">★</span>
-                  </div>
-                  <div className="text-[8px] sm:text-[10px] text-[#171717]/70 font-bold uppercase tracking-wider mt-1">
-                    {t('hero.rating')}
-                  </div>
-                </div>
-              </div>
-
-              {/* Primary (Naruto Orange) & Secondary (Soft White) CTA Buttons */}
-              <div className="flex items-center gap-2.5 w-full sm:w-auto">
-                <button
-                  onClick={onShopNow}
-                  id="hero-btn-shop-now"
-                  className="flex-1 sm:flex-none px-5 sm:px-7 py-3 rounded-xl bg-[#F28C28] hover:bg-[#DF7918] text-white font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-1.5 border-2 border-[#171717] shadow-[4px_4px_0px_#171717] hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all duration-150 cursor-pointer font-space"
-                >
-                  <span>{t('hero.shop_now')}</span>
-                  <ArrowUpRight className="w-4 h-4 stroke-[3]" />
-                </button>
-
-                <button
-                  onClick={onHowToOrder}
-                  id="hero-btn-how-to-order"
-                  className="flex-1 sm:flex-none px-4 sm:px-5 py-3 rounded-xl bg-[#FFFDF8] hover:bg-white text-[#101321] font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center border-2 border-[#171717] shadow-[4px_4px_0px_#171717] hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all duration-150 cursor-pointer font-space"
-                >
-                  <span>{t('hero.how_to_order')}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* RIGHT COLUMN: Large Naruto Chibi Illustration with Subtle Chakra Ring */}
-          <div className="lg:col-span-5 flex items-center justify-center relative py-2 sm:py-0">
-            <div className="relative w-56 h-56 sm:w-72 sm:h-72 lg:w-[320px] lg:h-[320px] flex items-center justify-center">
-              {/* Crisp Naruto Orange Chakra Ring & Editorial Speed Marks */}
-              <svg
-                viewBox="0 0 320 320"
-                fill="none"
-                className="absolute inset-0 w-full h-full pointer-events-none"
+            {/* Primary & Secondary CTAs */}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                id="hero-btn-shop-now"
+                onClick={onShopNow}
+                className="h-11 px-6 rounded-xl bg-[#171C2B] hover:bg-[#232A3E] text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors duration-150 cursor-pointer shadow-[0_1px_2px_rgba(23,28,43,0.08)]"
               >
-                <circle
-                  cx="160"
-                  cy="168"
-                  r="116"
-                  fill="#FFFDF8"
-                  fillOpacity="0.68"
-                  stroke="#F28C28"
-                  strokeWidth="8"
-                  strokeDasharray="18 10"
-                />
-                <circle
-                  cx="160"
-                  cy="168"
-                  r="94"
-                  stroke="#D9252A"
-                  strokeWidth="2.5"
-                  strokeOpacity="0.45"
-                />
-                {/* Energetic orange action strokes top right */}
-                <path d="M258 48L278 30" stroke="#F28C28" strokeWidth="4" strokeLinecap="round" />
-                <path d="M274 72L298 64" stroke="#F28C28" strokeWidth="4" strokeLinecap="round" />
-                <path d="M236 34L244 12" stroke="#D9252A" strokeWidth="3.5" strokeLinecap="round" />
-              </svg>
+                <span>
+                  {pick({
+                    id: 'Jelajahi Produk',
+                    en: 'Explore Products',
+                    zh: '浏览全部产品',
+                    ms: 'Terokai Produk',
+                  })}
+                </span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
 
-              <img
-                src="/naruto/hero-naruto.png"
-                alt="Naruto Uzumaki - Buybits Official Maskot"
-                decoding="async"
-                className="relative z-10 w-[88%] h-[88%] object-contain drop-shadow-[0_6px_0_rgba(23,23,23,0.16)] select-none"
-              />
+              <button
+                type="button"
+                id="hero-btn-how-to-order"
+                onClick={onHowToOrder}
+                className="h-11 px-5 rounded-xl bg-white hover:bg-[#E9E5DC]/60 text-[#171C2B] text-sm font-medium border border-[#E3DED5] hover:border-[#CFC8BA] inline-flex items-center justify-center transition-colors duration-150 cursor-pointer"
+              >
+                {pick({
+                  id: 'Cara Pemesanan',
+                  en: 'How to Order',
+                  zh: '购买流程说明',
+                  ms: 'Cara Pemesanan',
+                })}
+              </button>
             </div>
-          </div>
-        </div>
 
-        {/* 5-Card Naruto Chibi Product Showcase Row (Exact Composition Matching Mockup) */}
-        <div className="mt-4 sm:mt-6 flex md:grid md:grid-cols-5 gap-3 sm:gap-4 overflow-x-auto md:overflow-visible pb-2 md:pb-0 no-scrollbar snap-x relative z-20">
-          {heroCards.map((card, idx) => (
-            <ZeroGravityHeroCard key={idx} card={card} />
-          ))}
+            {/* Simple Honest Trust Indicators */}
+            <div className="pt-4 border-t border-[#E3DED5] flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs text-[#747782]">
+              {trustHighlights.map((item, idx) => {
+                const Icon = item.icon;
+                return (
+                  <div key={idx} className="inline-flex items-center gap-2">
+                    <Icon className="w-4 h-4 text-[#4D896A] shrink-0" />
+                    <span className="font-medium text-[#171C2B]/85">{item.label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </Reveal>
+
+          {/* Right Column: Original Architectural Digital Catalog Showcase (Interactive) */}
+          <Reveal immediate delayMs={110} durationMs={800} className="lg:col-span-5">
+            <div className="bg-white rounded-2xl border border-[#E3DED5] shadow-[0_18px_42px_-20px_rgba(23,28,43,0.14)] overflow-hidden">
+              {/* Showcase Window Header */}
+              <div className="px-5 py-3.5 bg-[#F6F4EF]/70 border-b border-[#E3DED5] flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-[#4D896A]" />
+                  <span className="text-xs font-semibold text-[#171C2B] font-display">
+                    {pick({
+                      id: 'Katalog Pilihan',
+                      en: 'Featured Catalog',
+                      zh: '精选订阅目录',
+                      ms: 'Katalog Pilihan',
+                    })}
+                  </span>
+                </div>
+                <span className="text-[11px] font-medium text-[#747782] tabular-nums">
+                  {products.length}{' '}
+                  {pick({
+                    id: 'produk',
+                    en: 'products',
+                    zh: '款产品',
+                    ms: 'produk',
+                  })}
+                </span>
+              </div>
+
+              {/* Interactive Featured Rows */}
+              <div className="divide-y divide-[#E3DED5]">
+                {featuredProducts.map((product) => {
+                  const localized = localizeProduct(product, language);
+                  const baseIdr = product.priceIdr || convertUsdToIdr(product.priceUsd);
+                  const originalIdr =
+                    product.originalPriceIdr ||
+                    (product.originalPriceUsd ? convertUsdToIdr(product.originalPriceUsd) : 0);
+                  const displayPrice = formatPriceByLanguage(baseIdr, language);
+                  const hasDiscount = originalIdr > baseIdr;
+
+                  return (
+                    <button
+                      key={product.id}
+                      type="button"
+                      onClick={() => onSelectProduct(product)}
+                      className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#F6F4EF]/70 transition-colors duration-150 cursor-pointer group"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <BrandLogo
+                          brand={product.brand}
+                          size="sm"
+                          imageUrl={product.imageUrl}
+                          alt={localized.name}
+                          className="rounded-xl border border-[#E3DED5]"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-[13.5px] font-semibold text-[#171C2B] group-hover:text-[#C94B50] transition-colors truncate font-display">
+                            {localized.name}
+                          </div>
+                          <div className="flex items-center gap-1.5 text-[11px] text-[#747782] mt-0.5">
+                            <CheckCircle2 className="w-3 h-3 text-[#4D896A] shrink-0" />
+                            <span className="truncate">
+                              {localized.durationBadge ||
+                                pick({ id: '1 Bulan', en: '1 Month', zh: '1 个月', ms: '1 Bulan' })}{' '}
+                              · Private
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <div className="text-right">
+                          <div className="text-[13.5px] font-semibold text-[#171C2B] tabular-nums">
+                            {displayPrice}
+                          </div>
+                          {hasDiscount && (
+                            <div className="text-[11px] text-[#747782] line-through tabular-nums">
+                              {formatPriceByLanguage(originalIdr, language)}
+                            </div>
+                          )}
+                        </div>
+                        <ArrowUpRight className="w-4 h-4 text-[#747782] group-hover:text-[#171C2B] transition-colors" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Showcase Footer Action */}
+              <div className="px-5 py-3 bg-[#F6F4EF]/50 border-t border-[#E3DED5] flex items-center justify-between">
+                <span className="text-[11px] text-[#747782]">
+                  {pick({
+                    id: 'Klik produk untuk detail paket & garansi',
+                    en: 'Select any item for plan details & terms',
+                    zh: '点击商品查看套餐与质保详情',
+                    ms: 'Klik produk untuk butiran pakej & jaminan',
+                  })}
+                </span>
+                <button
+                  type="button"
+                  onClick={onShopNow}
+                  className="text-xs font-semibold text-[#C94B50] hover:text-[#B13B40] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {pick({ id: 'Lihat Semua', en: 'View All', zh: '查看全部', ms: 'Lihat Semua' })}
+                </button>
+              </div>
+            </div>
+          </Reveal>
         </div>
       </div>
     </section>

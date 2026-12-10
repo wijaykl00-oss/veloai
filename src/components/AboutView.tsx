@@ -1,106 +1,148 @@
 import React from 'react';
-import {
-  ShieldCheck,
-  Zap,
-  Lock,
-  Award,
-  HelpCircle,
-  MessageCircle,
-} from 'lucide-react';
+import { ShieldCheck, Zap, Lock, HelpCircle, MessageCircle, ExternalLink } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { Language } from '../i18n/translations';
+import { Reveal } from './ui/Reveal';
 
 export const AboutView: React.FC = () => {
   const { language, t } = useLanguage();
   const pick = <T,>(map: Record<Language, T>): T => map[language] ?? map.id;
 
+  const steps = [
+    {
+      num: '01',
+      title: pick({
+        id: 'Pilih Produk & Durasi',
+        en: 'Select Product & Plan',
+        zh: '选择产品与套餐',
+        ms: 'Pilih Produk & Tempoh',
+      }),
+      desc: pick({
+        id: 'Buka katalog, periksa deskripsi serta cakupan garansi, lalu klik Beli Sekarang atau tambahkan ke keranjang.',
+        en: 'Browse the catalog, review plan details and warranty coverage, then click Buy Now or add to your cart.',
+        zh: '浏览目录并查看套餐与质保说明，随后点击立即购买或加入购物车。',
+        ms: 'Semak katalog dan butiran jaminan, kemudian klik Beli Sekarang atau tambah ke troli.',
+      }),
+    },
+    {
+      num: '02',
+      title: pick({
+        id: 'Selesaikan Pembayaran',
+        en: 'Complete Payment',
+        zh: '完成支付',
+        ms: 'Selesaikan Pembayaran',
+      }),
+      desc: pick({
+        id: 'Isi nama serta email penerima, pilih metode QRIS Dinamis atau USDT (BEP20), lalu bayar sesuai nominal tepat.',
+        en: 'Enter your name and delivery email, choose Dynamic QRIS or USDT (BEP20), and pay the exact invoice amount.',
+        zh: '填写姓名与收货邮箱，选择动态 QRIS 或 USDT (BEP20) 并按准确金额完成支付。',
+        ms: 'Masukkan nama dan e-mel penerima, pilih QRIS Dinamik atau USDT (BEP20), dan bayar mengikut jumlah tepat.',
+      }),
+    },
+    {
+      num: '03',
+      title: pick({
+        id: 'Unggah Bukti & Pantau Status',
+        en: 'Upload Proof & Track Order',
+        zh: '上传凭证并追踪进度',
+        ms: 'Muat Naik Bukti & Jejak Status',
+      }),
+      desc: pick({
+        id: 'Unggah bukti transaksi pada tahap konfirmasi. Status verifikasi admin dapat dipantau langsung melalui menu Lacak Pesanan.',
+        en: 'Upload your receipt at the confirmation step. You can monitor verification updates anytime via Track Order.',
+        zh: '在确认步骤上传付款截图，随后可随时在订单查询中查看审核状态与通知。',
+        ms: 'Muat naik resit di langkah pengesahan. Status pengesahan admin boleh dipantau melalui Jejak Pesanan.',
+      }),
+    },
+  ];
+
   const faqsByLang = {
     id: [
       {
-        q: 'Apakah akun yang dijual disini resmi dan legal?',
-        a: 'Ya, 100% legal dan resmi. Semua akun didaftarkan melalui pembayaran internasional legal tanpa metode ilegal (carding/crack). Privasi terjamin dan tidak dibagi dengan orang lain (Private • No Sharing).',
+        q: 'Apakah akun yang tersedia bersifat private?',
+        a: 'Ya, produk yang bertanda Private tidak dibagikan ke pembeli lain. Pastikan membaca deskripsi serta spesifikasi paket pada halaman detail produk sebelum checkout.',
       },
       {
-        q: 'Bagaimana cara kerja Flash Sale 80% yang berotasi 6 jam?',
-        a: 'Katalog Flash Sale kami memiliki 20 produk aktif. Setiap 6 jam, sistem secara otomatis merotasi 3 dari 6 produk yang tampil di homepage dengan produk lain dari daftar. Semua 20 produk tetap dapat dilihat di halaman Flash Sale. Rotasi bersifat global dan sinkron untuk semua pengunjung berdasarkan jam WIB.',
+        q: 'Bagaimana cara kerja rotasi Flash Sale 6 jam?',
+        a: 'Setiap 6 jam berdasarkan waktu WIB, sebagian daftar produk promo di beranda berotasi secara otomatis. Seluruh produk promo aktif tetap dapat diakses melalui halaman Flash Sale.',
       },
       {
-        q: 'Bagaimana proses pembayaran QRIS otomatis?',
-        a: 'Sistem kami mengkonversi nominal USD ke Rupiah secara realtime dengan kurs terupdate. Anda akan mendapatkan kode unik 3 digit agar mutasi pembayaran dapat diverifikasi otomatis dalam 1-5 detik tanpa perlu konfirmasi manual.',
+        q: 'Metode pembayaran apa saja yang didukung?',
+        a: 'Saat ini tersedia pembayaran melalui Dynamic QRIS (mendukung bank dan e-wallet Indonesia serta Alipay+) dan USDT melalui jaringan BEP20 (BNB Smart Chain).',
       },
       {
-        q: 'Bagaimana jika akun terkena kendala sebelum masa aktif habis?',
-        a: 'Kami memberikan Full Warranty 100%. Jika terjadi kendala login atau limit sebelum masa langganan habis, kami akan mengganti akun baru secara instan melalui customer service WhatsApp & Telegram 24/7 kami.',
+        q: 'Bagaimana cara melacak status pesanan saya?',
+        a: 'Klik ikon Lacak Pesanan di navigasi atas, lalu masukkan Nomor Invoice dan Email yang digunakan saat checkout untuk melihat status verifikasi admin terbaru.',
       },
       {
-        q: 'Bagaimana cara memberikan ulasan atau review produk?',
-        a: 'Untuk menjaga keaslian ulasan, setiap pengguna wajib masuk/login terlebih dahulu. Setelah login, Anda dapat memberikan rating bintang dan ulasan yang langsung ditandai dengan lencana Verified Buyer.',
+        q: 'Bagaimana jika akun mengalami kendala sebelum masa aktif berakhir?',
+        a: 'Hubungi tim customer support melalui Telegram @buybitsofficial dengan menyertakan nomor invoice agar kami dapat membantu sesuai ketentuan garansi produk.',
       },
     ],
     en: [
       {
-        q: 'Are the accounts sold here official and legal?',
-        a: 'Yes, 100% legal and official. All subscriptions are registered through verified international payment methods without carding or cracks. Privacy is guaranteed (Private • No Sharing).',
+        q: 'Are accounts private and dedicated?',
+        a: 'Yes, items marked Private are not shared with unrelated buyers. Please review each product description and specifications prior to checkout.',
       },
       {
-        q: 'How does the 12-hour 80% rotating Flash Sale work?',
-        a: 'Our catalog features 64 premium tools. Every 12 hours, products are rotated automatically with an 80% special discount. Batch 1 and Batch 2 switch live in realtime.',
+        q: 'How does the 6-hour Flash Sale rotation work?',
+        a: 'Every 6 hours (WIB), the featured promotional items on the homepage rotate automatically. All active Flash Sale offers remain accessible in the Flash Sale tab.',
       },
       {
-        q: 'How does automated payment work?',
-        a: 'Our platform converts USD to IDR with realtime live rates. You receive a unique 3-digit verification code so payment confirmation is processed automatically within seconds.',
+        q: 'Which payment methods are supported?',
+        a: 'We currently accept Dynamic QRIS (Indonesian banks, e-wallets, and Alipay+) as well as USDT over the BEP20 (BNB Smart Chain) network.',
       },
       {
-        q: 'What if an account encounters issues before the subscription ends?',
-        a: 'We provide a 100% Full Replacement Warranty. If any login or subscription issue occurs during the active period, we replace it promptly via 24/7 support.',
+        q: 'How do I track my order status?',
+        a: 'Use the Track Order icon in the top navigation bar and enter your Invoice Number along with your checkout email to view live verification updates.',
       },
       {
-        q: 'How do I leave a review or rating?',
-        a: 'To guarantee review authenticity, users must sign in. Once signed in, you can leave star ratings and comments labeled with a Verified Buyer badge.',
+        q: 'What if I experience an issue during the active period?',
+        a: 'Reach out to our support team on Telegram @buybitsofficial with your invoice number for assistance under the product warranty terms.',
       },
     ],
     zh: [
       {
-        q: '这里出售的账号都是官方正版合法的吗？',
-        a: '是的，100% 官方正版合法。所有订阅均通过正规国际支付渠道开通，绝不使用黑卡或破解手段，保障隐私与独享（Private • No Sharing）。',
+        q: '所售账号是否为独享账号？',
+        a: '是的，标注独享的商品不会与其他无关买家共享。下单前请先查看商品详情页的具体说明与规格。',
       },
       {
-        q: '每 12 小时轮换一次的 2折 (立减 80%) 限时闪购是如何运作的？',
-        a: '我们的目录包含 64 款精选数字产品。每 12 小时系统会自动轮换商品批次，提供高达 80% 的专属折扣，第一批与第二批实时切换。',
+        q: '每 6 小时轮换一次的限时闪购如何运作？',
+        a: '首页精选闪购商品每 6 小时（WIB 时间）自动轮换一次，全部在售促销商品均可在限时闪购页面查看。',
       },
       {
-        q: '自动付款是如何处理的？',
-        a: '系统支持实时汇率自动换算，并生成唯一核验码，付款后 1-5 秒内即可自动完成确认，无需人工等待。',
+        q: '支持哪些付款方式？',
+        a: '目前支持动态 QRIS（支持印尼银行、电子钱包及 Alipay+）以及基于 BEP20 (BNB Smart Chain) 网络的 USDT 付款。',
       },
       {
-        q: '如果账号在有效期内出现问题怎么办？',
-        a: '我们提供 100% 全额换新质保。如果在有效期内遇到任何登录或账号异常问题，我们的 24/7 WhatsApp 与 Telegram 客服将立即为您免费更换新账号。',
+        q: '如何查询订单状态？',
+        a: '点击顶部导航栏中的订单查询图标，输入订单号与下单邮箱即可查看管理员审核状态与通知。',
       },
       {
-        q: '如何对商品发表评价或评分？',
-        a: '为确保评价真实可信，用户需先登录账号。登录后即可发表星级评分与使用评价，并显示“已验证买家”徽章。',
+        q: '有效期内遇到账号问题怎么办？',
+        a: '请携带您的订单号通过官方 Telegram @buybitsofficial 联系客服，我们将按对应商品的质保条款为您处理。',
       },
     ],
     ms: [
       {
-        q: 'Adakah akaun yang dijual di sini rasmi dan sah?',
-        a: 'Ya, 100% sah dan rasmi. Semua langganan didaftarkan melalui kaedah pembayaran antarabangsa yang sah tanpa cara menyalahi undang-undang. Privasi dijamin (Peribadi • Tiada Kongsi).',
+        q: 'Adakah akaun yang dijual bersifat peribadi?',
+        a: 'Ya, produk bertanda Private tidak dikongsi dengan pembeli lain. Sila semak penerangan dan spesifikasi produk sebelum membuat pembayaran.',
       },
       {
-        q: 'Bagaimanakah Jualan Kilat diskaun 80% setiap 12 jam berfungsi?',
-        a: 'Katalog kami mempunyai 64 produk premium. Setiap 12 jam, sistem secara automatik menukar kumpulan produk untuk diskaun khas 80% secara langsung.',
+        q: 'Bagaimanakah putaran Jualan Kilat 6 jam berfungsi?',
+        a: 'Setiap 6 jam (waktu WIB), sebahagian senarai promosi di halaman utama bertukar secara automatik. Semua promosi aktif boleh dilihat di halaman Jualan Kilat.',
       },
       {
-        q: 'Bagaimanakah proses pembayaran automatik berfungsi?',
-        a: 'Sistem kami menukar USD ke IDR mengikut kadar semasa secara langsung dan mengesahkan pembayaran secara automatik dalam 1-5 saat.',
+        q: 'Kaedah pembayaran apakah yang disokong?',
+        a: 'Kami menyokong QRIS Dinamik (bank, e-dompet, dan Alipay+) serta USDT melalui rangkaian BEP20 (BNB Smart Chain).',
       },
       {
-        q: 'Bagaimana jika akaun menghadapi masalah sebelum tempoh tamat?',
-        a: 'Kami menyediakan Jaminan Penggantian Penuh 100%. Jika berlaku sebarang masalah log masuk sepanjang tempoh aktif, kami akan menggantikan akaun baharu dengan segera melalui sokongan 24/7.',
+        q: 'Bagaimanakah cara menyemak status pesanan saya?',
+        a: 'Klik ikon Jejak Pesanan pada navigasi atas dan masukkan Nombor Invois bersama e-mel pesanan anda untuk melihat status terkini.',
       },
       {
-        q: 'Bagaimanakah cara untuk memberikan ulasan produk?',
-        a: 'Untuk menjaga keaslian ulasan, pengguna perlu log masuk terlebih dahulu. Selepas log masuk, anda boleh memberikan penarafan bintang dan ulasan dengan lencana Pembeli Disahkan.',
+        q: 'Bagaimana jika berlaku masalah dalam tempoh aktif?',
+        a: 'Hubungi sokongan pelanggan di Telegram @buybitsofficial berserta nombor invois anda untuk bantuan mengikut terma jaminan produk.',
       },
     ],
   };
@@ -108,109 +150,110 @@ export const AboutView: React.FC = () => {
   const faqs = faqsByLang[language] ?? faqsByLang.id;
 
   return (
-    <div className="py-8 sm:py-12 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-      {/* Hero Header */}
-      <div className="text-center space-y-3">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFFDF8] border-2 border-[#171717] text-[#101321] text-xs font-black uppercase tracking-wider font-space shadow-[3px_3px_0px_#171717]">
-          <ShieldCheck className="w-4 h-4 text-[#F28C28]" />
+    <div className="py-12 sm:py-16 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+      {/* Intro Header */}
+      <Reveal immediate durationMs={740} className="max-w-2xl space-y-3">
+        <div className="inline-flex items-center gap-2 text-xs font-medium text-[#747782]">
+          <span className="w-5 h-[2px] bg-[#C94B50] rounded-full" />
           <span>{t('about.badge')}</span>
         </div>
-        <h1 className="text-3xl sm:text-5xl font-black text-[#101321] uppercase tracking-tight font-display">
-          {t('about.title')}
+        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#171C2B] tracking-[-0.025em]">
+          {pick({
+            id: 'Tentang BuyBitsOfficial & Cara Pemesanan',
+            en: 'About BuyBitsOfficial & How to Order',
+            zh: '关于 BuyBitsOfficial 与购买流程',
+            ms: 'Tentang BuyBitsOfficial & Cara Pemesanan',
+          })}
         </h1>
-        <p className="text-xs sm:text-sm text-[#171717]/75 max-w-2xl mx-auto leading-relaxed font-medium">
+        <p className="text-sm text-[#747782] leading-relaxed">
           {t('about.desc')}
         </p>
+      </Reveal>
+
+      {/* 3-Step How to Order */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        {steps.map((s, idx) => (
+          <Reveal
+            key={s.num}
+            immediate
+            delayMs={80 + idx * 80}
+            durationMs={740}
+            className="bg-white rounded-2xl p-6 border border-[#E3DED5] space-y-3"
+          >
+            <span className="text-xs font-mono font-semibold text-[#C94B50]">{s.num}</span>
+            <h3 className="font-display text-base font-semibold text-[#171C2B]">{s.title}</h3>
+            <p className="text-xs sm:text-sm text-[#747782] leading-relaxed">{s.desc}</p>
+          </Reveal>
+        ))}
       </div>
 
-      {/* Guarantees Matrix */}
+      {/* Key Commitments */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <div className="bg-[#FFFDF8] rounded-2xl p-6 border-2 border-[#171717] shadow-[4px_4px_0px_#171717] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0px_#F28C28] transition-all space-y-3">
-          <div className="w-12 h-12 rounded-xl bg-[#83B88A]/25 border-2 border-[#171717] text-[#1F6B35] flex items-center justify-center shadow-[2px_2px_0px_#171717]">
-            <Award className="w-6 h-6" />
-          </div>
-          <h3 className="text-base font-black text-[#101321] uppercase font-display">
-            {t('about.card1_title')}
-          </h3>
-          <p className="text-xs text-[#171717]/75 leading-relaxed font-medium">
-            {t('about.card1_desc')}
-          </p>
-        </div>
-
-        <div className="bg-[#FFFDF8] rounded-2xl p-6 border-2 border-[#171717] shadow-[4px_4px_0px_#171717] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0px_#F28C28] transition-all space-y-3">
-          <div className="w-12 h-12 rounded-xl bg-[#F28C28] border-2 border-[#171717] text-white flex items-center justify-center shadow-[2px_2px_0px_#171717]">
-            <Zap className="w-6 h-6" />
-          </div>
-          <h3 className="text-base font-black text-[#101321] uppercase font-display">
-            {t('about.card2_title')}
-          </h3>
-          <p className="text-xs text-[#171717]/75 leading-relaxed font-medium">
-            {t('about.card2_desc')}
-          </p>
-        </div>
-
-        <div className="bg-[#FFFDF8] rounded-2xl p-6 border-2 border-[#171717] shadow-[4px_4px_0px_#171717] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0px_#D9252A] transition-all space-y-3">
-          <div className="w-12 h-12 rounded-xl bg-[#101321] border-2 border-[#171717] text-white flex items-center justify-center shadow-[2px_2px_0px_#D9252A]">
-            <Lock className="w-6 h-6" />
-          </div>
-          <h3 className="text-base font-black text-[#101321] uppercase font-display">
-            {t('about.card3_title')}
-          </h3>
-          <p className="text-xs text-[#171717]/75 leading-relaxed font-medium">
-            {t('about.card3_desc')}
-          </p>
-        </div>
+        <Reveal delayMs={0} durationMs={720} className="bg-[#F6F4EF] rounded-2xl p-5 border border-[#E3DED5] space-y-2">
+          <ShieldCheck className="w-5 h-5 text-[#4D896A]" />
+          <h3 className="font-display text-sm font-semibold text-[#171C2B]">{t('about.card1_title')}</h3>
+          <p className="text-xs text-[#747782] leading-relaxed">{t('about.card1_desc')}</p>
+        </Reveal>
+        <Reveal delayMs={75} durationMs={720} className="bg-[#F6F4EF] rounded-2xl p-5 border border-[#E3DED5] space-y-2">
+          <Zap className="w-5 h-5 text-[#171C2B]" />
+          <h3 className="font-display text-sm font-semibold text-[#171C2B]">{t('about.card2_title')}</h3>
+          <p className="text-xs text-[#747782] leading-relaxed">{t('about.card2_desc')}</p>
+        </Reveal>
+        <Reveal delayMs={150} durationMs={720} className="bg-[#F6F4EF] rounded-2xl p-5 border border-[#E3DED5] space-y-2">
+          <Lock className="w-5 h-5 text-[#C94B50]" />
+          <h3 className="font-display text-sm font-semibold text-[#171C2B]">{t('about.card3_title')}</h3>
+          <p className="text-xs text-[#747782] leading-relaxed">{t('about.card3_desc')}</p>
+        </Reveal>
       </div>
 
-      {/* FAQ Accordion Section */}
-      <div className="bg-[#FFFDF8] rounded-2xl p-6 sm:p-8 border-2 border-[#171717] shadow-[6px_6px_0px_#171717] space-y-6">
-        <div className="flex items-center gap-2 pb-4 border-b-2 border-[#171717]">
-          <HelpCircle className="w-5 h-5 text-[#F28C28]" />
-          <h2 className="text-xl font-black text-[#101321] uppercase tracking-tight font-display">
+      {/* FAQ Section */}
+      <Reveal durationMs={760} className="bg-white rounded-2xl p-6 sm:p-8 border border-[#E3DED5] space-y-6">
+        <div className="flex items-center gap-2.5 pb-4 border-b border-[#E3DED5]">
+          <HelpCircle className="w-5 h-5 text-[#171C2B]" />
+          <h2 className="font-display text-xl font-bold text-[#171C2B] tracking-[-0.02em]">
             {t('about.faq_title')}
           </h2>
         </div>
 
-        <div className="divide-y-2 divide-[#171717]/10 space-y-4">
+        <div className="divide-y divide-[#E3DED5]">
           {faqs.map((faq, i) => (
-            <div key={i} className="pt-4 first:pt-0 space-y-1.5">
-              <h4 className="text-xs sm:text-sm font-black text-[#101321] font-space flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#F28C28] shrink-0" />
+            <Reveal key={i} delayMs={i * 60} durationMs={680} className="py-4 first:pt-0 last:pb-0 space-y-1.5">
+              <h4 className="font-display text-sm font-semibold text-[#171C2B]">
                 {faq.q}
               </h4>
-              <p className="text-xs text-[#171717]/75 leading-relaxed pl-4 font-medium">
+              <p className="text-xs sm:text-sm text-[#747782] leading-relaxed">
                 {faq.a}
               </p>
-            </div>
+            </Reveal>
           ))}
         </div>
-      </div>
+      </Reveal>
 
-      {/* Customer Support CTA Card */}
-      <div className="bg-[#101321] text-[#FFFDF8] rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 border-2 border-[#171717] shadow-[6px_6px_0px_#F28C28]">
-        <div className="space-y-1 text-center sm:text-left">
-          <span className="text-[10px] font-black text-[#83B88A] uppercase tracking-wider font-space bg-[#83B88A]/15 px-2.5 py-0.5 rounded border border-[#83B88A]/40">
+      {/* Deep Navy Support CTA */}
+      <Reveal durationMs={760} className="bg-[#171C2B] text-white rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+        <div className="space-y-1.5">
+          <span className="text-xs font-medium text-[#6FB38E]">
             {pick({
-              id: 'Layanan Pelanggan 24/7',
-              en: '24/7 Customer Support',
-              zh: '24/7 客户支持',
-              ms: 'Perkhidmatan Pelanggan 24/7',
+              id: 'Layanan Pelanggan Resmi',
+              en: 'Official Customer Support',
+              zh: '官方客户支持',
+              ms: 'Sokongan Pelanggan Rasmi',
             })}
           </span>
-          <h3 className="text-xl font-black uppercase font-display mt-1">
+          <h3 className="font-display text-xl font-bold tracking-[-0.02em]">
             {pick({
-              id: 'Butuh Bantuan atau Akun Khusus Enterprise?',
-              en: 'Need Help or Custom Enterprise Subscriptions?',
-              zh: '需要帮助或定制企业级订阅账号？',
-              ms: 'Perlukan Bantuan atau Akaun Khas Enterprise?',
+              id: 'Butuh bantuan pesanan atau paket khusus?',
+              en: 'Need help with an order or custom plan?',
+              zh: '需要订单协助或定制方案？',
+              ms: 'Perlukan bantuan pesanan atau pakej khas?',
             })}
           </h3>
-          <p className="text-xs text-[#FFFDF8]/75 max-w-md">
+          <p className="text-xs sm:text-sm text-white/70 max-w-lg">
             {pick({
-              id: 'Hubungi admin customer support kami melalui Telegram untuk konsultasi cepat.',
-              en: 'Contact our Telegram admin support for quick assistance.',
-              zh: '通过 Telegram 联系我们的客服管理员以获取快速咨询与支持。',
-              ms: 'Hubungi admin sokongan pelanggan kami melalui Telegram untuk perundingan pantas.',
+              id: 'Hubungi tim BuyBitsOfficial melalui Telegram resmi untuk konsultasi produk maupun dukungan garansi.',
+              en: 'Reach our team on official Telegram for product questions or warranty support.',
+              zh: '欢迎通过官方 Telegram 联系 BuyBitsOfficial 团队获取产品咨询或售后支持。',
+              ms: 'Hubungi pasukan BuyBitsOfficial melalui Telegram rasmi untuk pertanyaan produk atau bantuan jaminan.',
             })}
           </p>
         </div>
@@ -219,12 +262,13 @@ export const AboutView: React.FC = () => {
           href="https://t.me/buybitsofficial"
           target="_blank"
           rel="noreferrer"
-          className="px-6 py-3 rounded-xl bg-[#2AABEE] hover:bg-[#229ED9] text-white font-black text-xs uppercase tracking-wider flex items-center gap-2 border-2 border-[#171717] shadow-[4px_4px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all whitespace-nowrap cursor-pointer font-space"
+          className="h-11 px-5 rounded-xl bg-white hover:bg-[#F6F4EF] text-[#171C2B] font-semibold text-xs sm:text-sm inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
         >
           <MessageCircle className="w-4 h-4" />
-          <span>Telegram: @buybitsofficial</span>
+          <span>@buybitsofficial</span>
+          <ExternalLink className="w-3.5 h-3.5 text-[#747782]" />
         </a>
-      </div>
+      </Reveal>
     </div>
   );
 };

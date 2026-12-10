@@ -1,24 +1,22 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   ShoppingCart,
-  Zap,
   Search,
   User as UserIcon,
   Menu as MenuIcon,
   X,
-  DollarSign,
   Globe,
-  LogIn,
-  Send,
   Check,
   ChevronDown,
   Bell,
   CheckCircle2,
   XCircle,
+  PackageSearch,
 } from 'lucide-react';
 import { User, CustomerNotification } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { Language } from '../i18n/translations';
+import { BrandMark } from './ui/BrandMark';
 
 interface HeaderProps {
   activeTab: 'HOME' | 'PRODUK AKUN' | 'MENU' | 'FLASH SALE' | 'ABOUT';
@@ -54,20 +52,43 @@ export const Header: React.FC<HeaderProps> = ({
   currencyMode,
   onToggleCurrency,
   onOpenOrderLookup,
-  onOpenUploadProof,
-  onOpenAdminDashboard,
   notifications = [],
   unreadNotificationCount = 0,
   onOpenNotifications,
   onSelectNotification,
 }) => {
   const { language, setLanguage, t } = useLanguage();
+  const pick = <T,>(map: Record<Language, T>): T => map[language] ?? map.id;
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+
   const langDropdownRef = useRef<HTMLDivElement>(null);
   const notifDropdownRef = useRef<HTMLDivElement>(null);
+  const userDropdownRef = useRef<HTMLDivElement>(null);
+  const topSentinelRef = useRef<HTMLDivElement>(null);
+
+  // Lightweight IntersectionObserver sentinel for smooth sticky navbar transition (zero scroll listeners)
+  useEffect(() => {
+    const sentinel = topSentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          setIsScrolled(!entry.isIntersecting);
+        }
+      },
+      { threshold: 0 }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -76,6 +97,9 @@ export const Header: React.FC<HeaderProps> = ({
       }
       if (notifDropdownRef.current && !notifDropdownRef.current.contains(event.target as Node)) {
         setNotifDropdownOpen(false);
+      }
+      if (userDropdownRef.current && !userDropdownRef.current.contains(event.target as Node)) {
+        setUserDropdownOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -92,149 +116,163 @@ export const Header: React.FC<HeaderProps> = ({
     setLangDropdownOpen(false);
   };
 
-  const headerLangMeta: Record<Language, { flag: string; short: string; label: string; sub: string; symbol: string }> = {
-    id: { flag: '🇮🇩', short: 'ID', label: 'Bahasa Indonesia', sub: 'IDR (Rp)', symbol: 'Rp' },
-    en: { flag: '🇬🇧', short: 'EN', label: 'English', sub: 'USD ($)', symbol: '$' },
-    zh: { flag: '🇨🇳', short: '中文', label: '简体中文', sub: 'CNY (¥)', symbol: '¥' },
-    ms: { flag: '🇲🇾', short: 'MS', label: 'Bahasa Melayu', sub: 'MYR (RM)', symbol: 'RM' },
+  const langMeta: Record<Language, { code: string; label: string; currency: string; symbol: string }> = {
+    id: { code: 'ID', label: 'Bahasa Indonesia', currency: 'IDR (Rp)', symbol: 'Rp' },
+    en: { code: 'EN', label: 'English', currency: 'USD ($)', symbol: '$' },
+    zh: { code: '中文', label: '简体中文', currency: 'CNY (¥)', symbol: '¥' },
+    ms: { code: 'MS', label: 'Bahasa Melayu', currency: 'MYR (RM)', symbol: 'RM' },
   };
 
+  const navItems: { id: HeaderProps['activeTab']; label: string }[] = [
+    {
+      id: 'HOME',
+      label: pick({ id: 'Home', en: 'Home', zh: '首页', ms: 'Utama' }),
+    },
+    {
+      id: 'MENU',
+      label: pick({ id: 'Produk', en: 'Products', zh: '全部产品', ms: 'Produk' }),
+    },
+    {
+      id: 'PRODUK AKUN',
+      label: pick({ id: 'Akun Digital', en: 'Digital Accounts', zh: '数字账号', ms: 'Akaun Digital' }),
+    },
+    {
+      id: 'FLASH SALE',
+      label: pick({ id: 'Flash Sale', en: 'Flash Sale', zh: '限时闪购', ms: 'Jualan Kilat' }),
+    },
+    {
+      id: 'ABOUT',
+      label: pick({ id: 'Tentang Kami', en: 'About', zh: '关于我们', ms: 'Tentang Kami' }),
+    },
+  ];
+
+  const searchPlaceholder = pick({
+    id: 'Cari ChatGPT, Claude, Cursor...',
+    en: 'Search ChatGPT, Claude, Cursor...',
+    zh: '搜索 ChatGPT、Claude、Cursor...',
+    ms: 'Cari ChatGPT, Claude, Cursor...',
+  });
+
   return (
-    <header className="sticky top-0 z-40 bg-[#F5F0E6] border-b-2 border-[#171717] transition-colors">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-14 sm:h-16 gap-2 sm:gap-4">
-          {/* Logo & Brand: buybitsofficial with Konoha Crimson & Orange accent */}
-          <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
-            <button
-              onClick={() => onSelectTab('HOME')}
-              className="flex items-center gap-2 sm:gap-2.5 text-left group cursor-pointer"
-            >
-              {/* Emblem Box */}
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#D9252A] border-2 border-[#171717] shadow-[2px_2px_0px_#171717] flex items-center justify-center text-white transition-transform duration-150 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 p-1.5">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  className="w-full h-full text-white"
+    <>
+      <div ref={topSentinelRef} className="h-px w-full pointer-events-none" aria-hidden="true" />
+      <header
+        className={`sticky top-0 z-40 border-b transition-[background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isScrolled
+            ? 'bg-white/92 backdrop-blur-md border-[#E3DED5] shadow-[0_10px_28px_-18px_rgba(23,28,43,0.16)]'
+            : 'bg-[#F6F4EF]/90 backdrop-blur-sm border-[#E3DED5]/70 shadow-none'
+        }`}
+      >
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-16 gap-3 lg:gap-6">
+          {/* Left: Brand Logo */}
+          <button
+            type="button"
+            onClick={() => {
+              onSelectTab('HOME');
+              setMobileMenuOpen(false);
+            }}
+            className="flex items-center gap-2.5 text-left group cursor-pointer shrink-0 focus-visible:outline-none"
+          >
+            <BrandMark className="w-8 h-8" />
+            <span className="font-display text-[17px] font-bold tracking-[-0.02em] text-[#171C2B] leading-none">
+              BuyBits<span className="text-[#C94B50]">Official</span>
+            </span>
+          </button>
+
+          {/* Center: Clean Editorial Navigation */}
+          <nav
+            aria-label="Primary Navigation"
+            className="hidden lg:flex items-center gap-1 text-[13.5px] font-medium font-display"
+          >
+            {navItems.map((item) => {
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectTab(item.id)}
+                  className={`px-3 py-1.5 rounded-lg transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? 'text-[#171C2B] font-semibold bg-[#E9E5DC]/85'
+                      : 'text-[#747782] hover:text-[#171C2B] hover:bg-[#E9E5DC]/45'
+                  }`}
                 >
-                  <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
-                </svg>
-              </div>
-              <div className="flex flex-col">
-                <span className="text-sm sm:text-lg font-black tracking-tight text-[#101321] leading-none font-display">
-                  buybits<span className="text-[#D9252A] font-black">official</span>
-                </span>
-                <span className="text-[8px] sm:text-[9px] font-bold text-[#171717]/65 tracking-wider uppercase mt-0.5 font-space hidden xs:flex items-center gap-1">
-                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#F28C28]" />
-                  <span>Konoha Digital Market</span>
-                </span>
-              </div>
-            </button>
-          </div>
-
-          {/* Center Navigation Tabs: Home, Produk Akun, Store, Flash Sale, About */}
-          <nav className="hidden md:flex items-center gap-5 lg:gap-7 text-xs sm:text-[13px] font-bold text-[#171717] font-space">
-            <button
-              onClick={() => onSelectTab('HOME')}
-              className={`relative py-1.5 transition-colors cursor-pointer ${
-                activeTab === 'HOME'
-                  ? 'text-[#F28C28] font-black border-b-2 border-[#F28C28]'
-                  : 'text-[#171717] hover:text-[#F28C28]'
-              }`}
-            >
-              <span>{t('nav.home')}</span>
-            </button>
-
-            <button
-              onClick={() => onSelectTab('PRODUK AKUN')}
-              className={`relative py-1.5 transition-colors flex items-center gap-1.5 cursor-pointer ${
-                activeTab === 'PRODUK AKUN'
-                  ? 'text-[#F28C28] font-black border-b-2 border-[#F28C28]'
-                  : 'text-[#171717] hover:text-[#F28C28]'
-              }`}
-            >
-              <span>{t('nav.account_products')}</span>
-            </button>
-
-            <button
-              onClick={() => onSelectTab('MENU')}
-              className={`relative py-1.5 transition-colors cursor-pointer ${
-                activeTab === 'MENU'
-                  ? 'text-[#F28C28] font-black border-b-2 border-[#F28C28]'
-                  : 'text-[#171717] hover:text-[#F28C28]'
-              }`}
-            >
-              <span>{t('nav.store')}</span>
-            </button>
-
-            <button
-              onClick={() => onSelectTab('FLASH SALE')}
-              className={`relative py-1.5 transition-colors flex items-center gap-1.5 cursor-pointer ${
-                activeTab === 'FLASH SALE'
-                  ? 'text-[#F28C28] font-black border-b-2 border-[#F28C28]'
-                  : 'text-[#171717] hover:text-[#F28C28]'
-              }`}
-            >
-              <span>{t('nav.flash_sale')}</span>
-              <span className="bg-[#D9252A] text-white border border-[#171717] text-[9px] font-black px-1.5 py-0.5 rounded leading-none">
-                HOT
-              </span>
-            </button>
-
-            <button
-              onClick={() => onSelectTab('ABOUT')}
-              className={`relative py-1.5 transition-colors cursor-pointer ${
-                activeTab === 'ABOUT'
-                  ? 'text-[#F28C28] font-black border-b-2 border-[#F28C28]'
-                  : 'text-[#171717] hover:text-[#F28C28]'
-              }`}
-            >
-              <span>{t('nav.about')}</span>
-            </button>
+                  {item.label}
+                </button>
+              );
+            })}
           </nav>
 
-          {/* Right Action Controls */}
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-            {/* Header Language / Currency Dropdown Menu */}
+          {/* Center-Right: Minimalist Search Bar */}
+          <div className="hidden md:flex flex-1 max-w-xs lg:max-w-[240px] xl:max-w-xs relative">
+            <Search className="w-4 h-4 text-[#747782] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
+              className="w-full h-9 pl-9 pr-8 text-[13px] bg-white text-[#171C2B] placeholder:text-[#747782]/80 rounded-xl border border-[#E3DED5] focus:outline-none focus:border-[#171C2B] focus:ring-2 focus:ring-[#171C2B]/10 transition-colors duration-150"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#747782] hover:text-[#171C2B] cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Right: Clean Functional Controls */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Currency / Language Selector */}
             <div className="relative hidden sm:block" ref={langDropdownRef}>
               <button
-                onClick={() => setLangDropdownOpen(!langDropdownOpen)}
+                type="button"
                 id="header-currency-btn"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#171717] bg-[#FFFDF8] hover:bg-white text-xs font-black text-[#171717] transition-all duration-150 shadow-[2px_2px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none cursor-pointer font-space"
+                onClick={() => setLangDropdownOpen((prev) => !prev)}
+                className="h-9 px-2.5 rounded-xl border border-[#E3DED5] bg-white hover:border-[#CFC8BA] text-xs font-medium text-[#171C2B] flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
                 title={t('topbar.select_language')}
+                aria-expanded={langDropdownOpen}
               >
-                <Globe className="w-3.5 h-3.5 text-[#F28C28]" />
-                <span className="flex items-center gap-1">
-                  <span>{headerLangMeta[language].flag} {headerLangMeta[language].short}</span>
-                  <span className="text-neutral-500">({headerLangMeta[language].symbol})</span>
-                </span>
-                <ChevronDown className="w-3 h-3 text-neutral-600" />
+                <Globe className="w-3.5 h-3.5 text-[#747782]" />
+                <span>{langMeta[language].code}</span>
+                <span className="text-[#747782]">· {langMeta[language].symbol}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-[#747782] transition-transform duration-150 ${
+                    langDropdownOpen ? 'rotate-180' : ''
+                  }`}
+                />
               </button>
 
               {langDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-56 bg-[#FFFDF8] rounded-xl shadow-[4px_4px_0px_#171717] border-2 border-[#171717] p-1.5 z-50 animate-in fade-in duration-100">
-                  <div className="px-3 py-1.5 text-[10px] font-black uppercase text-neutral-500 border-b-2 border-[#171717]/15 font-space">
+                <div className="dropdown-panel absolute right-0 mt-2 w-56 bg-white rounded-xl border border-[#E3DED5] shadow-[0_14px_34px_-12px_rgba(23,28,43,0.18)] p-1.5 z-50">
+                  <div className="px-2.5 py-1.5 text-[11px] font-medium text-[#747782] border-b border-[#E3DED5]/80 mb-1">
                     {t('topbar.select_language')}
                   </div>
                   {(['id', 'en', 'zh', 'ms'] as Language[]).map((langCode) => {
-                    const meta = headerLangMeta[langCode];
+                    const meta = langMeta[langCode];
+                    const isSelected = language === langCode;
                     return (
                       <button
                         key={langCode}
+                        type="button"
                         onClick={() => handleSelectLang(langCode)}
-                        className={`w-full text-left px-3 py-2 text-xs rounded-lg flex items-center justify-between transition-colors mt-1 cursor-pointer font-space border-2 ${
-                          language === langCode
-                            ? 'bg-[#D9252A] text-white border-[#171717] font-black shadow-[2px_2px_0px_#171717]'
-                            : 'border-transparent text-[#171717] hover:bg-[#F5F0E6]'
+                        className={`w-full text-left px-2.5 py-2 rounded-lg text-xs flex items-center justify-between transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#F6F4EF] text-[#171C2B] font-semibold'
+                            : 'text-[#171C2B] hover:bg-[#F6F4EF]/65'
                         }`}
                       >
-                        <div className="flex items-center gap-2">
-                          <span>{meta.flag}</span>
-                          <div>
-                            <div className="font-bold">{meta.label}</div>
-                            <div className={`text-[10px] ${language === langCode ? 'text-white/80' : 'text-neutral-500'}`}>{meta.sub}</div>
-                          </div>
+                        <div>
+                          <div>{meta.label}</div>
+                          <div className="text-[11px] text-[#747782]">{meta.currency}</div>
                         </div>
-                        {language === langCode && <Check className="w-4 h-4 text-white stroke-[3]" />}
+                        {isSelected && <Check className="w-3.5 h-3.5 text-[#4D896A]" />}
                       </button>
                     );
                   })}
@@ -242,29 +280,18 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </div>
 
-            {/* Cart Button with Count Badge */}
+            {/* Track Order Shortcut */}
             <button
-              onClick={onOpenCart}
-              id="header-cart-btn"
-              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-xl border-2 border-[#171717] text-xs font-black transition-all duration-150 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none shadow-[2px_2px_0px_#171717] cursor-pointer font-space uppercase ${
-                cartCount > 0
-                  ? 'bg-[#FFF0E0] text-[#D9252A]'
-                  : 'bg-[#FFFDF8] text-[#171717] hover:bg-white'
-              }`}
-              title="Buka Keranjang"
+              type="button"
+              onClick={onOpenOrderLookup}
+              className="hidden sm:inline-flex h-9 w-9 rounded-xl border border-[#E3DED5] bg-white hover:border-[#CFC8BA] text-[#171C2B] items-center justify-center transition-colors duration-150 cursor-pointer"
+              title={t('topbar.track_order')}
+              aria-label={t('topbar.track_order')}
             >
-              <ShoppingCart className={`w-3.5 h-3.5 ${cartCount > 0 ? 'text-[#D9252A]' : 'text-[#171717]'}`} />
-              <span className="hidden xs:inline">{t('nav.cart')}</span>
-              <span
-                className={`text-white text-[10px] font-black px-1.5 py-0.5 rounded min-w-[18px] sm:min-w-[20px] text-center leading-none border border-[#171717] ${
-                  cartCount > 0 ? 'bg-[#D9252A]' : 'bg-[#101321]'
-                }`}
-              >
-                {cartCount}
-              </span>
+              <PackageSearch className="w-4 h-4 text-[#171C2B]" />
             </button>
 
-            {/* Customer Order Notification Bell Button */}
+            {/* Customer Notification Bell */}
             <div className="relative" ref={notifDropdownRef}>
               <button
                 type="button"
@@ -276,35 +303,50 @@ export const Header: React.FC<HeaderProps> = ({
                     onOpenNotifications();
                   }
                 }}
-                className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#FFFDF8] hover:bg-white text-[#171717] flex items-center justify-center border-2 border-[#171717] shadow-[2px_2px_0px_#171717] hover:-translate-x-px hover:-translate-y-px active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-transform duration-150 cursor-pointer flex-shrink-0"
-                title="Notifikasi Pesanan"
-                aria-label="Notifikasi Pesanan"
+                className="relative h-9 w-9 rounded-xl border border-[#E3DED5] bg-white hover:border-[#CFC8BA] text-[#171C2B] flex items-center justify-center transition-colors duration-150 cursor-pointer"
+                title={pick({
+                  id: 'Notifikasi Pesanan',
+                  en: 'Order Notifications',
+                  zh: '订单通知',
+                  ms: 'Notifikasi Pesanan',
+                })}
+                aria-label="Order Notifications"
               >
-                <Bell className="w-4 h-4 text-[#171717]" />
+                <Bell className="w-4 h-4" />
                 {unreadNotificationCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#D9252A] text-white text-[10px] font-black border border-[#171717] flex items-center justify-center leading-none">
+                  <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#C94B50] text-white text-[10px] font-semibold flex items-center justify-center leading-none tabular-nums">
                     {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
                   </span>
                 )}
               </button>
 
               {notifDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-80 max-w-[90vw] bg-[#FFFDF8] rounded-xl shadow-[4px_4px_0px_#171717] border-2 border-[#171717] p-2 z-50 animate-in fade-in duration-100 font-space">
-                  <div className="px-3 py-2 border-b-2 border-[#171717]/15 flex items-center justify-between">
-                    <span className="text-[11px] font-black uppercase text-[#101321]">
-                      Notifikasi Pesanan
+                <div className="dropdown-panel absolute right-0 mt-2 w-80 max-w-[90vw] bg-white rounded-xl border border-[#E3DED5] shadow-[0_14px_34px_-12px_rgba(23,28,43,0.18)] p-2 z-50">
+                  <div className="px-3 py-2 border-b border-[#E3DED5] flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[#171C2B] font-display">
+                      {pick({
+                        id: 'Notifikasi Pesanan',
+                        en: 'Order Notifications',
+                        zh: '订单通知',
+                        ms: 'Notifikasi Pesanan',
+                      })}
                     </span>
-                    <span className="text-[10px] font-bold text-neutral-500">
-                      {notifications.length} item
+                    <span className="text-[11px] text-[#747782] tabular-nums">
+                      {notifications.length}
                     </span>
                   </div>
 
                   {notifications.length === 0 ? (
-                    <div className="p-4 text-center text-xs text-neutral-500 font-medium">
-                      Belum ada notifikasi verifikasi pembayaran untuk pesanan Anda.
+                    <div className="p-5 text-center text-xs text-[#747782]">
+                      {pick({
+                        id: 'Belum ada notifikasi verifikasi pembayaran.',
+                        en: 'No payment verification notifications yet.',
+                        zh: '暂无付款核验通知。',
+                        ms: 'Belum ada notifikasi pengesahan pembayaran.',
+                      })}
                     </div>
                   ) : (
-                    <div className="max-h-72 overflow-y-auto divide-y divide-[#171717]/10 mt-1">
+                    <div className="max-h-72 overflow-y-auto divide-y divide-[#E3DED5]/70 mt-1 slim-scrollbar">
                       {notifications.map((notif) => (
                         <button
                           key={notif.id}
@@ -315,33 +357,33 @@ export const Header: React.FC<HeaderProps> = ({
                               onSelectNotification(notif);
                             }
                           }}
-                          className={`w-full text-left p-2.5 rounded-lg hover:bg-[#F5F0E6] transition-colors flex items-start gap-2.5 cursor-pointer ${
-                            !notif.isRead ? 'bg-amber-50/80' : ''
+                          className={`w-full text-left p-2.5 rounded-lg hover:bg-[#F6F4EF] transition-colors flex items-start gap-2.5 cursor-pointer ${
+                            !notif.isRead ? 'bg-[#F6F4EF]/75' : ''
                           }`}
                         >
                           {notif.status === 'PAID' ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                            <CheckCircle2 className="w-4 h-4 text-[#4D896A] shrink-0 mt-0.5" />
                           ) : (
-                            <XCircle className="w-4 h-4 text-[#D9252A] shrink-0 mt-0.5" />
+                            <XCircle className="w-4 h-4 text-[#C94B50] shrink-0 mt-0.5" />
                           )}
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-1.5">
-                              <span className="text-[10px] font-mono font-black text-[#101321]">
+                              <span className="text-[11px] font-mono font-semibold text-[#171C2B]">
                                 #{notif.orderNumber}
                               </span>
                               {!notif.isRead && (
-                                <span className="w-2 h-2 rounded-full bg-[#D9252A] shrink-0" />
+                                <span className="w-2 h-2 rounded-full bg-[#C94B50] shrink-0" />
                               )}
                             </div>
-                            <p className="text-[11px] font-bold text-[#171717] leading-snug mt-0.5">
+                            <p className="text-xs text-[#171C2B] leading-snug mt-0.5">
                               {notif.message}
                             </p>
                             {notif.rejectionReason && (
-                              <p className="text-[10px] text-rose-700 mt-0.5 line-clamp-2">
-                                Alasan: {notif.rejectionReason}
+                              <p className="text-[11px] text-[#C94B50] mt-0.5 line-clamp-2">
+                                {notif.rejectionReason}
                               </p>
                             )}
-                            <span className="text-[9px] text-neutral-500 font-mono block mt-1">
+                            <span className="text-[10px] text-[#747782] block mt-1 tabular-nums">
                               {new Date(notif.verifiedAt || notif.createdAt).toLocaleString('id-ID')}
                             </span>
                           </div>
@@ -353,53 +395,63 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </div>
 
-            {/* Telegram Button linking to @buybitsofficial */}
-            <a
-              href="https://t.me/buybitsofficial"
-              target="_blank"
-              rel="noreferrer"
-              id="header-telegram-btn"
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#2AABEE] text-white flex items-center justify-center border-2 border-[#171717] shadow-[2px_2px_0px_#171717] hover:-translate-x-px hover:-translate-y-px active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-transform duration-150 cursor-pointer flex-shrink-0"
-              title="Hubungi Admin Telegram @buybitsofficial"
+            {/* Shopping Cart Button */}
+            <button
+              type="button"
+              id="header-cart-btn"
+              onClick={onOpenCart}
+              className="relative h-9 px-2.5 sm:px-3 rounded-xl border border-[#E3DED5] bg-white hover:border-[#CFC8BA] text-[#171C2B] text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
+              title={t('nav.cart')}
+              aria-label={t('nav.cart')}
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                className="w-3.5 h-3.5 sm:w-4 sm:h-4 translate-x-[-1px] translate-y-[1px]"
+              <ShoppingCart className="w-4 h-4" />
+              <span className="hidden xl:inline">{t('nav.cart')}</span>
+              <span
+                className={`min-w-[18px] h-[18px] px-1 rounded-md text-[11px] font-semibold flex items-center justify-center tabular-nums ${
+                  cartCount > 0
+                    ? 'bg-[#C94B50] text-white'
+                    : 'bg-[#E9E5DC] text-[#171C2B]'
+                }`}
               >
-                <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" />
-              </svg>
-            </a>
+                {cartCount}
+              </span>
+            </button>
 
-            {/* User Login / Profile Button */}
+            {/* User Account */}
             {currentUser ? (
-              <div className="relative">
+              <div className="relative" ref={userDropdownRef}>
                 <button
-                  onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                  className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#FFFDF8] border-2 border-[#171717] text-[#171717] text-xs font-black shadow-[2px_2px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-transform duration-150 cursor-pointer font-space"
+                  type="button"
+                  onClick={() => setUserDropdownOpen((prev) => !prev)}
+                  className="h-9 px-2.5 rounded-xl border border-[#E3DED5] bg-white hover:border-[#CFC8BA] text-[#171C2B] text-xs font-medium flex items-center gap-2 transition-colors duration-150 cursor-pointer"
                 >
                   <img
                     src={currentUser.avatar}
                     alt={currentUser.name}
-                    className="w-5 h-5 rounded-md object-cover border border-[#171717]"
+                    className="w-5 h-5 rounded-full object-cover border border-[#E3DED5]"
                   />
-                  <span className="hidden sm:inline max-w-[80px] truncate">
+                  <span className="hidden sm:inline max-w-[84px] truncate">
                     {currentUser.name}
                   </span>
                 </button>
 
                 {userDropdownOpen && (
-                  <div className="absolute right-0 mt-2 w-56 bg-[#FFFDF8] rounded-xl shadow-[4px_4px_0px_#171717] border-2 border-[#171717] p-2 z-50 animate-in fade-in duration-100 font-space">
-                    <div className="p-3 border-b-2 border-[#171717]/15">
-                      <p className="text-xs font-black text-[#171717]">{currentUser.name}</p>
-                      <p className="text-[11px] text-neutral-500 truncate">{currentUser.email}</p>
+                  <div className="dropdown-panel absolute right-0 mt-2 w-56 bg-white rounded-xl border border-[#E3DED5] shadow-[0_14px_34px_-12px_rgba(23,28,43,0.18)] p-1.5 z-50">
+                    <div className="px-3 py-2.5 border-b border-[#E3DED5] mb-1">
+                      <p className="text-xs font-semibold text-[#171C2B] truncate">
+                        {currentUser.name}
+                      </p>
+                      <p className="text-[11px] text-[#747782] truncate">
+                        {currentUser.email}
+                      </p>
                     </div>
                     <button
+                      type="button"
                       onClick={() => {
                         setUserDropdownOpen(false);
                         onOpenOrderLookup();
                       }}
-                      className="w-full text-left px-3 py-2 text-xs font-black text-[#D9252A] hover:bg-[#F5F0E6] rounded-lg transition-colors mt-1 cursor-pointer"
+                      className="w-full text-left px-3 py-2 text-xs font-medium text-[#171C2B] hover:bg-[#F6F4EF] rounded-lg transition-colors cursor-pointer"
                     >
                       {t('nav.my_orders')}
                     </button>
@@ -407,16 +459,17 @@ export const Header: React.FC<HeaderProps> = ({
                       href="https://t.me/buybitsofficial"
                       target="_blank"
                       rel="noreferrer"
-                      className="w-full text-left px-3 py-2 text-xs font-black text-[#2AABEE] hover:bg-[#F5F0E6] rounded-lg transition-colors flex items-center gap-1.5"
+                      className="block w-full text-left px-3 py-2 text-xs font-medium text-[#747782] hover:text-[#171C2B] hover:bg-[#F6F4EF] rounded-lg transition-colors"
                     >
-                      <span>Support @buybitsofficial</span>
+                      Telegram @buybitsofficial
                     </a>
                     <button
+                      type="button"
                       onClick={() => {
                         setUserDropdownOpen(false);
                         onLogout();
                       }}
-                      className="w-full text-left px-3 py-2 text-xs font-black text-neutral-600 hover:bg-[#F5F0E6] rounded-lg transition-colors cursor-pointer"
+                      className="w-full text-left px-3 py-2 text-xs font-medium text-[#C94B50] hover:bg-[#C94B50]/5 rounded-lg transition-colors cursor-pointer"
                     >
                       {t('nav.logout')}
                     </button>
@@ -425,126 +478,117 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             ) : (
               <button
+                type="button"
                 id="btn-open-login"
                 onClick={onOpenAuthModal}
-                className="flex items-center gap-1 px-2.5 xs:px-4 py-1.5 xs:py-2 rounded-xl bg-[#101321] hover:bg-[#F28C28] text-[#FFFDF8] text-[11px] xs:text-xs font-black uppercase tracking-wider transition-colors duration-150 border-2 border-[#171717] shadow-[2px_2px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none cursor-pointer font-space"
+                className="h-9 px-3.5 rounded-xl bg-[#171C2B] hover:bg-[#232A3E] text-white text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
               >
-                <LogIn className="w-3.5 h-3.5 text-[#F28C28]" />
+                <UserIcon className="w-3.5 h-3.5" />
                 <span className="hidden xs:inline">{t('nav.sign_in')}</span>
               </button>
             )}
 
-            {/* Mobile Hamburger Toggle */}
+            {/* Mobile Menu Toggle */}
             <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-1.5 sm:p-2 rounded-xl border-2 border-[#171717] text-[#171717] bg-[#FFFDF8] hover:bg-white shadow-[2px_2px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-transform cursor-pointer flex-shrink-0"
-              aria-label="Menu"
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="lg:hidden h-9 w-9 rounded-xl border border-[#E3DED5] bg-white text-[#171C2B] flex items-center justify-center transition-colors cursor-pointer"
+              aria-label="Toggle menu"
+              aria-expanded={mobileMenuOpen}
             >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <MenuIcon className="w-5 h-5" />}
+              {mobileMenuOpen ? <X className="w-4 h-4" /> : <MenuIcon className="w-4 h-4" />}
             </button>
           </div>
         </div>
 
-        {/* Mobile Navigation Drawer */}
+        {/* Mobile Drawer */}
         {mobileMenuOpen && (
-          <div className="md:hidden py-4 border-t-2 border-[#171717] space-y-3 font-space">
-            {/* Mobile Language Switcher Card */}
-            <div className="bg-[#FFFDF8] p-3 rounded-xl flex items-center justify-between border-2 border-[#171717] shadow-[3px_3px_0px_#171717]">
-              <div className="flex items-center gap-1.5 text-xs font-black text-[#171717]">
-                <Globe className="w-3.5 h-3.5 text-[#F28C28]" />
-                <span>Bahasa / Language:</span>
-              </div>
-              <div className="flex items-center gap-1 flex-wrap justify-end">
+          <div className="lg:hidden py-4 border-t border-[#E3DED5] space-y-4">
+            {/* Mobile Search */}
+            <div className="relative">
+              <Search className="w-4 h-4 text-[#747782] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder={searchPlaceholder}
+                className="w-full h-10 pl-9 pr-8 text-sm bg-white text-[#171C2B] placeholder:text-[#747782]/80 rounded-xl border border-[#E3DED5] focus:outline-none focus:border-[#171C2B]"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => onSearchChange('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#747782] cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Mobile Nav Links */}
+            <div className="grid grid-cols-2 gap-2">
+              {navItems.map((item) => {
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectTab(item.id);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`px-3.5 py-2.5 rounded-xl text-xs font-medium text-left border transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[#171C2B] text-white border-[#171C2B]'
+                        : 'bg-white text-[#171C2B] border-[#E3DED5] hover:bg-[#E9E5DC]/50'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenOrderLookup();
+                }}
+                className="px-3.5 py-2.5 rounded-xl text-xs font-medium text-left border border-[#E3DED5] bg-white text-[#171C2B] hover:bg-[#E9E5DC]/50 transition-colors cursor-pointer flex items-center gap-1.5"
+              >
+                <PackageSearch className="w-3.5 h-3.5 text-[#747782]" />
+                <span>{t('topbar.track_order')}</span>
+              </button>
+            </div>
+
+            {/* Mobile Language & Currency Selector */}
+            <div className="pt-3 border-t border-[#E3DED5] flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[#747782] flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5" />
+                <span>{pick({ id: 'Bahasa', en: 'Language', zh: '语言', ms: 'Bahasa' })}</span>
+              </span>
+              <div className="flex items-center gap-1.5">
                 {(['id', 'en', 'zh', 'ms'] as Language[]).map((langCode) => (
                   <button
                     key={langCode}
+                    type="button"
                     onClick={() => handleSelectLang(langCode)}
-                    className={`px-2 py-1 rounded-md text-xs font-black transition-colors cursor-pointer border-2 ${
+                    className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                       language === langCode
-                        ? 'bg-[#D9252A] text-white border-[#171717]'
-                        : 'bg-white text-[#171717] border-neutral-300'
+                        ? 'bg-[#171C2B] text-white border-[#171C2B]'
+                        : 'bg-white text-[#171C2B] border-[#E3DED5]'
                     }`}
                   >
-                    {headerLangMeta[langCode].flag} {headerLangMeta[langCode].short}
+                    {langMeta[langCode].code}
                   </button>
                 ))}
               </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => {
-                  onSelectTab('HOME');
-                  setMobileMenuOpen(false);
-                }}
-                className={`px-4 py-2.5 rounded-xl text-xs font-black text-left border-2 border-[#171717] shadow-[2px_2px_0px_#171717] ${
-                  activeTab === 'HOME' ? 'bg-[#F28C28] text-white' : 'bg-[#FFFDF8] text-[#171717]'
-                }`}
-              >
-                {t('nav.home')}
-              </button>
-              <button
-                onClick={() => {
-                  onSelectTab('PRODUK AKUN');
-                  setMobileMenuOpen(false);
-                }}
-                className={`px-4 py-2.5 rounded-xl text-xs font-black text-left border-2 border-[#171717] shadow-[2px_2px_0px_#171717] flex items-center justify-between ${
-                  activeTab === 'PRODUK AKUN' ? 'bg-[#F28C28] text-white' : 'bg-[#FFFDF8] text-[#171717]'
-                }`}
-              >
-                <span>{t('nav.account_products')}</span>
-              </button>
-              <button
-                onClick={() => {
-                  onSelectTab('MENU');
-                  setMobileMenuOpen(false);
-                }}
-                className={`px-4 py-2.5 rounded-xl text-xs font-black text-left border-2 border-[#171717] shadow-[2px_2px_0px_#171717] ${
-                  activeTab === 'MENU' ? 'bg-[#F28C28] text-white' : 'bg-[#FFFDF8] text-[#171717]'
-                }`}
-              >
-                {t('nav.store')}
-              </button>
-              <button
-                onClick={() => {
-                  onSelectTab('FLASH SALE');
-                  setMobileMenuOpen(false);
-                }}
-                className={`px-4 py-2.5 rounded-xl text-xs font-black text-left border-2 border-[#171717] shadow-[2px_2px_0px_#171717] flex items-center justify-between ${
-                  activeTab === 'FLASH SALE' ? 'bg-[#D9252A] text-white' : 'bg-[#FFFDF8] text-[#171717]'
-                }`}
-              >
-                <span>{t('nav.flash_sale')}</span>
-                <span className="bg-[#D9252A] text-white text-[9px] font-black px-1.5 py-0.5 rounded border border-[#171717]">
-                  HOT
-                </span>
-              </button>
-              <button
-                onClick={() => {
-                  onSelectTab('ABOUT');
-                  setMobileMenuOpen(false);
-                }}
-                className={`col-span-2 px-4 py-2.5 rounded-xl text-xs font-black text-left border-2 border-[#171717] shadow-[2px_2px_0px_#171717] ${
-                  activeTab === 'ABOUT' ? 'bg-[#F28C28] text-white' : 'bg-[#FFFDF8] text-[#171717]'
-                }`}
-              >
-                {t('nav.about')}
-              </button>
-            </div>
-
-            <div className="flex flex-col gap-2 pt-2 border-t-2 border-[#171717]">
-              <a
-                href="https://t.me/buybitsofficial"
-                target="_blank"
-                rel="noreferrer"
-                className="w-full py-2.5 bg-[#2AABEE] text-white border-2 border-[#171717] rounded-xl text-xs font-black shadow-[3px_3px_0px_#171717] flex items-center justify-center gap-2"
-              >
-                <span>Chat Telegram @buybitsofficial</span>
-              </a>
             </div>
           </div>
         )}
       </div>
     </header>
+    </>
   );
 };

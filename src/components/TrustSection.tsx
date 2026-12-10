@@ -1,137 +1,122 @@
 import React from 'react';
-import { ShieldCheck, Zap, Award, Lock, Headphones, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, Zap, CheckCircle2, Headphones } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { Language } from '../i18n/translations';
+import { Reveal } from './ui/Reveal';
 
 export const TrustSection: React.FC = () => {
   const { language } = useLanguage();
   const pick = <T,>(map: Record<Language, T>): T => map[language] ?? map.id;
 
-  const trustPillars = [
+  const pillars = [
     {
       icon: ShieldCheck,
       title: pick({
-        id: 'Legal & Private Accounts',
-        en: 'Legal & Private Accounts',
-        zh: '正版独享私有账号',
-        ms: 'Akaun Sah & Peribadi',
+        id: 'Legalitas & Keamanan Produk',
+        en: 'Legitimate & Private Access',
+        zh: '合规与账号安全',
+        ms: 'Kesahihan & Keselamatan Produk',
       }),
       description: pick({
-        id: '100% akun private legal dengan email eksklusif dan keamanan sandi penuh, bukan akun curian atau shared ilegal.',
-        en: '100% legal private accounts with dedicated email & password control, never hacked or illegally shared.',
-        zh: '100% 正版官方账号，独享邮箱与独立密码管理，绝非盗号或非法混用。',
-        ms: '100% akaun sah peribadi dengan e-mel eksklusif & kata laluan sendiri, bukan akaun curian atau kongsi haram.',
+        id: 'Akun private yang dikelola secara transparan tanpa berbagi akses dengan pembeli lain sesuai spesifikasi tiap produk.',
+        en: 'Private accounts provisioned transparently without sharing credentials across unrelated buyers, matching each product specification.',
+        zh: '按照各商品规格透明提供独享账号访问权限，不与其他无关买家共享凭证。',
+        ms: 'Akaun peribadi disediakan secara telus tanpa berkongsi akses dengan pembeli lain mengikut spesifikasi produk.',
       }),
-      badge: pick({ id: '100% Dedicated', en: '100% Dedicated', zh: '独享专有', ms: '100% Khusus' }),
-      accent: '#DC2626',
     },
     {
       icon: Zap,
-      title: pick({ id: 'Instant Delivery', en: 'Instant Delivery', zh: '极速自动交付', ms: 'Penghantaran Pantas' }),
-      description: pick({
-        id: 'Kredensial akun atau lisensi API langsung dikirim otomatis dalam 1-3 menit setelah pembayaran QRIS terkonfirmasi.',
-        en: 'Account credentials or API keys are automatically delivered in 1-3 minutes once payment is verified.',
-        zh: '付款完成后系统自动发货，1-3 分钟内即可收到账号凭证或 API 密钥。',
-        ms: 'Akaun atau kunci API dihantar secara automatik dalam 1-3 minit selepas bayaran disahkan.',
+      title: pick({
+        id: 'Pengiriman Terstruktur',
+        en: 'Streamlined Fulfillment',
+        zh: '规范高效的交付流程',
+        ms: 'Penghantaran Teratur',
       }),
-      badge: pick({ id: '1-3 Menit', en: '1-3 Minutes', zh: '1-3 分钟', ms: '1-3 Minit' }),
-      accent: '#DC2626',
+      description: pick({
+        id: 'Pesanan segera diproses setelah pembayaran diverifikasi dan statusnya selalu dapat dipantau melalui fitur Lacak Pesanan.',
+        en: 'Orders are processed promptly after payment verification, with transparent status updates visible anytime in Order Tracking.',
+        zh: '付款核验后即刻处理订单，您可随时通过订单查询功能追踪最新进度。',
+        ms: 'Pesanan diproses segera selepas pengesahan pembayaran dan statusnya boleh dipantau melalui Jejak Pesanan.',
+      }),
     },
     {
-      icon: Award,
-      title: pick({ id: 'Full Warranty', en: 'Full Warranty', zh: '全周期售后质保', ms: 'Jaminan Penuh' }),
-      description: pick({
-        id: 'Garansi aktif selama durasi langganan. Pergantian akun instan atau perbaikan jika terjadi kendala teknis.',
-        en: 'Guaranteed support for your entire active subscription. Instant account replacement if any technical issue arises.',
-        zh: '订阅期内享受全周期售后保障，遇到技术问题直接极速换新或排查。',
-        ms: 'Jaminan sepanjang tempoh langganan. Penggantian akaun pantas jika terdapat sebarang isu teknikal.',
+      icon: CheckCircle2,
+      title: pick({
+        id: 'Garansi Sesuai Ketentuan',
+        en: 'Product-Specific Warranty',
+        zh: '按商品条款提供质保',
+        ms: 'Jaminan Mengikut Terma',
       }),
-      badge: pick({ id: 'Garansi Penuh', en: 'Full Replacement', zh: '保障护航', ms: 'Jaminan Penuh' }),
-      accent: '#DC2626',
-    },
-    {
-      icon: Lock,
-      title: pick({ id: 'Secure QRIS Payment', en: 'Secure QRIS Payment', zh: '安全 Dynamic QRIS 支付', ms: 'Bayaran QRIS Selamat' }),
       description: pick({
-        id: 'Standar Bank Indonesia (EMVCo) dengan kode nominal unik 3 digit, aman, otomatis tanpa upload bukti berbelit.',
-        en: 'Bank Indonesia standard (EMVCo) with unique 3-digit verification code for instant automated reconciliation.',
-        zh: '符合印尼央行标准，具备 3 位随机安全验证码，自动对账无需繁琐确认。',
-        ms: 'Piawaian Bank Indonesia dengan kod unik 3 digit untuk pengesahan automatik dan selamat.',
+        id: 'Setiap produk dilengkapi informasi masa aktif dan cakupan garansi yang jelas agar Anda mengetahui hak layanan sejak awal.',
+        en: 'Every listing clearly states its active duration and warranty coverage so you know your protection terms before checkout.',
+        zh: '每款商品均清晰标注有效期与质保范围，下单前即可明确服务保障条款。',
+        ms: 'Setiap produk memaparkan tempoh aktif dan liputan jaminan dengan jelas sebelum pembayaran.',
       }),
-      badge: pick({ id: 'Bank Indonesia', en: 'EMVCo QRIS', zh: '银联/QRIS', ms: 'Bank Indonesia' }),
-      accent: '#DC2626',
     },
     {
       icon: Headphones,
-      title: pick({ id: '24/7 Customer Support', en: '24/7 Customer Support', zh: '24 小时客服在线', ms: 'Khidmat Pelanggan 24/7' }),
-      description: pick({
-        id: 'Tim customer care siap melayani konsultasi pembelian, panduan login, hingga klaim garansi via Telegram @buybitsofficial.',
-        en: 'Our support team is always ready for purchase guidance, login setup, and warranty assistance via Telegram @buybitsofficial.',
-        zh: '专业客服团队随时解答选购疑问、登录配置与售后换新，Telegram @buybitsofficial 实时响应。',
-        ms: 'Pasukan sokongan sedia membantu panduan pembelian, cara log masuk dan tuntutan waranti melalui Telegram @buybitsofficial.',
+      title: pick({
+        id: 'Customer Support',
+        en: 'Responsive Support',
+        zh: '专属客户支持',
+        ms: 'Sokongan Pelanggan',
       }),
-      badge: pick({ id: '@buybitsofficial', en: '@buybitsofficial', zh: '专属客服', ms: '@buybitsofficial' }),
-      accent: '#DC2626',
+      description: pick({
+        id: 'Tim support siap membantu pertanyaan seputar produk, panduan penggunaan, hingga kendala akun melalui Telegram @buybitsofficial.',
+        en: 'Our team assists with product inquiries, onboarding guidance, and account troubleshooting via Telegram @buybitsofficial.',
+        zh: '通过官方 Telegram @buybitsofficial 提供产品咨询、登录指引与售后协助。',
+        ms: 'Pasukan sokongan sedia membantu pertanyaan produk, panduan log masuk dan bantuan akaun melalui Telegram @buybitsofficial.',
+      }),
     },
   ];
 
   return (
-    <section className="py-12 sm:py-16 bg-[#101321] text-[#FFFDF8] relative overflow-hidden border-t-2 border-[#171717]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        {/* Section Header */}
-        <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
-          <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-black text-white bg-[#D9252A] border-2 border-[#171717] px-3.5 py-1 rounded-full uppercase tracking-wider font-space shadow-[3px_3px_0px_#171717]">
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#F28C28]" />
+    <section className="py-16 sm:py-20 bg-white border-t border-[#E3DED5]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <Reveal durationMs={720} className="max-w-2xl mb-10 sm:mb-12">
+          <div className="inline-flex items-center gap-2 text-xs font-medium text-[#747782] mb-2.5">
+            <span className="w-5 h-[2px] bg-[#C94B50] rounded-full" />
+            <span>
+              {pick({
+                id: 'Standar Layanan BuyBitsOfficial',
+                en: 'Why BuyBitsOfficial',
+                zh: 'BuyBitsOfficial 服务标准',
+                ms: 'Standard Perkhidmatan BuyBitsOfficial',
+              })}
+            </span>
+          </div>
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#171C2B] tracking-[-0.02em]">
             {pick({
-              id: 'STANDAR KUALITAS BUYBITS',
-              en: 'BUYBITS QUALITY STANDARDS',
-              zh: 'BUYBITS 卓越服务标准',
-              ms: 'PIAWAIAN KUALITI BUYBITS',
-            })}
-          </span>
-          <h2 className="font-display text-2xl sm:text-4xl font-black uppercase tracking-tight mt-4 text-[#FFFDF8]">
-            {pick({
-              id: 'MENGAPA RIBUAN PELANGGAN MEMILIH KAMI?',
-              en: 'WHY THOUSANDS OF BUYERS CHOOSE US',
-              zh: '为何数千名开发者与用户选择我们？',
-              ms: 'MENGAPA RIBUAN PELANGGAN MEMILIH KAMI?',
+              id: 'Dirancang untuk Transaksi Digital yang Tenang dan Jelas',
+              en: 'Built for Clear, Dependable Digital Purchases',
+              zh: '为安心、透明的数字产品交易而构建',
+              ms: 'Direka untuk Transaksi Digital yang Jelas dan Teratur',
             })}
           </h2>
-          <p className="text-xs sm:text-sm text-[#FFFDF8]/70 mt-2">
-            {pick({
-              id: 'Komitmen kami memberikan layanan produk akun digital dan AI terbaik dengan keamanan dan kenyamanan maksimal.',
-              en: 'Our commitment to providing top-tier digital AI accounts with maximum reliability and security.',
-              zh: '专注为您提供最高品质、安全可靠的数字账号与 AI 工具支持。',
-              ms: 'Komitmen kami memberikan akaun digital & AI terbaik dengan jaminan keselamatan maksimum.',
-            })}
-          </p>
-        </div>
+        </Reveal>
 
-        {/* 5 Pillars Grid — Konoha Editorial Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {trustPillars.map((pillar, idx) => {
+        {/* 4 Minimalist Architectural Pillars */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-6">
+          {pillars.map((pillar, idx) => {
             const Icon = pillar.icon;
             return (
-              <div
+              <Reveal
                 key={idx}
-                className="bg-[#181D33] border-2 border-[#FFFDF8]/15 rounded-2xl p-6 transition-all duration-150 hover:border-[#F28C28] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_#F28C28] group shadow-[3px_3px_0px_#171717]"
+                delayMs={idx * 75}
+                durationMs={740}
+                className="pt-5 border-t border-[#E3DED5] space-y-3"
               >
-                <div className="flex items-center justify-between gap-3 mb-4">
-                  <div className="w-12 h-12 rounded-xl bg-[#F28C28] border-2 border-[#171717] text-white flex items-center justify-center shadow-[3px_3px_0px_#171717] transition-transform">
-                    <Icon className="w-6 h-6" />
-                  </div>
-                  <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg bg-[#101321] text-[#83B88A] border border-[#83B88A]/40 font-space">
-                    {pillar.badge}
-                  </span>
+                <div className="w-10 h-10 rounded-xl bg-[#F6F4EF] border border-[#E3DED5] text-[#171C2B] flex items-center justify-center">
+                  <Icon className="w-5 h-5 stroke-[1.75]" />
                 </div>
-
-                <h3 className="font-display text-base sm:text-lg font-black uppercase text-[#FFFDF8] tracking-tight mb-2 group-hover:text-[#F28C28] transition-colors">
+                <h3 className="font-display text-base font-semibold text-[#171C2B]">
                   {pillar.title}
                 </h3>
-                <p className="text-xs text-[#FFFDF8]/70 leading-relaxed">
+                <p className="text-xs sm:text-[13.5px] text-[#747782] leading-relaxed">
                   {pillar.description}
                 </p>
-              </div>
+              </Reveal>
             );
           })}
         </div>

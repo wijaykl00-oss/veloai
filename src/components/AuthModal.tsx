@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { X, ShieldCheck, Mail, Lock, User as UserIcon, Phone, Sparkles } from 'lucide-react';
+import { X, Mail, Lock, User as UserIcon, Phone } from 'lucide-react';
 import { User } from '../types';
 import { useLanguage } from '../context/LanguageContext';
+import { Language } from '../i18n/translations';
 import { ModalPortal } from './ModalPortal';
+import { BrandMark } from './ui/BrandMark';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -16,6 +18,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onLoginSuccess,
 }) => {
   const { language, t } = useLanguage();
+  const pick = <T,>(map: Record<Language, T>): T => map[language] ?? map.id;
   const [isRegister, setIsRegister] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -57,112 +60,112 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setTimeout(() => {
       const newUser: User = {
         id: `user-${Date.now()}`,
-        name: name.trim() || (isRegister ? 'Pelanggan Baru' : email.split('@')[0] || 'Member AI Store'),
-        email: email.trim() || 'user@aistore.id',
-        phone: phone.trim() || '081234567890',
-        avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(name || email || 'random')}`,
+        name: name.trim() || (isRegister ? 'Pelanggan Baru' : email.split('@')[0] || 'Member BuyBits'),
+        email: email.trim() || 'user@buybits.xyz',
+        phone: phone.trim() || '',
+        avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(name || email || 'BB')}`,
         isVerifiedBuyer: true,
       };
 
       onLoginSuccess(newUser);
       setIsLoading(false);
       onClose();
-    }, 600);
+    }, 500);
   };
 
   return (
     <ModalPortal isOpen={isOpen} onClose={onClose}>
-      <div className="modal-content bg-[#FFFDF8] rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-[6px_6px_0px_#171717] border-2 border-[#171717] relative font-space">
-        {/* Close Button */}
+      <div className="modal-content bg-white sm:rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-[0_24px_60px_-16px_rgba(23,28,43,0.22)] border border-[#E3DED5] relative">
+        {/* Close */}
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-5 right-5 bg-[#F5F0E6] border-2 border-[#171717] shadow-[2px_2px_0px_#171717] text-[#171717] hover:bg-[#D9252A] hover:text-white p-1.5 rounded-lg transition-colors duration-150 cursor-pointer active:translate-x-0.5 active:translate-y-0.5 active:shadow-none"
+          className="absolute top-5 right-5 w-8 h-8 rounded-lg bg-[#F6F4EF] border border-[#E3DED5] text-[#747782] hover:text-[#171C2B] hover:border-[#CFC8BA] flex items-center justify-center transition-colors cursor-pointer"
+          aria-label="Close"
         >
-          <X className="w-5 h-5 stroke-[2.5]" />
+          <X className="w-4 h-4" />
         </button>
 
         {/* Header */}
-        <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-xl bg-[#F28C28] border-2 border-[#171717] text-white flex items-center justify-center mx-auto mb-3 shadow-[3px_3px_0px_#171717]">
-            <ShieldCheck className="w-6 h-6 stroke-[2.5]" />
-          </div>
-          <h3 className="text-xl font-black text-[#101321] uppercase tracking-tight font-display">
+        <div className="mb-6">
+          <BrandMark className="w-10 h-10 mb-4" />
+          <h3 className="font-display text-xl font-bold text-[#171C2B] tracking-[-0.02em]">
             {isRegister ? t('auth.register_title') : t('auth.signin_title')}
           </h3>
-          <p className="text-xs text-[#171717]/75 mt-1 max-w-xs mx-auto font-medium">
+          <p className="text-xs sm:text-sm text-[#747782] mt-1 leading-relaxed">
             {isRegister ? t('auth.register_subtitle') : t('auth.signin_subtitle')}
           </p>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           {isRegister && (
             <div>
-              <label className="block text-[11px] font-black text-[#090D16] uppercase mb-1">
+              <label className="block text-xs font-medium text-[#171C2B] mb-1.5">
                 {t('auth.name_label')}
               </label>
               <div className="relative">
-                <UserIcon className="w-4 h-4 text-neutral-500 absolute left-3 top-3" />
+                <UserIcon className="w-4 h-4 text-[#747782] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   required
-                  placeholder="Contoh: Rian Pratama"
+                  placeholder={pick({ id: 'Nama lengkap', en: 'Full name', zh: '您的姓名', ms: 'Nama penuh' })}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 text-xs bg-white border-2 border-[#090D16] rounded-xl text-[#090D16] font-bold placeholder-neutral-400 focus:outline-hidden shadow-[2px_2px_0px_#090D16]"
+                  className="w-full h-10 pl-9 pr-3.5 text-sm bg-white border border-[#E3DED5] rounded-xl text-[#171C2B] placeholder:text-[#747782]/70 focus:outline-none focus:border-[#171C2B] focus:ring-2 focus:ring-[#171C2B]/10 transition-colors"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label className="block text-[11px] font-black text-[#090D16] uppercase mb-1">
+            <label className="block text-xs font-medium text-[#171C2B] mb-1.5">
               {t('auth.email_label')}
             </label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-neutral-500 absolute left-3 top-3" />
+              <Mail className="w-4 h-4 text-[#747782] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="email"
                 required
                 placeholder="nama@email.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs bg-white border-2 border-[#090D16] rounded-xl text-[#090D16] font-bold placeholder-neutral-400 focus:outline-hidden shadow-[2px_2px_0px_#090D16]"
+                className="w-full h-10 pl-9 pr-3.5 text-sm bg-white border border-[#E3DED5] rounded-xl text-[#171C2B] placeholder:text-[#747782]/70 focus:outline-none focus:border-[#171C2B] focus:ring-2 focus:ring-[#171C2B]/10 transition-colors"
               />
             </div>
           </div>
 
           {isRegister && (
             <div>
-              <label className="block text-[11px] font-black text-[#090D16] uppercase mb-1">
+              <label className="block text-xs font-medium text-[#171C2B] mb-1.5">
                 {t('auth.phone_label')}
               </label>
               <div className="relative">
-                <Phone className="w-4 h-4 text-neutral-500 absolute left-3 top-3" />
+                <Phone className="w-4 h-4 text-[#747782] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="tel"
                   placeholder="0812xxxxxxxx"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 text-xs bg-white border-2 border-[#090D16] rounded-xl text-[#090D16] font-bold placeholder-neutral-400 focus:outline-hidden shadow-[2px_2px_0px_#090D16]"
+                  className="w-full h-10 pl-9 pr-3.5 text-sm bg-white border border-[#E3DED5] rounded-xl text-[#171C2B] placeholder:text-[#747782]/70 focus:outline-none focus:border-[#171C2B] focus:ring-2 focus:ring-[#171C2B]/10 transition-colors"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label className="block text-[11px] font-black text-[#090D16] uppercase mb-1">
+            <label className="block text-xs font-medium text-[#171C2B] mb-1.5">
               {t('auth.password_label')}
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-neutral-500 absolute left-3 top-3" />
+              <Lock className="w-4 h-4 text-[#747782] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="password"
                 required
-                placeholder="Minimal 6 karakter"
+                placeholder={pick({ id: 'Minimal 6 karakter', en: 'At least 6 characters', zh: '至少 6 位字符', ms: 'Minimum 6 aksara' })}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs bg-white border-2 border-[#090D16] rounded-xl text-[#090D16] font-bold placeholder-neutral-400 focus:outline-hidden shadow-[2px_2px_0px_#090D16]"
+                className="w-full h-10 pl-9 pr-3.5 text-sm bg-white border border-[#E3DED5] rounded-xl text-[#171C2B] placeholder:text-[#747782]/70 focus:outline-none focus:border-[#171C2B] focus:ring-2 focus:ring-[#171C2B]/10 transition-colors"
               />
             </div>
           </div>
@@ -170,38 +173,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-3 rounded-xl bg-[#F28C28] hover:bg-[#DF7918] text-white text-xs font-black uppercase tracking-wider transition-colors duration-150 mt-4 border-2 border-[#171717] shadow-[4px_4px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full h-11 rounded-xl bg-[#171C2B] hover:bg-[#232A3E] text-white text-sm font-semibold transition-colors duration-150 mt-2 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {isLoading ? (
               <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
             ) : (
-              <>
-                <Sparkles className="w-4 h-4 text-[#FFFDF8]" />
-                <span>{isRegister ? t('auth.register_btn') : t('auth.signin_btn')}</span>
-              </>
+              <span>{isRegister ? t('auth.register_btn') : t('auth.signin_btn')}</span>
             )}
           </button>
         </form>
 
-        {/* Switch between Login and Register */}
-        <div className="text-center mt-5 pt-4 border-t-2 border-[#171717] text-xs text-neutral-700">
-          {isRegister ? (
-            <button
-              type="button"
-              onClick={() => setIsRegister(false)}
-              className="font-black text-[#D9252A] hover:underline cursor-pointer uppercase font-space"
-            >
-              {t('auth.have_account')}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setIsRegister(true)}
-              className="font-black text-[#D9252A] hover:underline cursor-pointer uppercase font-space"
-            >
-              {t('auth.no_account')}
-            </button>
-          )}
+        {/* Toggle */}
+        <div className="text-center mt-5 pt-4 border-t border-[#E3DED5] text-xs text-[#747782]">
+          <button
+            type="button"
+            onClick={() => setIsRegister((prev) => !prev)}
+            className="font-medium text-[#C94B50] hover:text-[#B13B40] hover:underline cursor-pointer"
+          >
+            {isRegister ? t('auth.have_account') : t('auth.no_account')}
+          </button>
         </div>
       </div>
     </ModalPortal>
