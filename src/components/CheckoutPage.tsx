@@ -1659,35 +1659,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     <span>SIMPAN / DOWNLOAD QRIS</span>
                   </button>
 
-                  {/* Cream Exact Amount Box + Copy Button */}
-                  <div className="w-full mt-5 bg-[#F5F2EA] border-2 border-black rounded-xl p-4 flex items-center justify-between gap-3 text-left">
-                    <div className="min-w-0">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-neutral-600 block">
-                        JUMLAH NOMINAL TEPAT YANG HARUS DIBAYAR:
-                      </span>
-                      <span className="text-2xl sm:text-3xl font-black text-[#DC2626] font-mono block mt-0.5">
-                        {formatIdr(activeOrder.finalTotalIdr)}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleCopyField('idr_amount', String(activeOrder.finalTotalIdr))
-                      }
-                      className="neo-btn-sm px-3.5 py-2 rounded-lg bg-white hover:bg-amber-100 text-xs font-black uppercase text-black flex items-center gap-1.5 cursor-pointer shrink-0"
-                    >
-                      {copiedField === 'idr_amount' ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>DISALIN</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>SALIN</span>
-                        </>
-                      )}
-                    </button>
+                  {/* Cream Price Box */}
+                  <div className="w-full mt-5 bg-[#F5F2EA] border-2 border-black rounded-xl p-4 flex items-center justify-center text-center">
+                    <span className="text-2xl sm:text-3xl font-black text-[#DC2626] font-mono">
+                      {formatIdr(activeOrder.finalTotalIdr)}
+                    </span>
                   </div>
                 </section>
               )}
