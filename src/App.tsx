@@ -31,6 +31,7 @@ import { FlashSaleProductCard } from './components/FlashSaleProductCard';
 import { ProductCard } from './components/ProductCard';
 import { TrustSection } from './components/TrustSection';
 import { Reveal } from './components/ui/Reveal';
+import { PageTransition } from './components/ui/PageTransition';
 import { useLanguage } from './context/LanguageContext';
 import { BlackoutDefense } from './security/BlackoutDefense';
 import { AntiAiWatermark } from './security/AntiAiWatermark';
@@ -106,6 +107,7 @@ function StorefrontApp() {
   });
 
   const [selectedQuickViewProduct, setSelectedQuickViewProduct] = useState<Product | null>(null);
+  const [isProductDetailOpen, setIsProductDetailOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState<boolean>(() => {
@@ -312,10 +314,11 @@ function StorefrontApp() {
   const openProductDetail = useCallback((product: Product) => {
     setIsCheckoutOpen(false); // Strict separation: close checkout if open
     setSelectedQuickViewProduct(product);
+    setIsProductDetailOpen(true);
   }, []);
 
   const closeProductDetail = useCallback(() => {
-    setSelectedQuickViewProduct(null);
+    setIsProductDetailOpen(false);
   }, []);
 
   // Dedicated Checkout Modal (Order & Delivery Information) Handler
@@ -356,7 +359,6 @@ function StorefrontApp() {
   const closeCheckout = useCallback(() => {
     setIsCheckoutOpen(false);
     setActiveTab('HOME');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
   const handleRemoveFromCart = useCallback(
@@ -484,28 +486,27 @@ function StorefrontApp() {
       <AntiAiWatermark />
 
       {/* Primary Secured Container (Blackout Target) */}
-      {isCheckoutOpen ? (
-        <div id="secured-content" className="min-h-screen relative">
-          <Suspense
-            fallback={
-              <div className="min-h-screen checkout-neobrutal-bg flex items-center justify-center p-6 font-space">
-                <div className="neo-card rounded-2xl px-6 py-4 text-sm font-black uppercase text-black">
-                  Memuat Halaman Checkout...
+      <div id="secured-content" className="min-h-screen bg-[#F5F3EE] relative">
+        <PageTransition transitionKey={isCheckoutOpen ? 'checkout-page' : 'storefront-page'}>
+          {isCheckoutOpen ? (
+            <Suspense
+              fallback={
+                <div className="min-h-screen checkout-neobrutal-bg flex items-center justify-center p-6 font-space">
+                  <div className="neo-card rounded-2xl px-6 py-4 text-sm font-black uppercase text-black">
+                    Memuat Halaman Checkout...
+                  </div>
                 </div>
-              </div>
-            }
-          >
-            <CheckoutPage
-              items={cartItems}
-              currentUser={currentUser}
-              onBackToCatalog={closeCheckout}
-              onOrderCompleted={handleCheckoutOrderCompleted}
-            />
-          </Suspense>
-        </div>
-      ) : (
+              }
+            >
+              <CheckoutPage
+                items={cartItems}
+                currentUser={currentUser}
+                onBackToCatalog={closeCheckout}
+                onOrderCompleted={handleCheckoutOrderCompleted}
+              />
+            </Suspense>
+          ) : (
       <div
-        id="secured-content"
         className="min-h-screen flex flex-col bg-[#F5F0E6] paper-bg text-[#171717] selection:bg-[#F28C28] selection:text-white relative"
       >
         {/* Realistic Tactile Paper Fiber & Grain Overlay (GPU isolated to avoid scroll repaint) */}
@@ -520,12 +521,11 @@ function StorefrontApp() {
           aria-hidden="true"
         />
 
-      {/* Header with buybitsofficial branding, red star icon & Telegram button */}
+      {/* Persistent Storefront Header (never flickers on tab switches) */}
       <Header
         activeTab={activeTab}
         onSelectTab={(tab) => {
           setActiveTab(tab);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         cartCount={totalCartCount}
         onOpenCart={() => setIsCartOpen(true)}
@@ -557,8 +557,9 @@ function StorefrontApp() {
         onSelectNotification={handleSelectNotification}
       />
 
-      {/* MAIN VIEW CONTENT ACCORDING TO ACTIVE TAB */}
+      {/* MAIN VIEW CONTENT ACCORDING TO ACTIVE TAB (Fade + Blur PageTransition) */}
       <main className="flex-1">
+        <PageTransition transitionKey={activeTab}>
         {/* 1. HOME VIEW */}
         {activeTab === 'HOME' && (
           <div>
@@ -708,6 +709,7 @@ function StorefrontApp() {
             <AboutView />
           </Suspense>
         )}
+        </PageTransition>
       </main>
 
       {/* FOOTER */}
@@ -851,15 +853,17 @@ function StorefrontApp() {
         </Reveal>
       </footer>
       </div>
-      )}
+          )}
+        </PageTransition>
+      </div>
 
       {/* POPUP MODALS (LAZY-LOADED & VIEWPORT FIXED CENTERING VIA PORTAL) */}
-      {/* 1. Product Detail Modal */}
+      {/* 1. Product Detail Modal (Persistent mount once opened for smooth Fade + Blur exit) */}
       {selectedQuickViewProduct && (
         <Suspense fallback={null}>
           <ProductDetailModal
             product={selectedQuickViewProduct}
-            isOpen={!!selectedQuickViewProduct}
+            isOpen={isProductDetailOpen}
             onClose={closeProductDetail}
             onAddToCart={handleAddToCart}
             onBuyNow={handleBuyNow}

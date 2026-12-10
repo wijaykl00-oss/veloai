@@ -127,7 +127,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     };
   }, [baseReviewsData, sessionReviews]);
 
-  if (!isOpen || !product || !localized) return null;
+  if (!product || !localized) return null;
 
   const handleAddEphemeralReview = (newReview: Review) => {
     setEphemeralReviewsByProduct((prev) => ({

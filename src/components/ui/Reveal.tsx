@@ -29,7 +29,7 @@ export const Reveal: React.FC<RevealProps> = ({
   children,
   className = '',
   delayMs = 0,
-  durationMs = 740,
+  durationMs = 550,
   as: Component = 'div',
   immediate = false,
 }) => {

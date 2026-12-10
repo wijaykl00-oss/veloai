@@ -51,6 +51,7 @@ import {
   getRemainingSecondsFromIso,
 } from '../services/orderService';
 import { BrandLogo } from './BrandLogo';
+import { PageTransition } from './ui/PageTransition';
 import { useLanguage } from '../context/LanguageContext';
 import { Language } from '../i18n/translations';
 import { localizeProduct } from '../i18n/productTranslations';
@@ -189,11 +190,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const hasHydratedRef = useRef(false);
 
   const cartSignature = computeCartSignature(items);
-
-  // Smooth scroll to top whenever checkout opens or step changes
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [step]);
 
   // Restore saved checkout draft / unpaid order when mounted
   useEffect(() => {
@@ -815,7 +811,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const currentStepNumber = step === 'form' ? 1 : step === 'payment' ? 2 : 3;
 
   return (
-    <div className="min-h-screen checkout-neobrutal-bg text-black font-space checkout-page-animate flex flex-col">
+    <div className="min-h-screen checkout-neobrutal-bg text-black font-space flex flex-col">
       {/* ==========================================================
           MINIMALIST STICKY CHECKOUT HEADER (ALL 3 STEPS)
          ========================================================== */}
@@ -977,13 +973,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
           MAIN STEP CONTENT AREA
          ========================================================== */}
       <main className="flex-1 w-full">
+        <PageTransition transitionKey={step}>
         {/* ========================================================
             HALAMAN 1: DETAIL PESANAN & METODE PEMBAYARAN
            ======================================================== */}
         {step === 'form' && (
           <div
-            key="step-form"
-            className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10 checkout-step-animate"
+            className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10"
           >
             <form
               onSubmit={handleProceedToPayment}
@@ -1469,8 +1465,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
            ======================================================== */}
         {step === 'payment' && activeOrder && (
           <div
-            key="step-payment"
-            className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10 space-y-6 checkout-step-animate"
+            className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10 space-y-6"
           >
             {/* FULL-WIDTH TOP BANNER */}
             <div className="neo-card rounded-2xl px-5 sm:px-7 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 neo-scroll-reveal">
@@ -1810,8 +1805,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
            ======================================================== */}
         {step === 'success' && completedOrder && (
           <div
-            key="step-success"
-            className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10 checkout-step-animate"
+            className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10"
           >
             <section className="neo-card rounded-2xl p-6 sm:p-10 neo-scroll-reveal">
               {/* SUCCESS HEADER */}
@@ -2006,6 +2000,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             </section>
           </div>
         )}
+        </PageTransition>
       </main>
     </div>
   );
