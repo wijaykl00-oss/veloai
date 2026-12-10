@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { Product, Review, User } from '../types';
 import { BrandLogo } from './BrandLogo';
-import { formatUsd, formatIdr, convertUsdToIdr, convertIdrToUsd, formatPriceByLanguage } from '../data/products';
+import { convertUsdToIdr, convertIdrToUsd, formatPriceByLanguage } from '../data/products';
 import { getProductReviewsData } from '../data/reviews';
 import { useLanguage } from '../context/LanguageContext';
 import { Language } from '../i18n/translations';
@@ -216,7 +216,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         <button
           onClick={onClose}
           className="absolute top-3 right-3 sm:top-5 sm:right-5 w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-[#F5F0E6] border-2 border-[#171717] shadow-[2px_2px_0px_#171717] text-[#171717] hover:bg-[#D9252A] hover:text-white transition-colors duration-150 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none flex items-center justify-center cursor-pointer z-30"
-          title="Tutup"
+          title={pick({ id: 'Tutup', en: 'Close', zh: '关闭', ms: 'Tutup' })}
         >
           <X className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5]" />
         </button>
@@ -253,17 +253,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             <div className="flex flex-col justify-between">
               <div>
                 {/* Brand Logo & Product Name */}
-                <div className="flex items-center gap-2.5 mb-2">
+                <div className="flex items-center gap-2.5 mb-3">
                   <BrandLogo brand={product.brand} size="md" imageUrl={product.imageUrl} alt={localized.name} />
                   <h2 className="text-2xl sm:text-3xl font-black text-[#101321] tracking-tight font-display uppercase">
                     {localized.name}
                   </h2>
                 </div>
-
-                {/* Short Description */}
-                <p className="text-xs sm:text-sm text-[#171717]/75 leading-relaxed font-medium mb-3 whitespace-pre-line">
-                  {localized.description}
-                </p>
 
                 {/* Rating Row */}
                 <div className="flex items-center gap-2 mb-4">
@@ -283,25 +278,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     {displayPrice}
                   </span>
 
-                  {currencyMode === 'IDR' || language === 'id' ? (
-                    <span className="text-xs sm:text-sm font-semibold text-neutral-400 font-space">
-                      (~{formatUsd(convertIdrToUsd(effectivePriceIdr))})
-                    </span>
-                  ) : (
-                    <span className="text-xs sm:text-sm font-semibold text-neutral-400 font-space">
-                      (~{formatIdr(effectivePriceIdr)})
-                    </span>
-                  )}
-
                   {discountPercent > 0 && originalDisplayPrice && (
                     <span className="text-sm sm:text-base text-neutral-400 line-through font-space">
                       {originalDisplayPrice}
-                    </span>
-                  )}
-
-                  {discountPercent > 0 && (
-                    <span className="bg-[#DC2626] text-white text-[11px] font-black px-2.5 py-0.5 rounded-md font-space border-2 border-[#090D16] shadow-[2px_2px_0px_#090D16]">
-                      -{discountPercent}%
                     </span>
                   )}
                 </div>
@@ -362,10 +341,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#991B1B] bg-red-50 px-3 py-1 rounded-md border-2 border-[#7F1D1D] shadow-[2px_2px_0px_#7F1D1D] font-space">
                       <CheckCircle2 className="w-3.5 h-3.5 text-[#DC2626]" />
                       {pick({
-                        id: 'In Stock · Tersedia Sekarang',
-                        en: 'In Stock · Available Now',
-                        zh: '现货 · 立即开通',
-                        ms: 'Dalam Stok · Tersedia Sekarang',
+                        id: 'Akun Private - No Sharing - No Invite',
+                        en: 'Private Account - No Sharing - No Invite',
+                        zh: '独享账号 - 不共享 - 无需邀请',
+                        ms: 'Akun Private - No Sharing - No Invite',
                       })}
                     </span>
                   )}
@@ -381,39 +360,42 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     disabled
                     className="w-full py-3.5 rounded-xl bg-neutral-300 text-neutral-600 text-xs font-black uppercase tracking-wider cursor-not-allowed font-space border-2 border-neutral-400"
                   >
-                    SOLD OUT / HABIS TERJUAL
+                    {t('product.sold_out')}
                   </button>
                 ) : (
-                  <div className="flex flex-col sm:flex-row items-center gap-3">
-                    {/* BUY NOW Button */}
+                  <div className="flex flex-row items-stretch gap-3">
+                    {/* Buy Now Button (Full Width Expanded) */}
                     <button
                       type="button"
                       onClick={() => {
                         onBuyNow(activeProductWithTier);
                         onClose();
                       }}
-                      className="w-full sm:flex-1 py-3.5 px-6 rounded-xl bg-[#F28C28] hover:bg-[#DF7918] text-white text-xs sm:text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 border-2 border-[#171717] shadow-[4px_4px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-colors duration-150 cursor-pointer font-space"
+                      className="flex-1 py-3.5 px-6 rounded-xl bg-[#F28C28] hover:bg-[#DF7918] text-white text-xs sm:text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 border-2 border-[#171717] shadow-[4px_4px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-colors duration-150 cursor-pointer font-space"
                     >
                       <Zap className="w-4 h-4 fill-current" />
-                      <span>BUY NOW</span>
+                      <span>
+                        {pick({
+                          id: 'Beli Sekarang',
+                          en: 'Buy Now',
+                          zh: '立即购买',
+                          ms: 'Beli Sekarang',
+                        })}
+                      </span>
                     </button>
 
-                    {/* ADD TO CART Button */}
+                    {/* Compact Square Cart Icon Button */}
                     <button
                       type="button"
                       onClick={handleAddToCartClick}
-                      className="w-full sm:flex-1 py-3.5 px-6 rounded-xl bg-[#101321] hover:bg-[#D9252A] text-[#FFFDF8] border-2 border-[#171717] shadow-[4px_4px_0px_#171717] text-xs sm:text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-colors duration-150 cursor-pointer font-space relative"
+                      title={t('product.add_cart')}
+                      aria-label={t('product.add_cart')}
+                      className="w-12 sm:w-14 shrink-0 rounded-xl bg-[#101321] hover:bg-[#D9252A] text-[#FFFDF8] border-2 border-[#171717] shadow-[4px_4px_0px_#171717] flex items-center justify-center active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-colors duration-150 cursor-pointer relative"
                     >
                       {addedFeedback ? (
-                        <>
-                          <Check className="w-4 h-4 text-[#DC2626] stroke-[3]" />
-                          <span className="text-[#DC2626] font-black">DITAMBAHKAN!</span>
-                        </>
+                        <Check className="w-5 h-5 text-emerald-400 stroke-[3]" />
                       ) : (
-                        <>
-                          <ShoppingCart className="w-4 h-4" />
-                          <span>ADD TO CART</span>
-                        </>
+                        <ShoppingCart className="w-5 h-5" />
                       )}
                     </button>
                   </div>
@@ -436,7 +418,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     <Zap className="w-3.5 h-3.5 text-[#DC2626]" />
                     <span>
                       {pick({
-                        id: 'Instant Delivery',
+                        id: 'Pengiriman Instan',
                         en: 'Instant Delivery',
                         zh: '即时发货',
                         ms: 'Penghantaran Pantas',
@@ -447,7 +429,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     <Headphones className="w-3.5 h-3.5 text-[#DC2626]" />
                     <span>
                       {pick({
-                        id: '24/7 Support',
+                        id: 'Bantuan 24/7',
                         en: '24/7 Support',
                         zh: '24/7 全天候支持',
                         ms: 'Sokongan 24/7',
@@ -492,7 +474,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               >
                 <span>
                   {pick({
-                    id: `Customer Reviews (${reviewsData.totalCount})`,
+                    id: `Ulasan Pelanggan (${reviewsData.totalCount})`,
                     en: `Customer Reviews (${reviewsData.totalCount})`,
                     zh: `客户评价 (${reviewsData.totalCount})`,
                     ms: `Ulasan Pelanggan (${reviewsData.totalCount})`,
@@ -624,7 +606,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                                       {rev.isVerified ? (
                                         <span className="inline-flex items-center gap-1 text-[10px] font-black text-[#991B1B] bg-red-100 border border-red-300 px-1.5 py-0.2 rounded font-space">
                                           <Check className="w-3 h-3 text-[#DC2626] stroke-[3]" />
-                                          Verified Purchase
+                                          {pick({
+                                            id: 'Pembelian Terverifikasi',
+                                            en: 'Verified Purchase',
+                                            zh: '已验证购买',
+                                            ms: 'Pembelian Disahkan',
+                                          })}
                                         </span>
                                       ) : (
                                         <span className="inline-flex items-center gap-1 text-[10px] font-black text-amber-950 bg-amber-200 border border-[#090D16] px-1.5 py-0.2 rounded font-space">
@@ -756,7 +743,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         ms: 'Tempoh Akaun',
                       })}
                     </span>
-                    <span className="font-black text-base text-[#090D16]">{localized.durationBadge || '30 Hari'}</span>
+                    <span className="font-black text-base text-[#090D16]">
+                      {localized.durationBadge || pick({ id: '30 Hari', en: '30 Days', zh: '30 天', ms: '30 Hari' })}
+                    </span>
                   </div>
                   <div className="bg-white p-3.5 rounded-xl border-2 border-[#090D16] shadow-[3px_3px_0px_#090D16]">
                     <span className="text-[10px] uppercase font-black text-neutral-500 block mb-0.5">
@@ -778,7 +767,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         ms: 'Jaminan',
                       })}
                     </span>
-                    <span className="font-black text-base text-[#090D16]">{localized.warrantyText || 'Garansi Penuh 30 Hari'}</span>
+                    <span className="font-black text-base text-[#090D16]">
+                      {localized.warrantyText || pick({ id: 'Garansi Penuh 30 Hari', en: '30-Day Full Warranty', zh: '30 天全额质保', ms: 'Jaminan Penuh 30 Hari' })}
+                    </span>
                   </div>
                   <div className="bg-white p-3.5 rounded-xl border-2 border-[#090D16] shadow-[3px_3px_0px_#090D16]">
                     <span className="text-[10px] uppercase font-black text-neutral-500 block mb-0.5">
@@ -789,13 +780,22 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         ms: 'Masa Penghantaran',
                       })}
                     </span>
-                    <span className="font-black text-base text-[#090D16]">{localized.deliveryTime || 'Instant 1-3 Menit'}</span>
+                    <span className="font-black text-base text-[#090D16]">
+                      {localized.deliveryTime || pick({ id: 'Instan 1-3 Menit', en: 'Instant 1-3 Minutes', zh: '1-3 分钟即时发货', ms: 'Pantas 1-3 Minit' })}
+                    </span>
                   </div>
                 </div>
 
                 {product.specs && Object.keys(product.specs).length > 0 && (
                   <div className="pt-2 font-space">
-                    <h5 className="text-[11px] font-black text-[#090D16] uppercase mb-2">Detail Spesifikasi:</h5>
+                    <h5 className="text-[11px] font-black text-[#090D16] uppercase mb-2">
+                      {pick({
+                        id: 'Detail Spesifikasi:',
+                        en: 'Specification Details:',
+                        zh: '规格详情：',
+                        ms: 'Butiran Spesifikasi:',
+                      })}
+                    </h5>
                     <div className="space-y-1.5">
                       {Object.entries(product.specs).map(([key, val]) => (
                         <div key={key} className="flex justify-between text-xs py-1.5 px-2 bg-white border border-[#090D16] rounded-md">

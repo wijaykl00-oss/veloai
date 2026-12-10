@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { Product } from '../types';
 import { BrandLogo } from './BrandLogo';
-import { formatIdr, formatUsd, convertUsdToIdr, formatPriceByLanguage } from '../data/products';
+import { convertUsdToIdr, formatPriceByLanguage } from '../data/products';
 import { useLanguage } from '../context/LanguageContext';
 import { Language } from '../i18n/translations';
 import { localizeProduct } from '../i18n/productTranslations';
@@ -338,15 +338,6 @@ export const ProdukAkunView: React.FC<ProdukAkunViewProps> = React.memo(({
                             >
                               {displayPrice}
                             </span>
-                            {language === 'id' ? (
-                              <span className="text-[11px] font-semibold text-neutral-400 font-space">
-                                (~{formatPriceByLanguage(baseIdr, 'en')})
-                              </span>
-                            ) : (
-                              <span className="text-[11px] font-semibold text-neutral-400 font-space">
-                                (~{formatIdr(baseIdr)})
-                              </span>
-                            )}
                           </div>
 
                           {/* Minimal Purchase Alert Box */}

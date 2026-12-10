@@ -75,58 +75,16 @@ export const FlashSaleProductCard: React.FC<FlashSaleProductCardProps> = React.m
           <BrandLogo brand={product.brand} size="md" imageUrl={rawProduct.imageUrl} alt={product.name} />
         </div>
 
-        {/* Row 1: Badges Row */}
-        <div className="flex flex-wrap items-center gap-1.5 mb-2 font-space pr-10">
-          {rawProduct.isBestSeller !== false && (
-            <span className="bg-[#F5F0E6] text-[#171717] border-2 border-[#171717] rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider">
-              {rawProduct.bestSellerBadgeText || t('product.best_seller')}
-            </span>
-          )}
-
-          {product.durationBadge && (
-            <span className="bg-[#101321] text-[#FFFDF8] border-2 border-[#171717] rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase">
-              {product.durationBadge}
-            </span>
-          )}
-
-          {rawProduct.isBestSeller !== false && (
-            <span className="bg-[#D9252A] text-white border-2 border-[#171717] rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase">
-              {rawProduct.bestSellerBadgeText || product.categoryBadgeText || t('product.best_seller')}
-            </span>
-          )}
-        </div>
-
-        {/* Row 2: FLASH SALE Pill Badge */}
-        {rawProduct.isFlashSaleBadge !== false && (
-          <div className="mb-2">
-            <span className="bg-[#101321] text-[#F28C28] border-2 border-[#171717] rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase inline-flex items-center gap-1 font-space">
-              <Zap className="w-3 h-3 fill-[#F28C28] text-[#F28C28]" />
-              <span>{rawProduct.flashSaleBadgeText || t('product.flash_sale')}</span>
-            </span>
-          </div>
-        )}
-
         {/* Product Title */}
         <h3
           onClick={(e) => {
             e.stopPropagation();
             onQuickView(product);
           }}
-          className="text-lg sm:text-xl font-black tracking-tight leading-snug uppercase text-[#101321] font-display line-clamp-1 mt-2.5 group-hover:text-[#D9252A] transition-colors"
+          className="text-lg sm:text-xl font-black tracking-tight leading-snug uppercase text-[#101321] font-display line-clamp-1 mt-3 group-hover:text-[#D9252A] transition-colors"
         >
           {product.name}
         </h3>
-
-        {/* Product Description */}
-        <p
-          onClick={(e) => {
-            e.stopPropagation();
-            onQuickView(product);
-          }}
-          className="text-xs text-[#171717]/75 font-medium leading-relaxed mt-1 line-clamp-2"
-        >
-          {product.description || 'Akun premium kualitas terbaik dengan garansi aktif dan proses instan.'}
-        </p>
 
         {/* Security / Privacy Feature Badge (Konoha Green Accent) */}
         <div className="mt-2.5">
@@ -167,7 +125,7 @@ export const FlashSaleProductCard: React.FC<FlashSaleProductCardProps> = React.m
           </span>
 
           <span className="text-xs text-neutral-500 font-bold font-space">
-            /{product.durationBadge?.toLowerCase() || (language === 'zh' ? '月' : 'bln')}
+            /{product.durationBadge?.toLowerCase() || (language === 'zh' ? '月' : language === 'en' ? 'mo' : 'bln')}
           </span>
 
           {originalIdr > baseIdr && (

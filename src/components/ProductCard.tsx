@@ -1,10 +1,10 @@
 import React from 'react';
-import { ArrowUpRight, ShoppingCart, Star, ShieldCheck, Zap } from 'lucide-react';
+import { ArrowUpRight, ShoppingCart, Star, ShieldCheck } from 'lucide-react';
 import { Product } from '../types';
 import { BrandLogo } from './BrandLogo';
 import { convertUsdToIdr, formatIdr, formatUsd } from '../data/products';
 import { useLanguage } from '../context/LanguageContext';
-import { localizeProduct, translateCategoryLabel } from '../i18n/productTranslations';
+import { localizeProduct } from '../i18n/productTranslations';
 import { formatPriceByLanguage } from '../services/currencyService';
 
 interface ProductCardProps {
@@ -29,12 +29,6 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
 
   const isSoldOut = product.availableStock === 0 || (product.priceIdr ? product.priceIdr <= 0 : product.priceUsd < 0.1);
   const isFlashSaleEligible = !isSoldOut && (isFlashSaleActive || product.inFlashSaleBatch === 1);
-  const showBestSellerBadge =
-    product.isBestSeller !== undefined
-      ? product.isBestSeller
-      : product.categoryBadgeText === 'BEST SELLER';
-  const showFlashSaleBadge =
-    product.isFlashSaleBadge !== undefined ? product.isFlashSaleBadge : isFlashSaleEligible;
 
   // IDR Base Price
   const baseIdr = product.priceIdr || convertUsdToIdr(product.priceUsd);
@@ -106,44 +100,6 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
           </button>
         </div>
 
-        {/* Badges Row */}
-        <div className="flex flex-wrap items-center gap-1.5 mb-2">
-          <span
-            onClick={(e) => {
-              e.stopPropagation();
-              onQuickView(product);
-            }}
-            className="border-2 border-[#171717] text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider font-space bg-[#F5F0E6] text-[#171717]"
-          >
-            {product.categoryBadgeText || translateCategoryLabel(product.category, language)}
-          </span>
-
-          {product.durationBadge && (
-            <span
-              onClick={(e) => {
-                e.stopPropagation();
-                onQuickView(product);
-              }}
-              className="bg-[#101321] text-[#FFFDF8] border-2 border-[#171717] text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider font-space"
-            >
-              {product.durationBadge}
-            </span>
-          )}
-
-          {showBestSellerBadge && (
-            <span className="bg-[#D9252A] text-white border-2 border-[#171717] text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase font-space">
-              {product.bestSellerBadgeText || 'BEST SELLER'}
-            </span>
-          )}
-
-          {showFlashSaleBadge && (
-            <span className="bg-[#101321] text-[#F28C28] border-2 border-[#171717] text-[10px] font-black px-2 py-0.5 rounded-full uppercase flex items-center gap-1 font-space">
-              <Zap className="w-3 h-3 fill-[#F28C28] text-[#F28C28]" />
-              <span>{product.flashSaleBadgeText || 'FLASH SALE'}</span>
-            </span>
-          )}
-        </div>
-
         {/* Product Title */}
         <h3
           onClick={(e) => {
@@ -156,17 +112,6 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
         >
           {localized.name}
         </h3>
-
-        {/* Tagline */}
-        <p
-          onClick={(e) => {
-            e.stopPropagation();
-            onQuickView(product);
-          }}
-          className="text-xs text-[#171717]/75 line-clamp-2 mt-1 leading-relaxed min-h-[36px]"
-        >
-          {product.hasCustomDescription ? localized.description : localized.tagline || localized.description}
-        </p>
 
         {/* Trust Badge: Konoha Green Accent */}
         <div className="mt-2.5">
@@ -252,7 +197,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
               }}
               className="flex-1 py-2.5 px-4 rounded-xl bg-[#101321] hover:bg-[#D9252A] text-[#FFFDF8] text-xs sm:text-[13px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 border-2 border-[#171717] shadow-[2px_2px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-colors duration-150 cursor-pointer font-space"
             >
-              <span>{isFlashSaleEligible ? 'Beli Diskon' : t('product.buy')}</span>
+              <span>{isFlashSaleEligible ? t('product.buy_discount') : t('product.buy')}</span>
             </button>
 
             {/* Cart Button — Naruto Orange */}
