@@ -1171,13 +1171,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
                 {/* Scannable Dynamic QRIS Container */}
                 <div className="bg-white p-2.5 sm:p-3.5 rounded-xl border-2 border-[#090D16] shadow-[3px_3px_0px_#090D16] my-1.5 max-w-[260px] sm:max-w-[280px] w-full flex flex-col items-center">
-                  <div className="w-full flex items-center justify-between pb-1.5 mb-1.5 border-b border-neutral-200 text-[9px] font-black font-space">
-                    <span className="text-[#1677FF]">ALIPAY+ SUPPORTED</span>
-                    <span className="text-[#DC2626]">
-                      {qrisPayload ? 'DYNAMIC QRIS' : 'GPN QRIS STATIS'}
-                    </span>
-                  </div>
-
                   {qrisPayload ? (
                     <div className="w-full flex flex-col items-center p-2 bg-white rounded-lg">
                       <QRCodeSVG
