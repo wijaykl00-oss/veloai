@@ -205,15 +205,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 </span>{' '}
                 {t('hero.title_part2')}
               </h1>
-
-              <p className="text-xs sm:text-sm text-[#171717]/80 mt-3 max-w-xl font-medium leading-relaxed">
-                {{
-                  id: 'Penyedia Akun AI Resmi & Tools Digital Terpercaya — Akun Private, Legal, Bergaransi Penuh 30 Hari & Pengiriman Instan Otomatis.',
-                  en: 'Official & Trusted AI Accounts Marketplace — Private, 100% Legal, 30-Day Full Warranty & Instant Automated Delivery.',
-                  zh: '官方正版 AI 账号与开发工具精选商城 — 独享私有、合规质保、秒级自动发货与 24 小时售后支持。',
-                  ms: 'Pasaran Akaun AI & Alat Digital Rasmi Terpercaya — Akaun Peribadi, Sah, Waranti Penuh 30 Hari & Penghantaran Automatik.',
-                }[language]}
-              </p>
             </div>
 
             {/* Customer Stats & Primary/Secondary CTAs Row */}
