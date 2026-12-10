@@ -540,7 +540,7 @@ function sanitizeOrderForPublicLookup(order: Order): Order {
 }
 
 // ==========================================
-// 3. GET /api/orders - Authorized Lookup by orderNumber + email/token or email
+// 3. GET /api/orders - Authorized Exact Single-Order Lookup by orderNumber
 // ==========================================
 app.get('/api/orders', async (req, res) => {
   const { orderNumber, q, id, email, token } = req.query;
@@ -558,17 +558,22 @@ app.get('/api/orders', async (req, res) => {
   const cleanQuery = rawQuery.trim().replace(/^#+/, '');
   const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
 
-  if (!cleanQuery && !cleanEmail) {
+  if (!cleanQuery) {
     return res.status(400).json({
       success: false,
-      error: 'Masukkan Nomor Pesanan dan Email Anda untuk melacak pesanan.',
+      error: 'Masukkan Nomor Pesanan / Invoice Anda untuk melacak pesanan.',
     });
   }
 
-  let primaryOrder: Order | undefined = cleanQuery ? db.getOrderById(cleanQuery) : undefined;
-  const emailOrders = cleanEmail ? db.getOrdersByEmail(cleanEmail) : [];
+  const primaryOrder = db.getOrderById(cleanQuery);
+  if (!primaryOrder || primaryOrder.deletedAt) {
+    return res.status(404).json({
+      success: false,
+      error: 'Pesanan tidak ditemukan. Periksa kembali Nomor Pesanan Anda.',
+    });
+  }
 
-  if (cleanQuery && primaryOrder && !isOrderAuthorizedForCustomer(primaryOrder, cleanEmail, effectiveToken)) {
+  if (!isOrderAuthorizedForCustomer(primaryOrder, cleanEmail, effectiveToken)) {
     return res.status(403).json({
       success: false,
       code: 'ACCESS_TOKEN_OR_EMAIL_REQUIRED',
@@ -577,33 +582,12 @@ app.get('/api/orders', async (req, res) => {
     });
   }
 
-  const combinedMap = new Map<string, Order>();
-  if (primaryOrder && isOrderAuthorizedForCustomer(primaryOrder, cleanEmail, effectiveToken)) {
-    combinedMap.set(primaryOrder.id, sanitizeOrderForPublicLookup(primaryOrder));
-  }
-  for (const o of emailOrders) {
-    if (!combinedMap.has(o.id) && isOrderAuthorizedForCustomer(o, cleanEmail, effectiveToken)) {
-      combinedMap.set(o.id, sanitizeOrderForPublicLookup(o));
-    }
-  }
-
-  const orders = Array.from(combinedMap.values());
-  if (orders.length === 0) {
-    return res.status(404).json({
-      success: false,
-      error: 'Pesanan tidak ditemukan. Periksa kembali Nomor Pesanan atau Email Anda.',
-    });
-  }
-
+  const sanitizedOrder = sanitizeOrderForPublicLookup(primaryOrder);
   await db.flushPersistence();
 
   return res.json({
     success: true,
-    order:
-      primaryOrder && combinedMap.has(primaryOrder.id)
-        ? combinedMap.get(primaryOrder.id)
-        : orders[0],
-    orders,
+    order: sanitizedOrder,
   });
 });
 

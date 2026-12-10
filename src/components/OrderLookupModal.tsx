@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   X,
   Search,
@@ -16,10 +16,9 @@ import {
 import { Order } from '../types';
 import { formatIdr, formatPriceByLanguage, formatUsdt } from '../services/currencyService';
 import {
-  lookupOrders,
+  lookupOrder,
   saveOrderToLocalStore,
   getStoredOrderAccessToken,
-  getStoredOrders,
 } from '../services/orderService';
 import { useLanguage } from '../context/LanguageContext';
 import { ModalPortal } from './ModalPortal';
@@ -30,15 +29,6 @@ interface OrderLookupModalProps {
   onOpenUploadProof?: (order: Order) => void;
   defaultEmail?: string;
   initialOrderNumber?: string;
-}
-
-type OrderDecisionFilter = 'ALL' | 'PAID' | 'FAILED' | 'PENDING';
-
-function normalizeDecisionGroup(status: Order['status']): 'PAID' | 'FAILED' | 'PENDING' | 'OTHER' {
-  if (status === 'PAID' || status === 'FULFILLED') return 'PAID';
-  if (status === 'FAILED' || status === 'REJECTED') return 'FAILED';
-  if (status === 'PENDING') return 'PENDING';
-  return 'OTHER';
 }
 
 export const OrderLookupModal: React.FC<OrderLookupModalProps> = ({
@@ -52,9 +42,7 @@ export const OrderLookupModal: React.FC<OrderLookupModalProps> = ({
   const [orderQuery, setOrderQuery] = useState(initialOrderNumber);
   const [emailQuery, setEmailQuery] = useState(defaultEmail);
   const [isLoading, setIsLoading] = useState(false);
-  const [foundOrders, setFoundOrders] = useState<Order[]>([]);
   const [searchedOrder, setSearchedOrder] = useState<Order | null>(null);
-  const [decisionFilter, setDecisionFilter] = useState<OrderDecisionFilter>('ALL');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [zoomProofUrl, setZoomProofUrl] = useState<string | null>(null);
 
@@ -63,21 +51,20 @@ export const OrderLookupModal: React.FC<OrderLookupModalProps> = ({
       const cleanOrderQuery = rawOrderNum.trim().replace(/^#+/, '');
       const cleanEmail = rawEmail.trim();
 
-      if (!cleanOrderQuery && !cleanEmail) {
-        setErrorMessage('Masukkan Nomor Pesanan dan Email Anda untuk melacak pesanan.');
+      if (!cleanOrderQuery) {
+        setSearchedOrder(null);
+        setErrorMessage('Masukkan Nomor Pesanan / Invoice Anda terlebih dahulu.');
         return;
       }
 
       setIsLoading(true);
       setErrorMessage(null);
       setSearchedOrder(null);
-      setFoundOrders([]);
-      setDecisionFilter('ALL');
 
       try {
-        const storedToken = cleanOrderQuery ? getStoredOrderAccessToken(cleanOrderQuery) : undefined;
+        const storedToken = getStoredOrderAccessToken(cleanOrderQuery);
         const params = new URLSearchParams();
-        if (cleanOrderQuery) params.set('orderNumber', cleanOrderQuery);
+        params.set('orderNumber', cleanOrderQuery);
         if (cleanEmail) params.set('email', cleanEmail);
         if (storedToken) params.set('token', storedToken);
 
@@ -85,67 +72,47 @@ export const OrderLookupModal: React.FC<OrderLookupModalProps> = ({
           cache: 'no-store',
         }).catch(() => null);
 
-        const serverOrders: Order[] = [];
-        let primaryFromServer: Order | null = null;
         let errData: any = null;
 
         if (res) {
           const data = await res.json().catch(() => null);
-          if (res.ok && data?.success) {
-            if (Array.isArray(data.orders)) {
-              for (const o of data.orders) {
-                saveOrderToLocalStore(o);
-                serverOrders.push(o);
-              }
-            }
-            if (data.order) {
-              saveOrderToLocalStore(data.order);
-              primaryFromServer = data.order;
-              if (!serverOrders.some((o) => o.id === data.order.id)) {
-                serverOrders.unshift(data.order);
-              }
-            }
-          } else {
-            errData = data;
-            // Enforce strict security on 403 ACCESS_TOKEN_OR_EMAIL_REQUIRED: do not bypass via local cache
-            if (res.status === 403 && data?.code === 'ACCESS_TOKEN_OR_EMAIL_REQUIRED') {
-              throw new Error(
-                data.error ||
-                  'Masukkan Email pembeli yang terdaftar untuk memverifikasi kepemilikan pesanan ini.'
-              );
+          if (res.ok && data?.success && data?.order) {
+            saveOrderToLocalStore(data.order);
+            setSearchedOrder(data.order);
+            setIsLoading(false);
+            return;
+          }
+
+          errData = data;
+          if (res.status === 403 && data?.code === 'ACCESS_TOKEN_OR_EMAIL_REQUIRED') {
+            throw new Error(
+              data.error ||
+                'Masukkan Email pembeli yang terdaftar untuk memverifikasi kepemilikan pesanan ini.'
+            );
+          }
+          if (res.status === 404) {
+            throw new Error(
+              data?.error || 'Pesanan tidak ditemukan. Periksa kembali Nomor Pesanan Anda.'
+            );
+          }
+        } else {
+          // Offline fallback: only exact Order ID match already authenticated in this browser
+          const localMatch = lookupOrder(cleanOrderQuery);
+          if (localMatch) {
+            const hasLocalToken = Boolean(localMatch.customerAccessToken);
+            const hasEmailMatch =
+              Boolean(cleanEmail) &&
+              localMatch.customerEmail.toLowerCase() === cleanEmail.toLowerCase();
+            if (hasLocalToken || hasEmailMatch) {
+              setSearchedOrder(localMatch);
+              setIsLoading(false);
+              return;
             }
           }
-        }
-
-        // Only merge local orders that are already authenticated in this browser (same customer email or stored access token)
-        const localMatches = lookupOrders(cleanOrderQuery, cleanEmail).filter((localOrd) => {
-          const hasLocalToken = Boolean(localOrd.customerAccessToken);
-          const hasEmailMatch =
-            Boolean(cleanEmail) &&
-            localOrd.customerEmail.toLowerCase() === cleanEmail.toLowerCase();
-          return hasLocalToken || hasEmailMatch;
-        });
-
-        const mergedMap = new Map<string, Order>();
-        for (const o of serverOrders) {
-          mergedMap.set(o.id, o);
-        }
-        for (const localOrd of localMatches) {
-          if (!mergedMap.has(localOrd.id)) {
-            mergedMap.set(localOrd.id, localOrd);
-          }
-        }
-
-        const mergedList = Array.from(mergedMap.values());
-        if (mergedList.length > 0) {
-          setFoundOrders(mergedList);
-          setSearchedOrder(primaryFromServer || mergedList[0]);
-          setIsLoading(false);
-          return;
         }
 
         throw new Error(
-          errData?.error || 'Pesanan tidak ditemukan. Periksa kembali No. Order / Email Anda.'
+          errData?.error || 'Pesanan tidak ditemukan. Periksa kembali Nomor Pesanan Anda.'
         );
       } catch (err: any) {
         setErrorMessage(err.message || 'Gagal mencari data pesanan.');
@@ -156,7 +123,7 @@ export const OrderLookupModal: React.FC<OrderLookupModalProps> = ({
     []
   );
 
-  // Sync with notification click or logged-in user email when modal opens
+  // Sync only when opened from a specific notification; otherwise start blank and require typing Order ID
   useEffect(() => {
     if (!isOpen) return;
 
@@ -165,26 +132,20 @@ export const OrderLookupModal: React.FC<OrderLookupModalProps> = ({
 
     if (targetOrder) {
       setOrderQuery(targetOrder);
-      performLookup(targetOrder, emailQuery || targetEmail);
+      if (targetEmail) {
+        setEmailQuery(targetEmail);
+      }
+      performLookup(targetOrder, targetEmail || emailQuery);
       return;
     }
 
+    setOrderQuery('');
+    setSearchedOrder(null);
+    setErrorMessage(null);
     if (targetEmail && !emailQuery) {
       setEmailQuery(targetEmail);
     }
-
-    // Automatically load recent verified orders belonging to this browser on open
-    const stored = getStoredOrders();
-    if (stored.length > 0 && foundOrders.length === 0) {
-      const latest = stored[0];
-      performLookup(latest.orderNumber, targetEmail || latest.customerEmail);
-    }
   }, [isOpen, initialOrderNumber, defaultEmail]);
-
-  const filteredList = useMemo(() => {
-    if (decisionFilter === 'ALL') return foundOrders;
-    return foundOrders.filter((o) => normalizeDecisionGroup(o.status) === decisionFilter);
-  }, [foundOrders, decisionFilter]);
 
   if (!isOpen) return null;
 
@@ -276,6 +237,7 @@ export const OrderLookupModal: React.FC<OrderLookupModalProps> = ({
               </label>
               <input
                 type="text"
+                required
                 placeholder={t('order_lookup.order_id_placeholder')}
                 value={orderQuery}
                 onChange={(e) => setOrderQuery(e.target.value)}
@@ -320,105 +282,11 @@ export const OrderLookupModal: React.FC<OrderLookupModalProps> = ({
           </div>
         )}
 
-        {/* Order Results Container */}
-        {foundOrders.length > 0 && (
+        {/* Single Order Result Container (only shown after exact Order ID lookup) */}
+        {searchedOrder && (
           <div className="space-y-4 animate-in fade-in duration-150 max-h-[50vh] overflow-y-auto pr-1">
-            {foundOrders.length > 1 && (
-              <div className="p-3 bg-[#F5F0E6] border-2 border-[#090D16] rounded-xl space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[10px] font-black uppercase text-[#090D16]">
-                    Ditemukan {foundOrders.length} Pesanan Anda:
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        { key: 'ALL', label: 'Semua' },
-                        { key: 'PAID', label: 'Disetujui Admin' },
-                        { key: 'FAILED', label: 'Ditolak Admin' },
-                        { key: 'PENDING', label: 'Menunggu' },
-                      ] as { key: OrderDecisionFilter; label: string }[]
-                    ).map((tab) => (
-                      <button
-                        key={tab.key}
-                        type="button"
-                        onClick={() => {
-                          setDecisionFilter(tab.key);
-                          const nextList =
-                            tab.key === 'ALL'
-                              ? foundOrders
-                              : foundOrders.filter(
-                                  (o) => normalizeDecisionGroup(o.status) === tab.key
-                                );
-                          if (nextList.length > 0) {
-                            setSearchedOrder(nextList[0]);
-                          }
-                        }}
-                        className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase border-2 border-[#090D16] cursor-pointer ${
-                          decisionFilter === tab.key
-                            ? 'bg-[#101321] text-white'
-                            : 'bg-white text-[#090D16] hover:bg-amber-100'
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {filteredList.length === 0 ? (
-                  <p className="text-xs font-bold text-neutral-600 py-2">
-                    Tidak ada pesanan pada kategori status ini.
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {filteredList.map((ord) => {
-                      const isSelected = searchedOrder?.id === ord.id;
-                      const grp = normalizeDecisionGroup(ord.status);
-                      return (
-                        <button
-                          key={ord.id}
-                          type="button"
-                          onClick={() => setSearchedOrder(ord)}
-                          className={`text-left p-2.5 rounded-lg border-2 border-[#090D16] transition-all cursor-pointer ${
-                            isSelected
-                              ? 'bg-amber-200 shadow-[2px_2px_0px_#090D16]'
-                              : 'bg-white hover:bg-amber-50'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono font-black text-xs text-[#090D16]">
-                              #{ord.orderNumber}
-                            </span>
-                            <span
-                              className={`text-[9px] font-black uppercase px-2 py-0.5 rounded border border-[#090D16] ${
-                                grp === 'PAID'
-                                  ? 'bg-emerald-100 text-emerald-900'
-                                  : grp === 'FAILED'
-                                  ? 'bg-rose-100 text-rose-900'
-                                  : 'bg-amber-100 text-amber-900'
-                              }`}
-                            >
-                              {grp === 'PAID'
-                                ? 'DISETUJUI'
-                                : grp === 'FAILED'
-                                ? 'DITOLAK'
-                                : ord.status}
-                            </span>
-                          </div>
-                          <div className="text-[11px] font-bold text-neutral-700 truncate mt-1">
-                            {ord.items.map((i) => i.product.name).join(', ')}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* Selected Order Detail Card */}
-            {searchedOrder && (
-              <>
+            <>
                 <div className="p-4 rounded-xl bg-white border-2 border-[#090D16] shadow-[4px_4px_0px_#090D16] space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b-2 border-neutral-200">
                     <div>
@@ -713,7 +581,6 @@ export const OrderLookupModal: React.FC<OrderLookupModalProps> = ({
                   </div>
                 )}
               </>
-            )}
           </div>
         )}
 
