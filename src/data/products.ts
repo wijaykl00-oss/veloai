@@ -312,6 +312,47 @@ export const ALL_PRODUCTS: Product[] = [
     reviews: [INDONESIAN_REVIEWS_POOL[1]]
   },
 
+  // Gemini Ultra 20X (24 Bulan Promo)
+  {
+    id: "gemini-ultra-20x-24bln-flash",
+    name: "Gemini Ultra 20X",
+    category: "AI ASSISTANT",
+    vendor: "Google",
+    subCategory: "GOOGLE",
+    categoryBadgeText: "NEW 20X",
+    durationBadge: "24BLN",
+    badgeStyle: "outline",
+    tagline: "Gemini Ultra 20X kapasitas 20x lipat dengan masa aktif 24 bulan.",
+    description: "Akun Gemini Ultra 20X Private resmi dengan kapasitas 20x lipat, akses penuh fitur unggulan Google AI (Deep Think, Veo, Flow, Storage 20 TB), dan masa aktif 24 bulan.",
+    isPrivate: true,
+    rating: 4.9,
+    soldCount: 85,
+    priceIdr: 1200100,
+    originalPriceIdr: 81576000,
+    discountPercent: 99,
+    priceUsd: 72.30,
+    originalPriceUsd: 4914.22,
+    priceUnit: "/24 bln",
+    inFlashSaleBatch: 1,
+    brand: "google",
+    features: [
+      "Kapasitas 20x Lipat Ultra Tier",
+      "Masa aktif 24 Bulan",
+      "Deep Think, Veo & Storage 20 TB",
+      "Garansi Penuh 100%"
+    ],
+    specs: {
+      "Tipe Akun": "Akun Private Resmi",
+      "Kapasitas": "20X Ultra Tier",
+      "Durasi": "24 Bulan",
+      "Garansi": "Garansi Penuh 100%"
+    },
+    warrantyText: "Garansi Penuh 100%",
+    deliveryTime: "Instant 1-3 Menit",
+    availableStock: 7,
+    reviews: [INDONESIAN_REVIEWS_POOL[0]]
+  },
+
   // [7/19] ChatGPT Plus (AI ASSISTANT)
   {
     id: "chatgpt-plus",
@@ -1110,6 +1151,42 @@ export const FLASH_SALE_PRODUCTS: Product[] = [
     deliveryTime: "Instant 1-3 Menit",
     reviews: [INDONESIAN_REVIEWS_POOL[0]]
   },
+  {
+    id: "gemini-ultra-20x-24bln-flash",
+    name: "Gemini Ultra 20X",
+    category: "Gemini",
+    categoryBadgeText: "NEW 20X",
+    durationBadge: "24BLN",
+    priceIdr: 1200100,
+    originalPriceIdr: 81576000,
+    discountPercent: 99,
+    priceUsd: 72.30,
+    originalPriceUsd: 4914.22,
+    availableStock: 7,
+    rating: 4.9,
+    soldCount: 85,
+    inFlashSaleBatch: 1,
+    brand: "google",
+    tagline: "Gemini Ultra 20X kapasitas 20x lipat dengan masa aktif 24 bulan.",
+    description: "Akun Gemini Ultra 20X Private resmi dengan kapasitas 20x lipat, akses penuh fitur unggulan Google AI (Deep Think, Veo, Flow, Storage 20 TB), dan masa aktif 24 bulan.",
+    isPrivate: true,
+    priceUnit: "/24 bln",
+    badgeStyle: "outline",
+    features: [
+      "Kapasitas 20x Lipat Ultra Tier",
+      "Masa aktif 24 Bulan",
+      "Deep Think, Veo & Storage 20 TB",
+      "Garansi Penuh 100%"
+    ],
+    specs: {
+      "Tipe Akun": "Private Resmi",
+      "Kapasitas": "20X Ultra Tier",
+      "Durasi": "24 Bulan"
+    },
+    warrantyText: "Garansi Penuh 100%",
+    deliveryTime: "Instant 1-3 Menit",
+    reviews: [INDONESIAN_REVIEWS_POOL[0]]
+  },
 
   // --- CLAUDE (5) ---
   {
@@ -1757,10 +1834,11 @@ export const FLASH_SALE_PRODUCTS: Product[] = [
 export const CUSTOMER_FAVORITE_PRODUCTS: Product[] = [
   FLASH_SALE_PRODUCTS.find(p => p.id === 'gemini-pro-private-head-1bln') || FLASH_SALE_PRODUCTS[0],
   FLASH_SALE_PRODUCTS.find(p => p.id === 'gemini-ultra-6m-flash') || FLASH_SALE_PRODUCTS[2],
-  FLASH_SALE_PRODUCTS.find(p => p.id === 'claude-pro-flash') || FLASH_SALE_PRODUCTS[3],
-  FLASH_SALE_PRODUCTS.find(p => p.id === 'claude-max-5x-1bln-flash') || FLASH_SALE_PRODUCTS[5],
-  FLASH_SALE_PRODUCTS.find(p => p.id === 'claude-max-5x-3bln-flash') || FLASH_SALE_PRODUCTS[6],
-  FLASH_SALE_PRODUCTS.find(p => p.id === 'chatgpt-plus-flash') || FLASH_SALE_PRODUCTS[15],
+  FLASH_SALE_PRODUCTS.find(p => p.id === 'gemini-ultra-20x-24bln-flash') || FLASH_SALE_PRODUCTS[3],
+  FLASH_SALE_PRODUCTS.find(p => p.id === 'claude-pro-flash') || FLASH_SALE_PRODUCTS[4],
+  FLASH_SALE_PRODUCTS.find(p => p.id === 'claude-max-5x-1bln-flash') || FLASH_SALE_PRODUCTS[6],
+  FLASH_SALE_PRODUCTS.find(p => p.id === 'claude-max-5x-3bln-flash') || FLASH_SALE_PRODUCTS[7],
+  FLASH_SALE_PRODUCTS.find(p => p.id === 'chatgpt-plus-flash') || FLASH_SALE_PRODUCTS[16],
 ];
 
 /**

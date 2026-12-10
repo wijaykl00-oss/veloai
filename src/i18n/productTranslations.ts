@@ -1560,6 +1560,26 @@ export const PRODUCT_CATALOG_LOCALIZATION: Record<
       "ms": "3 BULAN"
     }
   },
+  "gemini-ultra-20x-24bln-flash": {
+    "name": {
+      "id": "Gemini Ultra 20X",
+      "en": "Gemini Ultra 20X",
+      "zh": "Gemini Ultra 20X 旗舰独享",
+      "ms": "Gemini Ultra 20X"
+    },
+    "description": {
+      "id": "Akun Gemini Ultra 20X Private resmi dengan kapasitas 20x lipat, akses penuh fitur unggulan Google AI (Deep Think, Veo, Flow, Storage 20 TB), dan masa aktif 24 bulan.",
+      "en": "Official private Gemini Ultra 20X account with 20x capacity, full Google AI flagship access (Deep Think, Veo, Flow, 20 TB Storage), and 24-month active duration.",
+      "zh": "官方正版独享 Gemini Ultra 20X 账号，20 倍旗舰配额，含 Deep Think、Veo、Flow 与 20 TB 云存储，有效期 24 个月。",
+      "ms": "Akaun peribadi rasmi Gemini Ultra 20X dengan kapasiti 20x ganda, akses penuh Google AI (Deep Think, Veo, Flow, Storan 20 TB), dan tempoh aktif 24 bulan."
+    },
+    "durationBadge": {
+      "id": "24BLN",
+      "en": "24 MO",
+      "zh": "24个月",
+      "ms": "24 BULAN"
+    }
+  },
   "claude-pro-flash": {
     "name": {
       "id": "Claude Pro",
