@@ -73,11 +73,11 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
     case 'openai':
       return renderImageLogo(
         '/logos/gpt.png',
-        'ChatGPT Logo',
+        'OpenAI ChatGPT Logo',
         sizeClasses,
         className,
-        'bg-white border border-neutral-200 p-1.5',
-        'w-full h-full object-contain'
+        'bg-[#10A37F] border border-[#0b7a5e] p-1.5',
+        'w-full h-full object-contain brightness-0 invert'
       );
 
     case 'kiro':

@@ -236,7 +236,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-center">
             {/* LEFT COLUMN (45% -> 5/12): Visual Banner Card */}
             <div className="lg:col-span-5">
-              <div className="relative aspect-square w-full rounded-2xl bg-[#D9252A] border-2 border-black shadow-[6px_6px_0px_#000] p-8 sm:p-10 flex items-center justify-center overflow-hidden select-none">
+              <div
+                className={`relative aspect-square w-full rounded-2xl border-2 border-black shadow-[6px_6px_0px_#000] p-8 sm:p-10 flex items-center justify-center overflow-hidden select-none ${
+                  product.brand === 'chatgpt' || product.brand === 'openai'
+                    ? 'bg-[#10A37F]'
+                    : 'bg-[#D9252A]'
+                }`}
+              >
                 {/* Category / Brand Badge */}
                 <div className="absolute top-4 left-4 z-10">
                   <span className="px-3 py-1 rounded-lg bg-[#FFFDF8] border-2 border-black text-[11px] font-black uppercase text-black tracking-wider shadow-[3px_3px_0px_#000]">
