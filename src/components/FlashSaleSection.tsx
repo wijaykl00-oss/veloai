@@ -58,9 +58,9 @@ const FlashSaleCountdown: React.FC<FlashSaleCountdownProps> = React.memo(({
   const format2 = (n: number) => n.toString().padStart(2, '0');
 
   return (
-    <div className="bg-[#101321] rounded-2xl p-4 sm:p-5 border-2 border-[#171717] self-start lg:self-center shadow-[4px_4px_0px_#171717] font-space min-w-[260px] sm:min-w-[280px]">
-      <div className="flex items-center gap-1.5 text-xs font-black text-[#F28C28] uppercase tracking-wide mb-3">
-        <Clock className="w-4 h-4 text-[#F28C28]" />
+    <div className="bg-[#111827]/75 rounded-2xl p-4 sm:p-5 border border-white/10 self-start lg:self-center font-space min-w-[260px] sm:min-w-[280px]">
+      <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#F29A45] uppercase tracking-wider mb-3">
+        <Clock className="w-3.5 h-3.5 text-[#F29A45]" />
         <span>
           {language === 'zh' ? '下次轮换倒计时：'
             : language === 'en' ? 'Next Rotation In:'
@@ -68,26 +68,26 @@ const FlashSaleCountdown: React.FC<FlashSaleCountdownProps> = React.memo(({
             : 'Rotasi Berikutnya Dalam:'}
         </span>
       </div>
-      <div className="flex items-center justify-between gap-1.5">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex flex-col items-center flex-1">
-          <span className="w-full bg-[#171717] text-[#F28C28] font-mono text-xl sm:text-2xl font-black py-2 rounded-xl border-2 border-[#FFFDF8]/15 text-center">
+          <span className="w-full bg-[#252D40] text-white font-mono text-xl sm:text-2xl font-extrabold py-2 rounded-xl border border-white/10 text-center">
             {format2(hours)}
           </span>
-          <span className="text-[9px] font-bold text-[#FFFDF8]/75 uppercase mt-1">{t('flash.hours')}</span>
+          <span className="text-[9px] font-semibold text-white/60 uppercase mt-1.5 tracking-wider">{t('flash.hours')}</span>
         </div>
-        <span className="text-xl font-black text-[#FFFDF8]/60 -mt-4">:</span>
+        <span className="text-lg font-bold text-[#F29A45] -mt-4">:</span>
         <div className="flex flex-col items-center flex-1">
-          <span className="w-full bg-[#171717] text-[#F28C28] font-mono text-xl sm:text-2xl font-black py-2 rounded-xl border-2 border-[#FFFDF8]/15 text-center">
+          <span className="w-full bg-[#252D40] text-white font-mono text-xl sm:text-2xl font-extrabold py-2 rounded-xl border border-white/10 text-center">
             {format2(minutes)}
           </span>
-          <span className="text-[9px] font-bold text-[#FFFDF8]/75 uppercase mt-1">{t('flash.minutes')}</span>
+          <span className="text-[9px] font-semibold text-white/60 uppercase mt-1.5 tracking-wider">{t('flash.minutes')}</span>
         </div>
-        <span className="text-xl font-black text-[#FFFDF8]/60 -mt-4">:</span>
+        <span className="text-lg font-bold text-[#F29A45] -mt-4">:</span>
         <div className="flex flex-col items-center flex-1">
-          <span className="w-full bg-[#171717] text-[#F28C28] font-mono text-xl sm:text-2xl font-black py-2 rounded-xl border-2 border-[#FFFDF8]/15 text-center">
+          <span className="w-full bg-[#252D40] text-white font-mono text-xl sm:text-2xl font-extrabold py-2 rounded-xl border border-white/10 text-center">
             {format2(seconds)}
           </span>
-          <span className="text-[9px] font-bold text-[#FFFDF8]/75 uppercase mt-1">{t('flash.seconds')}</span>
+          <span className="text-[9px] font-semibold text-white/60 uppercase mt-1.5 tracking-wider">{t('flash.seconds')}</span>
         </div>
       </div>
     </div>
@@ -148,59 +148,53 @@ export const FlashSaleSection: React.FC<FlashSaleSectionProps> = React.memo(({
   }, [compactMode, rotationInfo.displayedProducts, products, selectedCategory]);
 
   return (
-    <section id="flash-sale-section" className="py-8 sm:py-14 bg-[#101321] text-[#FFFDF8] border-b-2 border-[#171717]">
+    <section id="flash-sale-section" className="py-10 sm:py-16 bg-[#111827] text-white border-b border-white/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
-        {/* MEGA FLASH SALE BANNER (Konoha Akatsuki Red Editorial Card) */}
-        <Reveal durationMs={740}>
-          <div className="relative rounded-3xl bg-[#D9252A] p-6 sm:p-9 border-2 border-[#171717] shadow-[6px_6px_0px_#171717] overflow-hidden mb-8">
-          {/* Subtle Konoha Swirl Accent (No blurred blobs) */}
-          <svg
-            viewBox="0 0 160 160"
-            fill="none"
-            className="w-40 h-40 absolute -bottom-8 -right-6 text-[#9F181D]/45 pointer-events-none"
-          >
-            <path
-              d="M80 80m-60 0a60 60 0 1 0 120 0a45 45 0 1 0 -90 0a30 30 0 1 0 60 0a15 15 0 1 0 -30 0"
-              stroke="currentColor"
-              strokeWidth="4"
-              strokeLinecap="round"
-            />
-          </svg>
+        {/* REFINED FLASH SALE BANNER (Midnight Navy Surface with Muted Red Discount Accent) */}
+        <Reveal durationMs={550}>
+          <div className="relative rounded-2xl bg-[#252D40] p-6 sm:p-8 border border-white/12 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.55)] overflow-hidden mb-8">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
+              {/* Left: Eyebrow + Heading + Discount Accent */}
+              <div className="space-y-3 max-w-2xl">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#DC4545]/15 border border-[#DC4545]/30 text-[11px] font-bold uppercase tracking-wider text-[#DC4545] font-space">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#DC4545]" />
+                  <span>
+                    {language === 'zh' ? '限时特惠 • 最高省 99%'
+                      : language === 'en' ? 'Limited Offer • Save Up To 99%'
+                      : language === 'ms' ? 'Tawaran Terhad • Jimat Sehingga 99%'
+                      : 'Promo Terbatas • Hemat Hingga 99%'}
+                  </span>
+                </div>
 
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
-            {/* Left: Heading */}
-            <div className="space-y-4 max-w-2xl">
-              {/* Main Heading */}
-              <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-[#FFFDF8] font-display leading-tight">
-                {t('flash.title')}
-              </h2>
+                <h2 className="text-2xl sm:text-4xl font-extrabold uppercase tracking-tight text-white font-display leading-tight">
+                  {t('flash.title')}
+                </h2>
 
-              {/* Subtitle info */}
-              {!compactMode && (
-                <p className="text-sm font-bold text-[#FFFDF8]/85">
-                  {language === 'zh' ? `共 ${products.length} 款产品`
-                    : language === 'en' ? `${products.length} products available`
-                    : language === 'ms' ? `${products.length} produk tersedia`
-                    : `${products.length} produk tersedia`}
-                </p>
+                {!compactMode && (
+                  <p className="text-sm font-medium text-white/70">
+                    {language === 'zh' ? `共 ${products.length} 款产品`
+                      : language === 'en' ? `${products.length} products available`
+                      : language === 'ms' ? `${products.length} produk tersedia`
+                      : `${products.length} produk tersedia`}
+                  </p>
+                )}
+              </div>
+
+              {/* Right: Integrated Countdown Timer */}
+              {compactMode && (
+                <FlashSaleCountdown
+                  initialSeconds={rotationInfo.secondsRemaining}
+                  onBoundaryReached={handleRotationBoundary}
+                />
               )}
             </div>
-
-            {/* Right: Isolated Countdown Timer */}
-            {compactMode && (
-              <FlashSaleCountdown
-                initialSeconds={rotationInfo.secondsRemaining}
-                onBoundaryReached={handleRotationBoundary}
-              />
-            )}
           </div>
-        </div>
         </Reveal>
 
         {/* CATEGORY FILTER BAR */}
-        <Reveal delayMs={60} durationMs={680}>
-          <div className="flex items-center gap-2.5 overflow-x-auto pb-3 mb-6 no-scrollbar font-space">
+        <Reveal delayMs={60} durationMs={550}>
+          <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-6 no-scrollbar font-space">
             {categories.map((cat) => {
               const isSelected = selectedCategory === cat;
               return (
@@ -208,10 +202,10 @@ export const FlashSaleSection: React.FC<FlashSaleSectionProps> = React.memo(({
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs font-black uppercase tracking-wider transition-all duration-150 cursor-pointer whitespace-nowrap border-2 border-[#171717] ${
+                  className={`px-4 sm:px-5 py-2 rounded-full text-xs font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap border ${
                     isSelected
-                      ? 'bg-[#F28C28] text-white shadow-[3px_3px_0px_#171717]'
-                      : 'bg-[#191E33] text-[#FFFDF8]/85 shadow-[2px_2px_0px_#171717] hover:bg-[#232A45] hover:text-white'
+                      ? 'bg-[#DC4545] text-white border-[#DC4545] shadow-[0_6px_16px_-6px_rgba(220,69,69,0.55)]'
+                      : 'bg-[#252D40] text-white/80 border-white/10 hover:border-[#F29A45]/50 hover:text-white'
                   }`}
                 >
                   {translateCategoryLabel(cat, language)}
@@ -226,8 +220,8 @@ export const FlashSaleSection: React.FC<FlashSaleSectionProps> = React.memo(({
           {displayList.map((product, idx) => (
             <Reveal
               key={`flash-card-${product.id}`}
-              delayMs={(idx % 4) * 70}
-              durationMs={700}
+              delayMs={(idx % 4) * 60}
+              durationMs={550}
               className="h-full"
             >
               <FlashSaleProductCard
@@ -243,14 +237,14 @@ export const FlashSaleSection: React.FC<FlashSaleSectionProps> = React.memo(({
 
         {/* Empty State */}
         {displayList.length === 0 && (
-          <div className="bg-[#191E33] rounded-2xl p-8 text-center mt-8 border-2 border-[#171717]">
-            <p className="text-sm font-bold text-[#FFFDF8]/80 uppercase font-space">
+          <div className="bg-[#252D40] rounded-2xl p-8 text-center mt-8 border border-white/10">
+            <p className="text-sm font-semibold text-white/75 uppercase font-space">
               {t('flash.empty', { category: translateCategoryLabel(selectedCategory, language) })}
             </p>
             <button
               type="button"
               onClick={() => setSelectedCategory('Semua')}
-              className="mt-3 px-4 py-2 bg-[#E52332] text-white text-xs font-black rounded-full uppercase cursor-pointer"
+              className="mt-3 px-5 py-2 bg-[#DC4545] hover:bg-[#c53838] text-white text-xs font-bold rounded-full uppercase cursor-pointer"
             >
               {t('home.view_all_products')}
             </button>

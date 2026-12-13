@@ -107,16 +107,16 @@ export const ZeroGravityHeroCard: React.FC<ZeroGravityHeroCardProps> = React.mem
     ];
   }, [card.cardIndex]);
 
-  // Crisp alternating Konoha Crimson Red vs Midnight Charcoal Navy neo-brutalist frames
+  // Refined alternating Brand Red vs Midnight Navy premium showcase cards
   const bgClasses = card.isRed
-    ? 'bg-gradient-to-b from-[#D9252A] to-[#AD171C] text-[#FFFDF8] border-2 border-[#171717] ring-1 ring-inset ring-white/20 shadow-[5px_5px_0px_#171717] hover:shadow-[7px_7px_0px_#171717]'
-    : 'bg-gradient-to-b from-[#14182D] to-[#0B0E1A] text-[#FFFDF8] border-2 border-[#171717] ring-1 ring-inset ring-white/15 shadow-[5px_5px_0px_#171717] hover:shadow-[7px_7px_0px_#171717]';
+    ? 'bg-gradient-to-b from-[#DC4545] to-[#B93535] text-white border border-white/20 shadow-[0_10px_24px_-12px_rgba(220,69,69,0.5)] hover:shadow-[0_18px_32px_-12px_rgba(220,69,69,0.55)]'
+    : 'bg-gradient-to-b from-[#252D40] to-[#111827] text-white border border-white/12 shadow-[0_10px_24px_-12px_rgba(17,24,39,0.55)] hover:shadow-[0_18px_32px_-12px_rgba(17,24,39,0.65)]';
 
   return (
     <div
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className={`${bgClasses} min-w-[158px] xs:min-w-[170px] sm:min-w-[186px] md:min-w-0 snap-center rounded-2xl p-2 sm:p-3 aspect-[4/5] flex flex-col items-center justify-between text-center cursor-default transition-all duration-200 hover:-translate-y-1.5 relative flex-shrink-0 md:flex-shrink overflow-hidden group select-none`}
+      className={`${bgClasses} min-w-[158px] xs:min-w-[170px] sm:min-w-[186px] md:min-w-0 snap-center rounded-2xl p-2.5 sm:p-3 aspect-[4/5] flex flex-col items-center justify-between text-center cursor-default transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 relative flex-shrink-0 md:flex-shrink overflow-hidden group select-none`}
     >
       {/* Subtle Konoha Swirl Watermark & Soft Radial Chakra Aura */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">

@@ -19,15 +19,15 @@
     -webkit-touch-callout: none;
   }
 
-  /* Universal tactile pressed state & slow smooth transitions on buttons */
+  /* Universal smooth hover & subtle pressed state on buttons */
   button:not(:disabled) {
     transition-property: color, background-color, border-color, box-shadow, opacity, transform;
-    transition-duration: 550ms;
+    transition-duration: 240ms;
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   button:not(:disabled):active {
-    transform: translate(2px, 2px) scale(0.985);
+    transform: scale(0.98);
   }
 
   /* Preserve selection on text inputs and explicit copyable fields */
@@ -89,44 +89,52 @@
   }
 
   :root {
-    --konoha-cream: #F5F0E6;
-    --naruto-orange: #F28C28;
-    --akatsuki-red: #D9252A;
-    --midnight-navy: #101321;
+    --navy-primary: #111827;
+    --navy-secondary: #252D40;
+    --light-bg: #F5F4F0;
+    --brand-red: #DC4545;
+    --accent-orange: #F29A45;
+    --border-subtle: #D8DCE5;
+    --text-primary: #171C2B;
+    --text-secondary: #737987;
+    --konoha-cream: #F5F4F0;
+    --naruto-orange: #F29A45;
+    --akatsuki-red: #DC4545;
+    --midnight-navy: #111827;
     --konoha-green: #83B88A;
-    --soft-white: #FFFDF8;
-    --dark-outline: #171717;
+    --soft-white: #FFFFFF;
+    --dark-outline: #D8DCE5;
   }
 
-  /* Realistic Konoha Paper & Washi Editorial Utilities */
+  /* Clean Subtle Surface Background */
   .paper-bg {
-    background-color: #F5F0E6;
+    background-color: #F5F4F0;
     background-image:
-      radial-gradient(rgba(23, 23, 23, 0.06) 0.75px, transparent 0.75px);
+      radial-gradient(rgba(23, 28, 43, 0.035) 0.75px, transparent 0.75px);
     background-size: 24px 24px;
     background-position: 0 0;
   }
 
   .paper-sheet {
-    background-color: #FFFDF8;
-    border-color: #171717;
-    box-shadow: 0 2px 6px rgba(16, 19, 33, 0.06);
+    background-color: #FFFFFF;
+    border-color: #D8DCE5;
+    box-shadow: 0 2px 10px -3px rgba(17, 24, 39, 0.06);
   }
 
   .paper-card-soldout {
-    background-color: #EAE4D7;
-    border-color: #B8B0A0;
-    box-shadow: 0 1px 2px rgba(16, 19, 33, 0.04);
+    background-color: #ECEAE4;
+    border-color: #D8DCE5;
+    box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
   }
 
   .konoha-card {
-    background-color: #FFFDF8;
-    border: 2px solid #171717;
-    box-shadow: 4px 4px 0px #171717;
+    background-color: #FFFFFF;
+    border: 1px solid #D8DCE5;
+    box-shadow: 0 2px 10px -3px rgba(17, 24, 39, 0.06);
   }
 
   .konoha-card:hover {
-    box-shadow: 5px 5px 0px #F28C28;
+    box-shadow: 0 14px 28px -12px rgba(17, 24, 39, 0.14);
   }
 
   .konoha-leaf-drift {
@@ -149,8 +157,8 @@
    ======================================================== */
 .reveal-hidden {
   opacity: 0;
-  transform: translate3d(0, 16px, 0);
-  filter: blur(6px);
+  transform: translate3d(0, 14px, 0);
+  filter: blur(3px);
   will-change: opacity, transform, filter;
 }
 
@@ -162,20 +170,34 @@
 
 .card-hover-smooth {
   transition:
-    transform 550ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 550ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .card-hover-smooth:hover {
-  transform: translate(-2px, -3px);
-  box-shadow: 7px 7px 0px #171717;
+  transform: translateY(-4px);
+  box-shadow:
+    0 16px 32px -14px rgba(17, 24, 39, 0.16),
+    0 4px 12px -4px rgba(17, 24, 39, 0.07);
 }
 
 .card-hover-smooth:active {
-  transform: translate(2px, 2px) scale(0.99);
-  box-shadow: 2px 2px 0px #171717;
-  transition-duration: 550ms;
+  transform: translateY(-1px) scale(0.99);
+  transition-duration: 150ms;
+}
+
+.dark-card-hover {
+  transition:
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 300ms ease;
+}
+
+.dark-card-hover:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 34px -14px rgba(0, 0, 0, 0.45);
 }
 
 /* ========================================================

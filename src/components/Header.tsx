@@ -118,22 +118,22 @@ export const Header: React.FC<HeaderProps> = ({
     <>
       <div ref={topSentinelRef} className="h-px w-full pointer-events-none" aria-hidden="true" />
       <header
-        className={`sticky top-0 z-40 border-b-2 border-[#171717] transition-[background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`sticky top-0 z-40 border-b border-[#D8DCE5] transition-[background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isScrolled
-            ? 'bg-[#F5F0E6]/95 backdrop-blur-md shadow-[0_10px_28px_-14px_rgba(16,19,33,0.22)]'
-            : 'bg-[#F5F0E6]'
+            ? 'bg-[#F5F4F0]/92 backdrop-blur-md shadow-[0_8px_24px_-12px_rgba(17,24,39,0.12)]'
+            : 'bg-[#F5F4F0]'
         }`}
       >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-14 sm:h-16 gap-2 sm:gap-4">
-          {/* Logo & Brand: buybitsofficial with Konoha Crimson & Orange accent */}
+          {/* Logo & Brand */}
           <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
             <button
               onClick={() => onSelectTab('HOME')}
               className="flex items-center gap-2 sm:gap-2.5 text-left group cursor-pointer"
             >
               {/* Emblem Box */}
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#D9252A] border-2 border-[#171717] shadow-[2px_2px_0px_#171717] flex items-center justify-center text-white transition-transform duration-150 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 p-1.5">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#DC4545] shadow-[0_4px_12px_-4px_rgba(220,69,69,0.5)] flex items-center justify-center text-white transition-transform duration-200 group-hover:scale-105 p-1.5">
                 <svg
                   viewBox="0 0 24 24"
                   fill="currentColor"
@@ -143,25 +143,25 @@ export const Header: React.FC<HeaderProps> = ({
                 </svg>
               </div>
               <div className="flex flex-col">
-                <span className="text-sm sm:text-lg font-black tracking-tight text-[#101321] leading-none font-display">
-                  buybits<span className="text-[#D9252A] font-black">official</span>
+                <span className="text-sm sm:text-lg font-extrabold tracking-tight text-[#171C2B] leading-none font-display">
+                  buybits<span className="text-[#DC4545] font-extrabold">official</span>
                 </span>
-                <span className="text-[8px] sm:text-[9px] font-bold text-[#171717]/65 tracking-wider uppercase mt-0.5 font-space hidden xs:flex items-center gap-1">
-                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#F28C28]" />
-                  <span>Konoha Digital Market</span>
+                <span className="text-[8px] sm:text-[9px] font-semibold text-[#737987] tracking-wider uppercase mt-0.5 font-space hidden xs:flex items-center gap-1">
+                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#F29A45]" />
+                  <span>Digital AI Marketplace</span>
                 </span>
               </div>
             </button>
           </div>
 
-          {/* Center Navigation Tabs: Home, Produk Akun, Store, Flash Sale, About */}
-          <nav className="hidden md:flex items-center gap-5 lg:gap-7 text-xs sm:text-[13px] font-bold text-[#171717] font-space">
+          {/* Center Navigation Tabs */}
+          <nav className="hidden md:flex items-center gap-5 lg:gap-7 text-xs sm:text-[13px] font-semibold text-[#171C2B] font-space">
             <button
               onClick={() => onSelectTab('HOME')}
               className={`relative py-1.5 transition-colors cursor-pointer ${
                 activeTab === 'HOME'
-                  ? 'text-[#F28C28] font-black border-b-2 border-[#F28C28]'
-                  : 'text-[#171717] hover:text-[#F28C28]'
+                  ? 'text-[#DC4545] font-bold border-b-2 border-[#DC4545]'
+                  : 'text-[#171C2B]/80 hover:text-[#171C2B]'
               }`}
             >
               <span>{t('nav.home')}</span>
@@ -170,7 +170,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onOpenOrderLookup}
-              className="relative py-1.5 transition-colors flex items-center gap-1.5 cursor-pointer text-[#171717] hover:text-[#F28C28]"
+              className="relative py-1.5 transition-colors flex items-center gap-1.5 cursor-pointer text-[#171C2B]/80 hover:text-[#171C2B]"
             >
               <span>{t('topbar.track_order')}</span>
             </button>
@@ -179,8 +179,8 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSelectTab('MENU')}
               className={`relative py-1.5 transition-colors cursor-pointer ${
                 activeTab === 'MENU'
-                  ? 'text-[#F28C28] font-black border-b-2 border-[#F28C28]'
-                  : 'text-[#171717] hover:text-[#F28C28]'
+                  ? 'text-[#DC4545] font-bold border-b-2 border-[#DC4545]'
+                  : 'text-[#171C2B]/80 hover:text-[#171C2B]'
               }`}
             >
               <span>{t('nav.store')}</span>
@@ -190,12 +190,12 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSelectTab('FLASH SALE')}
               className={`relative py-1.5 transition-colors flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'FLASH SALE'
-                  ? 'text-[#F28C28] font-black border-b-2 border-[#F28C28]'
-                  : 'text-[#171717] hover:text-[#F28C28]'
+                  ? 'text-[#DC4545] font-bold border-b-2 border-[#DC4545]'
+                  : 'text-[#171C2B]/80 hover:text-[#171C2B]'
               }`}
             >
               <span>{t('nav.flash_sale')}</span>
-              <span className="bg-[#D9252A] text-white border border-[#171717] text-[9px] font-black px-1.5 py-0.5 rounded leading-none">
+              <span className="bg-[#DC4545]/12 text-[#DC4545] border border-[#DC4545]/25 text-[9px] font-bold px-1.5 py-0.5 rounded-full leading-none">
                 HOT
               </span>
             </button>
@@ -204,8 +204,8 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSelectTab('ABOUT')}
               className={`relative py-1.5 transition-colors cursor-pointer ${
                 activeTab === 'ABOUT'
-                  ? 'text-[#F28C28] font-black border-b-2 border-[#F28C28]'
-                  : 'text-[#171717] hover:text-[#F28C28]'
+                  ? 'text-[#DC4545] font-bold border-b-2 border-[#DC4545]'
+                  : 'text-[#171C2B]/80 hover:text-[#171C2B]'
               }`}
             >
               <span>{t('nav.about')}</span>
@@ -219,20 +219,20 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 onClick={() => setLangDropdownOpen(!langDropdownOpen)}
                 id="header-currency-btn"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#171717] bg-[#FFFDF8] hover:bg-white text-xs font-black text-[#171717] transition-all duration-150 shadow-[2px_2px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none cursor-pointer font-space"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#D8DCE5] bg-white hover:border-[#F29A45] text-xs font-bold text-[#171C2B] shadow-[0_1px_3px_rgba(17,24,39,0.05)] cursor-pointer font-space"
                 title={t('topbar.select_language')}
               >
-                <Globe className="w-3.5 h-3.5 text-[#F28C28]" />
+                <Globe className="w-3.5 h-3.5 text-[#F29A45]" />
                 <span className="flex items-center gap-1">
                   <span>{headerLangMeta[language].flag} {headerLangMeta[language].short}</span>
-                  <span className="text-neutral-500">({headerLangMeta[language].symbol})</span>
+                  <span className="text-[#737987]">({headerLangMeta[language].symbol})</span>
                 </span>
-                <ChevronDown className="w-3 h-3 text-neutral-600" />
+                <ChevronDown className="w-3 h-3 text-[#737987]" />
               </button>
 
               {langDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-56 bg-[#FFFDF8] rounded-xl shadow-[4px_4px_0px_#171717] border-2 border-[#171717] p-1.5 z-50 animate-in fade-in duration-100">
-                  <div className="px-3 py-1.5 text-[10px] font-black uppercase text-neutral-500 border-b-2 border-[#171717]/15 font-space">
+                <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-[0_14px_32px_-12px_rgba(17,24,39,0.2)] border border-[#D8DCE5] p-1.5 z-50 animate-in fade-in duration-100">
+                  <div className="px-3 py-1.5 text-[10px] font-bold uppercase text-[#737987] border-b border-[#D8DCE5] font-space">
                     {t('topbar.select_language')}
                   </div>
                   {(['id', 'en', 'zh', 'ms'] as Language[]).map((langCode) => {
@@ -241,20 +241,20 @@ export const Header: React.FC<HeaderProps> = ({
                       <button
                         key={langCode}
                         onClick={() => handleSelectLang(langCode)}
-                        className={`w-full text-left px-3 py-2 text-xs rounded-lg flex items-center justify-between transition-colors mt-1 cursor-pointer font-space border-2 ${
+                        className={`w-full text-left px-3 py-2 text-xs rounded-lg flex items-center justify-between transition-colors mt-1 cursor-pointer font-space ${
                           language === langCode
-                            ? 'bg-[#D9252A] text-white border-[#171717] font-black shadow-[2px_2px_0px_#171717]'
-                            : 'border-transparent text-[#171717] hover:bg-[#F5F0E6]'
+                            ? 'bg-[#111827] text-white font-bold'
+                            : 'text-[#171C2B] hover:bg-[#F5F4F0]'
                         }`}
                       >
                         <div className="flex items-center gap-2">
                           <span>{meta.flag}</span>
                           <div>
                             <div className="font-bold">{meta.label}</div>
-                            <div className={`text-[10px] ${language === langCode ? 'text-white/80' : 'text-neutral-500'}`}>{meta.sub}</div>
+                            <div className={`text-[10px] ${language === langCode ? 'text-white/75' : 'text-[#737987]'}`}>{meta.sub}</div>
                           </div>
                         </div>
-                        {language === langCode && <Check className="w-4 h-4 text-white stroke-[3]" />}
+                        {language === langCode && <Check className="w-4 h-4 text-[#F29A45] stroke-[2.5]" />}
                       </button>
                     );
                   })}
@@ -266,18 +266,18 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={onOpenCart}
               id="header-cart-btn"
-              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-xl border-2 border-[#171717] text-xs font-black transition-all duration-150 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none shadow-[2px_2px_0px_#171717] cursor-pointer font-space uppercase ${
+              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-xl border text-xs font-bold shadow-[0_1px_3px_rgba(17,24,39,0.05)] cursor-pointer font-space uppercase ${
                 cartCount > 0
-                  ? 'bg-[#FFF0E0] text-[#D9252A]'
-                  : 'bg-[#FFFDF8] text-[#171717] hover:bg-white'
+                  ? 'bg-[#DC4545]/8 border-[#DC4545]/30 text-[#DC4545]'
+                  : 'bg-white border-[#D8DCE5] text-[#171C2B] hover:border-[#F29A45]'
               }`}
               title="Buka Keranjang"
             >
-              <ShoppingCart className={`w-3.5 h-3.5 ${cartCount > 0 ? 'text-[#D9252A]' : 'text-[#171717]'}`} />
+              <ShoppingCart className={`w-3.5 h-3.5 ${cartCount > 0 ? 'text-[#DC4545]' : 'text-[#171C2B]'}`} />
               <span className="hidden xs:inline">{t('nav.cart')}</span>
               <span
-                className={`text-white text-[10px] font-black px-1.5 py-0.5 rounded min-w-[18px] sm:min-w-[20px] text-center leading-none border border-[#171717] ${
-                  cartCount > 0 ? 'bg-[#D9252A]' : 'bg-[#101321]'
+                className={`text-white text-[10px] font-bold px-1.5 py-0.5 rounded-md min-w-[18px] sm:min-w-[20px] text-center leading-none ${
+                  cartCount > 0 ? 'bg-[#DC4545]' : 'bg-[#111827]'
                 }`}
               >
                 {cartCount}
@@ -296,35 +296,35 @@ export const Header: React.FC<HeaderProps> = ({
                     onOpenNotifications();
                   }
                 }}
-                className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#FFFDF8] hover:bg-white text-[#171717] flex items-center justify-center border-2 border-[#171717] shadow-[2px_2px_0px_#171717] hover:-translate-x-px hover:-translate-y-px active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-transform duration-150 cursor-pointer flex-shrink-0"
+                className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white hover:border-[#F29A45] text-[#171C2B] flex items-center justify-center border border-[#D8DCE5] shadow-[0_1px_3px_rgba(17,24,39,0.05)] cursor-pointer flex-shrink-0"
                 title="Notifikasi Pesanan"
                 aria-label="Notifikasi Pesanan"
               >
-                <Bell className="w-4 h-4 text-[#171717]" />
+                <Bell className="w-4 h-4 text-[#171C2B]" />
                 {unreadNotificationCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#D9252A] text-white text-[10px] font-black border border-[#171717] flex items-center justify-center leading-none">
+                  <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#DC4545] text-white text-[10px] font-bold flex items-center justify-center leading-none shadow-xs">
                     {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
                   </span>
                 )}
               </button>
 
               {notifDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-80 max-w-[90vw] bg-[#FFFDF8] rounded-xl shadow-[4px_4px_0px_#171717] border-2 border-[#171717] p-2 z-50 animate-in fade-in duration-100 font-space">
-                  <div className="px-3 py-2 border-b-2 border-[#171717]/15 flex items-center justify-between">
-                    <span className="text-[11px] font-black uppercase text-[#101321]">
+                <div className="absolute right-0 mt-2 w-80 max-w-[90vw] bg-white rounded-xl shadow-[0_16px_36px_-12px_rgba(17,24,39,0.2)] border border-[#D8DCE5] p-2 z-50 animate-in fade-in duration-100 font-space">
+                  <div className="px-3 py-2 border-b border-[#D8DCE5] flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase text-[#171C2B]">
                       Notifikasi Pesanan
                     </span>
-                    <span className="text-[10px] font-bold text-neutral-500">
+                    <span className="text-[10px] font-semibold text-[#737987]">
                       {notifications.length} item
                     </span>
                   </div>
 
                   {notifications.length === 0 ? (
-                    <div className="p-4 text-center text-xs text-neutral-500 font-medium">
+                    <div className="p-4 text-center text-xs text-[#737987] font-medium">
                       Belum ada notifikasi verifikasi pembayaran untuk pesanan Anda.
                     </div>
                   ) : (
-                    <div className="max-h-72 overflow-y-auto divide-y divide-[#171717]/10 mt-1">
+                    <div className="max-h-72 overflow-y-auto divide-y divide-[#D8DCE5]/60 mt-1">
                       {notifications.map((notif) => (
                         <button
                           key={notif.id}
@@ -335,33 +335,33 @@ export const Header: React.FC<HeaderProps> = ({
                               onSelectNotification(notif);
                             }
                           }}
-                          className={`w-full text-left p-2.5 rounded-lg hover:bg-[#F5F0E6] transition-colors flex items-start gap-2.5 cursor-pointer ${
-                            !notif.isRead ? 'bg-amber-50/80' : ''
+                          className={`w-full text-left p-2.5 rounded-lg hover:bg-[#F5F4F0] transition-colors flex items-start gap-2.5 cursor-pointer ${
+                            !notif.isRead ? 'bg-amber-50/70' : ''
                           }`}
                         >
                           {notif.status === 'PAID' ? (
                             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                           ) : (
-                            <XCircle className="w-4 h-4 text-[#D9252A] shrink-0 mt-0.5" />
+                            <XCircle className="w-4 h-4 text-[#DC4545] shrink-0 mt-0.5" />
                           )}
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-1.5">
-                              <span className="text-[10px] font-mono font-black text-[#101321]">
+                              <span className="text-[10px] font-mono font-bold text-[#171C2B]">
                                 #{notif.orderNumber}
                               </span>
                               {!notif.isRead && (
-                                <span className="w-2 h-2 rounded-full bg-[#D9252A] shrink-0" />
+                                <span className="w-2 h-2 rounded-full bg-[#DC4545] shrink-0" />
                               )}
                             </div>
-                            <p className="text-[11px] font-bold text-[#171717] leading-snug mt-0.5">
+                            <p className="text-[11px] font-semibold text-[#171C2B] leading-snug mt-0.5">
                               {notif.message}
                             </p>
                             {notif.rejectionReason && (
-                              <p className="text-[10px] text-rose-700 mt-0.5 line-clamp-2">
+                              <p className="text-[10px] text-[#DC4545] mt-0.5 line-clamp-2">
                                 Alasan: {notif.rejectionReason}
                               </p>
                             )}
-                            <span className="text-[9px] text-neutral-500 font-mono block mt-1">
+                            <span className="text-[9px] text-[#737987] font-mono block mt-1">
                               {new Date(notif.verifiedAt || notif.createdAt).toLocaleString('id-ID')}
                             </span>
                           </div>
@@ -379,7 +379,7 @@ export const Header: React.FC<HeaderProps> = ({
               target="_blank"
               rel="noreferrer"
               id="header-telegram-btn"
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#2AABEE] text-white flex items-center justify-center border-2 border-[#171717] shadow-[2px_2px_0px_#171717] hover:-translate-x-px hover:-translate-y-px active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-transform duration-150 cursor-pointer flex-shrink-0"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white hover:bg-[#2AABEE] text-[#2AABEE] hover:text-white flex items-center justify-center border border-[#D8DCE5] hover:border-[#2AABEE] shadow-[0_1px_3px_rgba(17,24,39,0.05)] transition-colors duration-200 cursor-pointer flex-shrink-0"
               title="Hubungi Admin Telegram @buybitsofficial"
             >
               <svg
@@ -396,12 +396,12 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="relative">
                 <button
                   onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                  className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#FFFDF8] border-2 border-[#171717] text-[#171717] text-xs font-black shadow-[2px_2px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-transform duration-150 cursor-pointer font-space"
+                  className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white border border-[#D8DCE5] hover:border-[#F29A45] text-[#171C2B] text-xs font-bold shadow-[0_1px_3px_rgba(17,24,39,0.05)] cursor-pointer font-space"
                 >
                   <img
                     src={currentUser.avatar}
                     alt={currentUser.name}
-                    className="w-5 h-5 rounded-md object-cover border border-[#171717]"
+                    className="w-5 h-5 rounded-md object-cover border border-[#D8DCE5]"
                   />
                   <span className="hidden sm:inline max-w-[80px] truncate">
                     {currentUser.name}
@@ -409,17 +409,17 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
 
                 {userDropdownOpen && (
-                  <div className="absolute right-0 mt-2 w-56 bg-[#FFFDF8] rounded-xl shadow-[4px_4px_0px_#171717] border-2 border-[#171717] p-2 z-50 animate-in fade-in duration-100 font-space">
-                    <div className="p-3 border-b-2 border-[#171717]/15">
-                      <p className="text-xs font-black text-[#171717]">{currentUser.name}</p>
-                      <p className="text-[11px] text-neutral-500 truncate">{currentUser.email}</p>
+                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-[0_14px_32px_-12px_rgba(17,24,39,0.2)] border border-[#D8DCE5] p-2 z-50 animate-in fade-in duration-100 font-space">
+                    <div className="p-3 border-b border-[#D8DCE5]">
+                      <p className="text-xs font-bold text-[#171C2B]">{currentUser.name}</p>
+                      <p className="text-[11px] text-[#737987] truncate">{currentUser.email}</p>
                     </div>
                     <button
                       onClick={() => {
                         setUserDropdownOpen(false);
                         onOpenOrderLookup();
                       }}
-                      className="w-full text-left px-3 py-2 text-xs font-black text-[#D9252A] hover:bg-[#F5F0E6] rounded-lg transition-colors mt-1 cursor-pointer"
+                      className="w-full text-left px-3 py-2 text-xs font-bold text-[#DC4545] hover:bg-[#F5F4F0] rounded-lg transition-colors mt-1 cursor-pointer"
                     >
                       {t('nav.my_orders')}
                     </button>
@@ -427,7 +427,7 @@ export const Header: React.FC<HeaderProps> = ({
                       href="https://t.me/buybitsofficial"
                       target="_blank"
                       rel="noreferrer"
-                      className="w-full text-left px-3 py-2 text-xs font-black text-[#2AABEE] hover:bg-[#F5F0E6] rounded-lg transition-colors flex items-center gap-1.5"
+                      className="w-full text-left px-3 py-2 text-xs font-semibold text-[#2AABEE] hover:bg-[#F5F4F0] rounded-lg transition-colors flex items-center gap-1.5"
                     >
                       <span>Support @buybitsofficial</span>
                     </a>
@@ -436,7 +436,7 @@ export const Header: React.FC<HeaderProps> = ({
                         setUserDropdownOpen(false);
                         onLogout();
                       }}
-                      className="w-full text-left px-3 py-2 text-xs font-black text-neutral-600 hover:bg-[#F5F0E6] rounded-lg transition-colors cursor-pointer"
+                      className="w-full text-left px-3 py-2 text-xs font-semibold text-[#737987] hover:bg-[#F5F4F0] rounded-lg transition-colors cursor-pointer"
                     >
                       {t('nav.logout')}
                     </button>
@@ -447,9 +447,9 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 id="btn-open-login"
                 onClick={onOpenAuthModal}
-                className="flex items-center gap-1 px-2.5 xs:px-4 py-1.5 xs:py-2 rounded-xl bg-[#101321] hover:bg-[#F28C28] text-[#FFFDF8] text-[11px] xs:text-xs font-black uppercase tracking-wider transition-colors duration-150 border-2 border-[#171717] shadow-[2px_2px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none cursor-pointer font-space"
+                className="flex items-center gap-1.5 px-3 xs:px-4 py-1.5 xs:py-2 rounded-xl bg-[#111827] hover:bg-[#252D40] text-white text-[11px] xs:text-xs font-bold uppercase tracking-wider shadow-xs cursor-pointer font-space"
               >
-                <LogIn className="w-3.5 h-3.5 text-[#F28C28]" />
+                <LogIn className="w-3.5 h-3.5 text-[#F29A45]" />
                 <span className="hidden xs:inline">{t('nav.sign_in')}</span>
               </button>
             )}
@@ -457,7 +457,7 @@ export const Header: React.FC<HeaderProps> = ({
             {/* Mobile Hamburger Toggle */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-1.5 sm:p-2 rounded-xl border-2 border-[#171717] text-[#171717] bg-[#FFFDF8] hover:bg-white shadow-[2px_2px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-transform cursor-pointer flex-shrink-0"
+              className="md:hidden p-1.5 sm:p-2 rounded-xl border border-[#D8DCE5] text-[#171C2B] bg-white hover:border-[#F29A45] shadow-[0_1px_3px_rgba(17,24,39,0.05)] cursor-pointer flex-shrink-0"
               aria-label="Menu"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <MenuIcon className="w-5 h-5" />}
@@ -467,11 +467,11 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="md:hidden py-4 border-t-2 border-[#171717] space-y-3 font-space">
+          <div className="md:hidden py-4 border-t border-[#D8DCE5] space-y-3 font-space">
             {/* Mobile Language Switcher Card */}
-            <div className="bg-[#FFFDF8] p-3 rounded-xl flex items-center justify-between border-2 border-[#171717] shadow-[3px_3px_0px_#171717]">
-              <div className="flex items-center gap-1.5 text-xs font-black text-[#171717]">
-                <Globe className="w-3.5 h-3.5 text-[#F28C28]" />
+            <div className="bg-white p-3 rounded-xl flex items-center justify-between border border-[#D8DCE5] shadow-xs">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#171C2B]">
+                <Globe className="w-3.5 h-3.5 text-[#F29A45]" />
                 <span>Bahasa / Language:</span>
               </div>
               <div className="flex items-center gap-1 flex-wrap justify-end">
@@ -479,10 +479,10 @@ export const Header: React.FC<HeaderProps> = ({
                   <button
                     key={langCode}
                     onClick={() => handleSelectLang(langCode)}
-                    className={`px-2 py-1 rounded-md text-xs font-black transition-colors cursor-pointer border-2 ${
+                    className={`px-2 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer border ${
                       language === langCode
-                        ? 'bg-[#D9252A] text-white border-[#171717]'
-                        : 'bg-white text-[#171717] border-neutral-300'
+                        ? 'bg-[#111827] text-white border-[#111827]'
+                        : 'bg-[#F5F4F0] text-[#171C2B] border-[#D8DCE5]'
                     }`}
                   >
                     {headerLangMeta[langCode].flag} {headerLangMeta[langCode].short}
@@ -497,8 +497,10 @@ export const Header: React.FC<HeaderProps> = ({
                   onSelectTab('HOME');
                   setMobileMenuOpen(false);
                 }}
-                className={`px-4 py-2.5 rounded-xl text-xs font-black text-left border-2 border-[#171717] shadow-[2px_2px_0px_#171717] ${
-                  activeTab === 'HOME' ? 'bg-[#F28C28] text-white' : 'bg-[#FFFDF8] text-[#171717]'
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold text-left border ${
+                  activeTab === 'HOME'
+                    ? 'bg-[#111827] text-white border-[#111827]'
+                    : 'bg-white text-[#171C2B] border-[#D8DCE5]'
                 }`}
               >
                 {t('nav.home')}
@@ -509,7 +511,7 @@ export const Header: React.FC<HeaderProps> = ({
                   setMobileMenuOpen(false);
                   onOpenOrderLookup();
                 }}
-                className="px-4 py-2.5 rounded-xl text-xs font-black text-left border-2 border-[#171717] shadow-[2px_2px_0px_#171717] flex items-center justify-between bg-[#FFFDF8] text-[#171717] cursor-pointer"
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-left border border-[#D8DCE5] flex items-center justify-between bg-white text-[#171C2B] cursor-pointer"
               >
                 <span>{t('topbar.track_order')}</span>
               </button>
@@ -518,8 +520,10 @@ export const Header: React.FC<HeaderProps> = ({
                   onSelectTab('MENU');
                   setMobileMenuOpen(false);
                 }}
-                className={`px-4 py-2.5 rounded-xl text-xs font-black text-left border-2 border-[#171717] shadow-[2px_2px_0px_#171717] ${
-                  activeTab === 'MENU' ? 'bg-[#F28C28] text-white' : 'bg-[#FFFDF8] text-[#171717]'
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold text-left border ${
+                  activeTab === 'MENU'
+                    ? 'bg-[#111827] text-white border-[#111827]'
+                    : 'bg-white text-[#171C2B] border-[#D8DCE5]'
                 }`}
               >
                 {t('nav.store')}
@@ -529,12 +533,14 @@ export const Header: React.FC<HeaderProps> = ({
                   onSelectTab('FLASH SALE');
                   setMobileMenuOpen(false);
                 }}
-                className={`px-4 py-2.5 rounded-xl text-xs font-black text-left border-2 border-[#171717] shadow-[2px_2px_0px_#171717] flex items-center justify-between ${
-                  activeTab === 'FLASH SALE' ? 'bg-[#D9252A] text-white' : 'bg-[#FFFDF8] text-[#171717]'
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold text-left border flex items-center justify-between ${
+                  activeTab === 'FLASH SALE'
+                    ? 'bg-[#DC4545] text-white border-[#DC4545]'
+                    : 'bg-white text-[#171C2B] border-[#D8DCE5]'
                 }`}
               >
                 <span>{t('nav.flash_sale')}</span>
-                <span className="bg-[#D9252A] text-white text-[9px] font-black px-1.5 py-0.5 rounded border border-[#171717]">
+                <span className="bg-[#DC4545]/15 text-[#DC4545] text-[9px] font-bold px-1.5 py-0.5 rounded-full">
                   HOT
                 </span>
               </button>
@@ -543,20 +549,22 @@ export const Header: React.FC<HeaderProps> = ({
                   onSelectTab('ABOUT');
                   setMobileMenuOpen(false);
                 }}
-                className={`col-span-2 px-4 py-2.5 rounded-xl text-xs font-black text-left border-2 border-[#171717] shadow-[2px_2px_0px_#171717] ${
-                  activeTab === 'ABOUT' ? 'bg-[#F28C28] text-white' : 'bg-[#FFFDF8] text-[#171717]'
+                className={`col-span-2 px-4 py-2.5 rounded-xl text-xs font-bold text-left border ${
+                  activeTab === 'ABOUT'
+                    ? 'bg-[#111827] text-white border-[#111827]'
+                    : 'bg-white text-[#171C2B] border-[#D8DCE5]'
                 }`}
               >
                 {t('nav.about')}
               </button>
             </div>
 
-            <div className="flex flex-col gap-2 pt-2 border-t-2 border-[#171717]">
+            <div className="flex flex-col gap-2 pt-2 border-t border-[#D8DCE5]">
               <a
                 href="https://t.me/buybitsofficial"
                 target="_blank"
                 rel="noreferrer"
-                className="w-full py-2.5 bg-[#2AABEE] text-white border-2 border-[#171717] rounded-xl text-xs font-black shadow-[3px_3px_0px_#171717] flex items-center justify-center gap-2"
+                className="w-full py-2.5 bg-[#111827] hover:bg-[#252D40] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2"
               >
                 <span>Chat Telegram @buybitsofficial</span>
               </a>

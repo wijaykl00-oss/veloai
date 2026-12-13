@@ -30,7 +30,7 @@ export const AntiAiWatermark: React.FC = React.memo(() => {
       }}
     >
       <svg
-        className="w-full h-full opacity-[0.016] transition-opacity duration-300"
+        className="w-full h-full opacity-[0.005] transition-opacity duration-300"
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>

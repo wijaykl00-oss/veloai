@@ -109,9 +109,9 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
   return (
     <div className="py-8 sm:py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       {/* Page Header */}
-      <Reveal immediate durationMs={720} className="mb-8">
-        <div className="flex items-center gap-2 text-[#D9252A] text-xs font-black uppercase tracking-wider mb-1 font-space">
-          <Sparkles className="w-4 h-4 text-[#F28C28]" />
+      <Reveal immediate durationMs={550} className="mb-8">
+        <div className="flex items-center gap-2 text-[#DC4545] text-xs font-bold uppercase tracking-wider mb-1.5 font-space">
+          <Sparkles className="w-4 h-4 text-[#F29A45]" />
           <span>
             {pick({
               id: 'Katalog Lengkap Produk & Akun AI',
@@ -121,7 +121,7 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
             })}
           </span>
         </div>
-        <h1 className="text-2xl sm:text-4xl font-black text-[#101321] uppercase tracking-tight font-display">
+        <h1 className="text-2xl sm:text-4xl font-extrabold text-[#171C2B] uppercase tracking-tight font-display">
           {pick({
             id: 'MENU PRODUK & LAYANAN AI',
             en: 'PRODUCT CATALOG & AI SERVICES',
@@ -129,7 +129,7 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
             ms: 'MENU PRODUK & PERKHIDMATAN AI',
           })}
         </h1>
-        <p className="text-xs sm:text-sm text-[#171717]/75 mt-1 max-w-2xl leading-relaxed">
+        <p className="text-xs sm:text-sm text-[#737987] mt-1.5 max-w-2xl leading-relaxed">
           {pick({
             id: 'Pilih akun AI resmi personal private untuk kebutuhan coding, riset skripsi, copywriting, image generator, hingga token API backend.',
             en: 'Explore official personal private AI accounts for coding, research, copywriting, image generation, and API tokens.',
@@ -139,11 +139,11 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
         </p>
       </Reveal>
 
-      {/* Filter and Control Bar — Konoha Editorial Style */}
-      <Reveal immediate delayMs={65} durationMs={680} className="bg-[#FFFDF8] rounded-2xl p-4 sm:p-5 border-2 border-[#171717] shadow-[4px_4px_0px_#171717] mb-8 space-y-4">
+      {/* Filter and Control Bar */}
+      <Reveal immediate delayMs={60} durationMs={550} className="bg-white rounded-2xl p-4 sm:p-5 border border-[#D8DCE5] shadow-[0_2px_10px_-3px_rgba(17,24,39,0.06)] mb-8 space-y-4">
         {/* Category Buttons */}
         <div>
-          <span className="text-[10px] font-black text-neutral-600 uppercase tracking-wider block mb-2 font-space">
+          <span className="text-[10px] font-bold text-[#737987] uppercase tracking-wider block mb-2.5 font-space">
             {pick({
               id: 'Kategori Produk',
               en: 'Product Categories',
@@ -172,15 +172,15 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
                 <button
                   key={cat}
                   onClick={() => setSelectedCategory(cat)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all duration-150 cursor-pointer font-space flex items-center gap-1.5 border-2 ${
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider cursor-pointer font-space flex items-center gap-1.5 border ${
                     isSelected
-                      ? 'bg-[#F28C28] text-white border-[#171717] shadow-[3px_3px_0px_#171717]'
-                      : 'bg-[#F5F0E6] hover:bg-white text-[#171717] border-[#171717] shadow-[2px_2px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none'
+                      ? 'bg-[#111827] text-white border-[#111827] shadow-xs'
+                      : 'bg-[#F5F4F0] hover:bg-white text-[#171C2B] border-[#D8DCE5] hover:border-[#F29A45]'
                   }`}
                 >
                   <span>{displayLabel}</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded font-black border ${
-                    isSelected ? 'bg-[#101321] text-white border-[#171717]' : 'bg-[#101321] text-white border-[#171717]'
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-bold ${
+                    isSelected ? 'bg-[#F29A45] text-white' : 'bg-white text-[#737987] border border-[#D8DCE5]'
                   }`}>
                     {count}
                   </span>
@@ -191,17 +191,17 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
         </div>
 
         {/* Brand Selector and Sort Selector */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t-2 border-[#171717]">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3.5 border-t border-[#D8DCE5]">
           {/* Brand Chips */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-2xl no-scrollbar font-space">
             {brands.map((b) => (
               <button
                 key={b.id}
                 onClick={() => setSelectedBrand(b.id)}
-                className={`px-3 py-1 rounded-lg text-[11px] font-black whitespace-nowrap transition-colors duration-150 cursor-pointer border-2 ${
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap cursor-pointer border ${
                   selectedBrand === b.id
-                    ? 'bg-[#D9252A] text-white border-[#171717] shadow-[2px_2px_0px_#171717]'
-                    : 'bg-white text-[#171717] border-neutral-300 hover:border-[#F28C28]'
+                    ? 'bg-[#DC4545] text-white border-[#DC4545]'
+                    : 'bg-white text-[#171C2B] border-[#D8DCE5] hover:border-[#F29A45]'
                 }`}
               >
                 {b.name}
@@ -211,11 +211,11 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
 
           {/* Sort Dropdown */}
           <div className="flex items-center gap-2 flex-shrink-0 font-space">
-            <ArrowUpDown className="w-3.5 h-3.5 text-[#F28C28]" />
+            <ArrowUpDown className="w-3.5 h-3.5 text-[#F29A45]" />
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
-              className="text-xs bg-white border-2 border-[#171717] rounded-lg px-3 py-1.5 font-black text-[#171717] shadow-[2px_2px_0px_#171717] focus:outline-hidden cursor-pointer"
+              className="text-xs bg-white border border-[#D8DCE5] hover:border-[#111827]/30 rounded-xl px-3 py-1.5 font-bold text-[#171C2B] focus:outline-hidden cursor-pointer"
             >
               <option value="recommended">{t('store.sort_recommended')}</option>
               <option value="sold">{t('store.sort_sold')}</option>

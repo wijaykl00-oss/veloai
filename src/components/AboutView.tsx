@@ -109,77 +109,77 @@ export const AboutView: React.FC = () => {
   const faqs = faqsByLang[language] ?? faqsByLang.id;
 
   return (
-    <div className="py-8 sm:py-12 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+    <div className="py-10 sm:py-14 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
       {/* Hero Header */}
-      <Reveal immediate durationMs={720} className="text-center space-y-3">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFFDF8] border-2 border-[#171717] text-[#101321] text-xs font-black uppercase tracking-wider font-space shadow-[3px_3px_0px_#171717]">
-          <ShieldCheck className="w-4 h-4 text-[#F28C28]" />
+      <Reveal immediate durationMs={550} className="text-center space-y-3">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#D8DCE5] text-[#171C2B] text-xs font-bold uppercase tracking-wider font-space shadow-xs">
+          <ShieldCheck className="w-4 h-4 text-[#F29A45]" />
           <span>{t('about.badge')}</span>
         </div>
-        <h1 className="text-3xl sm:text-5xl font-black text-[#101321] uppercase tracking-tight font-display">
+        <h1 className="text-3xl sm:text-5xl font-extrabold text-[#171C2B] uppercase tracking-tight font-display">
           {t('about.title')}
         </h1>
-        <p className="text-xs sm:text-sm text-[#171717]/75 max-w-2xl mx-auto leading-relaxed font-medium">
+        <p className="text-xs sm:text-sm text-[#737987] max-w-2xl mx-auto leading-relaxed">
           {t('about.desc')}
         </p>
       </Reveal>
 
       {/* Guarantees Matrix */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <Reveal immediate delayMs={60} durationMs={720} className="bg-[#FFFDF8] rounded-2xl p-6 border-2 border-[#171717] shadow-[4px_4px_0px_#171717] card-hover-smooth space-y-3">
-          <div className="w-12 h-12 rounded-xl bg-[#83B88A]/25 border-2 border-[#171717] text-[#1F6B35] flex items-center justify-center shadow-[2px_2px_0px_#171717]">
-            <Award className="w-6 h-6" />
+        <Reveal immediate delayMs={60} durationMs={550} className="bg-white rounded-2xl p-6 border border-[#D8DCE5] shadow-[0_2px_10px_-3px_rgba(17,24,39,0.06)] card-hover-smooth space-y-3">
+          <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-700 flex items-center justify-center">
+            <Award className="w-5 h-5" />
           </div>
-          <h3 className="text-base font-black text-[#101321] uppercase font-display">
+          <h3 className="text-base font-extrabold text-[#171C2B] uppercase font-display">
             {t('about.card1_title')}
           </h3>
-          <p className="text-xs text-[#171717]/75 leading-relaxed font-medium">
+          <p className="text-xs text-[#737987] leading-relaxed">
             {t('about.card1_desc')}
           </p>
         </Reveal>
 
-        <Reveal immediate delayMs={130} durationMs={720} className="bg-[#FFFDF8] rounded-2xl p-6 border-2 border-[#171717] shadow-[4px_4px_0px_#171717] card-hover-smooth space-y-3">
-          <div className="w-12 h-12 rounded-xl bg-[#F28C28] border-2 border-[#171717] text-white flex items-center justify-center shadow-[2px_2px_0px_#171717]">
-            <Zap className="w-6 h-6" />
+        <Reveal immediate delayMs={120} durationMs={550} className="bg-white rounded-2xl p-6 border border-[#D8DCE5] shadow-[0_2px_10px_-3px_rgba(17,24,39,0.06)] card-hover-smooth space-y-3">
+          <div className="w-11 h-11 rounded-xl bg-[#F29A45]/15 border border-[#F29A45]/30 text-[#F29A45] flex items-center justify-center">
+            <Zap className="w-5 h-5" />
           </div>
-          <h3 className="text-base font-black text-[#101321] uppercase font-display">
+          <h3 className="text-base font-extrabold text-[#171C2B] uppercase font-display">
             {t('about.card2_title')}
           </h3>
-          <p className="text-xs text-[#171717]/75 leading-relaxed font-medium">
+          <p className="text-xs text-[#737987] leading-relaxed">
             {t('about.card2_desc')}
           </p>
         </Reveal>
 
-        <Reveal immediate delayMs={200} durationMs={720} className="bg-[#FFFDF8] rounded-2xl p-6 border-2 border-[#171717] shadow-[4px_4px_0px_#171717] card-hover-smooth space-y-3">
-          <div className="w-12 h-12 rounded-xl bg-[#101321] border-2 border-[#171717] text-white flex items-center justify-center shadow-[2px_2px_0px_#D9252A]">
-            <Lock className="w-6 h-6" />
+        <Reveal immediate delayMs={180} durationMs={550} className="bg-white rounded-2xl p-6 border border-[#D8DCE5] shadow-[0_2px_10px_-3px_rgba(17,24,39,0.06)] card-hover-smooth space-y-3">
+          <div className="w-11 h-11 rounded-xl bg-[#111827] text-white flex items-center justify-center">
+            <Lock className="w-5 h-5 text-[#F29A45]" />
           </div>
-          <h3 className="text-base font-black text-[#101321] uppercase font-display">
+          <h3 className="text-base font-extrabold text-[#171C2B] uppercase font-display">
             {t('about.card3_title')}
           </h3>
-          <p className="text-xs text-[#171717]/75 leading-relaxed font-medium">
+          <p className="text-xs text-[#737987] leading-relaxed">
             {t('about.card3_desc')}
           </p>
         </Reveal>
       </div>
 
       {/* FAQ Accordion Section */}
-      <Reveal durationMs={740} className="bg-[#FFFDF8] rounded-2xl p-6 sm:p-8 border-2 border-[#171717] shadow-[6px_6px_0px_#171717] space-y-6">
-        <div className="flex items-center gap-2 pb-4 border-b-2 border-[#171717]">
-          <HelpCircle className="w-5 h-5 text-[#F28C28]" />
-          <h2 className="text-xl font-black text-[#101321] uppercase tracking-tight font-display">
+      <Reveal durationMs={550} className="bg-white rounded-2xl p-6 sm:p-8 border border-[#D8DCE5] shadow-[0_2px_12px_-4px_rgba(17,24,39,0.06)] space-y-6">
+        <div className="flex items-center gap-2 pb-4 border-b border-[#D8DCE5]">
+          <HelpCircle className="w-5 h-5 text-[#F29A45]" />
+          <h2 className="text-xl font-extrabold text-[#171C2B] uppercase tracking-tight font-display">
             {t('about.faq_title')}
           </h2>
         </div>
 
-        <div className="divide-y-2 divide-[#171717]/10 space-y-4">
+        <div className="divide-y divide-[#D8DCE5]/80 space-y-4">
           {faqs.map((faq, i) => (
             <div key={i} className="pt-4 first:pt-0 space-y-1.5">
-              <h4 className="text-xs sm:text-sm font-black text-[#101321] font-space flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#F28C28] shrink-0" />
+              <h4 className="text-xs sm:text-sm font-bold text-[#171C2B] font-space flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-[#F29A45] shrink-0" />
                 {faq.q}
               </h4>
-              <p className="text-xs text-[#171717]/75 leading-relaxed pl-4 font-medium">
+              <p className="text-xs text-[#737987] leading-relaxed pl-4">
                 {faq.a}
               </p>
             </div>
@@ -188,9 +188,9 @@ export const AboutView: React.FC = () => {
       </Reveal>
 
       {/* Customer Support CTA Card */}
-      <Reveal durationMs={740} className="bg-[#101321] text-[#FFFDF8] rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 border-2 border-[#171717] shadow-[6px_6px_0px_#F28C28]">
-        <div className="space-y-1 text-center sm:text-left">
-          <span className="text-[10px] font-black text-[#83B88A] uppercase tracking-wider font-space bg-[#83B88A]/15 px-2.5 py-0.5 rounded border border-[#83B88A]/40">
+      <Reveal durationMs={550} className="bg-[#111827] text-white rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 border border-white/10 shadow-[0_18px_36px_-18px_rgba(17,24,39,0.5)]">
+        <div className="space-y-1.5 text-center sm:text-left">
+          <span className="inline-block text-[10px] font-bold text-emerald-300 uppercase tracking-wider font-space bg-emerald-500/15 px-2.5 py-0.5 rounded-full border border-emerald-400/25">
             {pick({
               id: 'Layanan Pelanggan 24/7',
               en: '24/7 Customer Support',
@@ -198,7 +198,7 @@ export const AboutView: React.FC = () => {
               ms: 'Perkhidmatan Pelanggan 24/7',
             })}
           </span>
-          <h3 className="text-xl font-black uppercase font-display mt-1">
+          <h3 className="text-xl font-extrabold uppercase font-display mt-1">
             {pick({
               id: 'Butuh Bantuan atau Akun Khusus Enterprise?',
               en: 'Need Help or Custom Enterprise Subscriptions?',
@@ -206,7 +206,7 @@ export const AboutView: React.FC = () => {
               ms: 'Perlukan Bantuan atau Akaun Khas Enterprise?',
             })}
           </h3>
-          <p className="text-xs text-[#FFFDF8]/75 max-w-md">
+          <p className="text-xs text-white/70 max-w-md">
             {pick({
               id: 'Hubungi admin customer support kami melalui Telegram untuk konsultasi cepat.',
               en: 'Contact our Telegram admin support for quick assistance.',
@@ -220,7 +220,7 @@ export const AboutView: React.FC = () => {
           href="https://t.me/buybitsofficial"
           target="_blank"
           rel="noreferrer"
-          className="px-6 py-3 rounded-xl bg-[#2AABEE] hover:bg-[#229ED9] text-white font-black text-xs uppercase tracking-wider flex items-center gap-2 border-2 border-[#171717] shadow-[4px_4px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all whitespace-nowrap cursor-pointer font-space"
+          className="px-6 py-3 rounded-xl bg-[#DC4545] hover:bg-[#c53838] text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-[0_8px_20px_-8px_rgba(220,69,69,0.55)] transition-colors whitespace-nowrap cursor-pointer font-space"
         >
           <MessageCircle className="w-4 h-4" />
           <span>Telegram: @buybitsofficial</span>
