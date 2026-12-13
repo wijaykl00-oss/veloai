@@ -15,7 +15,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import { localizeProduct } from '../i18n/productTranslations';
 import { Language } from '../i18n/translations';
-import { calculateResellerPriceIdr } from '../utils/resellerPricing';
+import { calculateResellerPriceIdr, resolveResellerDisplayPricing } from '../utils/resellerPricing';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -90,7 +90,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       item.product;
     const normalUnitIdr =
       item.product.selectedTier?.price ??
-      item.finalPriceIdr ??
       catalogProduct.priceIdr ??
       item.product.priceIdr ??
       convertUsdToIdr(item.finalPriceUsd);
@@ -162,18 +161,29 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 const localizedProduct = localizeProduct(catalogProduct, language);
                 const itemNormalUnitIdr =
                   item.product.selectedTier?.price ??
-                  item.finalPriceIdr ??
                   catalogProduct.priceIdr ??
                   item.product.priceIdr ??
                   convertUsdToIdr(item.finalPriceUsd);
-                const itemPricing = calculateResellerPriceIdr(itemNormalUnitIdr, isApprovedReseller);
+                const itemStoreOriginalUnitIdr =
+                  !item.product.selectedTier
+                    ? catalogProduct.originalPriceIdr ||
+                      item.product.originalPriceIdr ||
+                      (catalogProduct.originalPriceUsd
+                        ? convertUsdToIdr(catalogProduct.originalPriceUsd)
+                        : 0)
+                    : 0;
+                const itemPricing = resolveResellerDisplayPricing({
+                  sellingPriceIdr: itemNormalUnitIdr,
+                  originalPriceIdr: itemStoreOriginalUnitIdr,
+                  isApprovedReseller,
+                });
                 const itemUnitFormatted = formatPriceByLanguage(itemPricing.finalPriceIdr, language);
                 const itemTotalFormatted = formatPriceByLanguage(
                   itemPricing.finalPriceIdr * item.quantity,
                   language
                 );
-                const itemNormalTotalFormatted = itemPricing.isResellerDiscountApplied
-                  ? formatPriceByLanguage(itemNormalUnitIdr * item.quantity, language)
+                const itemNormalTotalFormatted = itemPricing.strikethroughPriceIdr
+                  ? formatPriceByLanguage(itemPricing.strikethroughPriceIdr * item.quantity, language)
                   : null;
 
                 const itemKey = item.product.selectedTier
@@ -192,15 +202,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         <h4 className="text-xs font-black text-[#090D16] uppercase truncate font-display">
                           {localizedProduct.name}
                         </h4>
-                        {itemPricing.isResellerDiscountApplied ? (
-                          <span className="text-[9px] font-black bg-emerald-600 text-white px-1.5 py-0.5 rounded-md border border-[#090D16]">
-                            Reseller -20%
-                          </span>
-                        ) : item.isFlashSale ? (
+                        {item.isFlashSale && (
                           <span className="text-[9px] font-black bg-[#DC2626] text-white px-1.5 py-0.5 rounded-md border border-[#7f1d1d]">
                             -80%
                           </span>
-                        ) : null}
+                        )}
+                        {itemPricing.isResellerDiscountApplied && (
+                          <span className="text-[9px] font-black bg-emerald-600 text-white px-1.5 py-0.5 rounded-md border border-[#090D16]">
+                            Reseller -20%
+                          </span>
+                        )}
                       </div>
 
                       <span className="text-[10px] font-semibold text-neutral-500 block">

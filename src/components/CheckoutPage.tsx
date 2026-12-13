@@ -55,7 +55,11 @@ import { PageTransition } from './ui/PageTransition';
 import { useLanguage } from '../context/LanguageContext';
 import { Language } from '../i18n/translations';
 import { localizeProduct } from '../i18n/productTranslations';
-import { calculateResellerPriceIdr, isApprovedResellerAccount } from '../utils/resellerPricing';
+import {
+  calculateResellerPriceIdr,
+  isApprovedResellerAccount,
+  resolveResellerDisplayPricing,
+} from '../utils/resellerPricing';
 
 interface CheckoutPageProps {
   items: CartItem[];
@@ -1296,10 +1300,18 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         catalogProduct.priceIdr ??
                         item.product.priceIdr ??
                         convertUsdToIdr(item.finalPriceUsd);
-                      const itemPricing = calculateResellerPriceIdr(
-                        itemNormalUnitIdr,
-                        isApprovedReseller
-                      );
+                      const itemStoreOriginalUnitIdr = !item.product.selectedTier
+                        ? catalogProduct.originalPriceIdr ||
+                          item.product.originalPriceIdr ||
+                          (catalogProduct.originalPriceUsd
+                            ? convertUsdToIdr(catalogProduct.originalPriceUsd)
+                            : 0)
+                        : 0;
+                      const itemPricing = resolveResellerDisplayPricing({
+                        sellingPriceIdr: itemNormalUnitIdr,
+                        originalPriceIdr: itemStoreOriginalUnitIdr,
+                        isApprovedReseller,
+                      });
                       const itemBaseIdr = itemPricing.finalPriceIdr;
 
                       return (
@@ -1335,9 +1347,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             <span className="font-black text-[#DC2626] text-xs sm:text-sm font-mono block">
                               {formatPriceByLanguage(itemBaseIdr * item.quantity, language)}
                             </span>
-                            {itemPricing.isResellerDiscountApplied && (
+                            {itemPricing.strikethroughPriceIdr && (
                               <span className="text-[10px] text-neutral-400 line-through block font-mono">
-                                {formatPriceByLanguage(itemNormalUnitIdr * item.quantity, language)}
+                                {formatPriceByLanguage(
+                                  itemPricing.strikethroughPriceIdr * item.quantity,
+                                  language
+                                )}
                               </span>
                             )}
                             {item.quantity > 1 && (

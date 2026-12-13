@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { calculateResellerPriceIdr } from '../src/utils/resellerPricing.js';
+import {
+  calculateResellerPriceIdr,
+  resolveResellerDisplayPricing,
+} from '../src/utils/resellerPricing.js';
 
 // Ensure test mode so server does not auto-listen on default port
 process.env.NODE_ENV = 'test';
@@ -73,7 +76,35 @@ async function runTests() {
       discountPercent: 0,
       isResellerDiscountApplied: false,
     });
-    console.log('   ✓ Shared pricing rules passed!');
+
+    // Strikethrough preservation rule: keep original_price when present, fallback to selling_price when absent
+    const withOriginal = resolveResellerDisplayPricing({
+      sellingPriceIdr: 250000,
+      originalPriceIdr: 9600000,
+      isApprovedReseller: true,
+    });
+    assert.equal(withOriginal.finalPriceIdr, 200000);
+    assert.equal(withOriginal.strikethroughPriceIdr, 9600000);
+    assert.equal(withOriginal.isResellerDiscountApplied, true);
+
+    const withoutOriginal = resolveResellerDisplayPricing({
+      sellingPriceIdr: 250000,
+      originalPriceIdr: 0,
+      isApprovedReseller: true,
+    });
+    assert.equal(withoutOriginal.finalPriceIdr, 200000);
+    assert.equal(withoutOriginal.strikethroughPriceIdr, 250000);
+    assert.equal(withoutOriginal.isResellerDiscountApplied, true);
+
+    const atBoundary = resolveResellerDisplayPricing({
+      sellingPriceIdr: 50000,
+      originalPriceIdr: 151515,
+      isApprovedReseller: true,
+    });
+    assert.equal(atBoundary.finalPriceIdr, 50000);
+    assert.equal(atBoundary.strikethroughPriceIdr, 151515);
+    assert.equal(atBoundary.isResellerDiscountApplied, false);
+    console.log('   ✓ Shared pricing & strikethrough preservation rules passed!');
 
     console.log('2. Testing unauthenticated reseller submission is blocked (401)...');
     const unauthSubmit = await api('/api/reseller/applications', {

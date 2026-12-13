@@ -6,6 +6,8 @@ import path from 'path';
 import zlib from 'zlib';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { db, dbMutex, CustomerAccountRecord } from './db.js';
+import { cloudAuthStore, CloudStorageError } from './cloudAuthStore.js';
+import { getLastRemoteKvError } from './remoteStore.js';
 import { generateDynamicQRIS } from './qris.js';
 import { validateStockForCheckout, checkStockAvailabilitySync, fulfillOrderAtomically } from './inventory.js';
 import { validateAndStorePaymentProof } from './proofValidator.js';
@@ -214,13 +216,38 @@ const antiScraperDefense = (req: express.Request, res: express.Response, next: e
 app.use('/api', antiScraperDefense);
 app.use('/api', apiRateLimiter(120)); // Max 120 req/min for general API
 app.use('/api/orders/checkout', apiRateLimiter(20)); // Strict 20 req/min for checkout
-app.use('/api', async (_req, _res, next) => {
+app.use('/api', async (req, _res, next) => {
+  // Skip loading monolithic orders KV blob for routes that use dedicated cloudAuthStore or static data
+  if (
+    req.path === '/health' ||
+    req.path === '/products' ||
+    req.path === '/exchange-rate' ||
+    req.path.startsWith('/auth/') ||
+    req.path.startsWith('/reseller/') ||
+    req.path.startsWith('/admin/resellers')
+  ) {
+    return next();
+  }
   try {
     await db.ensureReady();
   } catch (err) {
     console.error('[DB ensureReady Error]', err);
   }
   next();
+});
+
+// ==========================================
+// 0.5 GET /api/health - Safe Cloud DB Health Diagnostic
+// ==========================================
+app.get('/api/health', async (_req, res) => {
+  const cloudAuth = await cloudAuthStore.checkHealth();
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  return res.json({
+    ok: true,
+    cloudAuth,
+    storageMode: db.getStorageMode(),
+    lastKvError: getLastRemoteKvError(),
+  });
 });
 
 
@@ -293,12 +320,18 @@ function toPublicCustomerUser(record: CustomerAccountRecord): User {
   };
 }
 
-function getAuthenticatedCustomerFromRequest(req: express.Request): CustomerAccountRecord | null {
+async function getAuthenticatedCustomerFromRequest(
+  req: express.Request
+): Promise<CustomerAccountRecord | null> {
   const token = extractCustomerTokenFromRequest(req);
   const payload = verifyCustomerSessionToken(token);
   if (!payload) return null;
-  const user = db.getUserById(payload.sub);
-  return user || null;
+  try {
+    return await cloudAuthStore.getUserById(payload.sub);
+  } catch (err) {
+    console.error('[Auth Session Lookup Error]', err);
+    return null;
+  }
 }
 
 /**
@@ -543,7 +576,7 @@ async function createAndSaveValidatedOrder(
 // ==========================================
 app.post('/api/orders/checkout', async (req, res) => {
   try {
-    const authenticatedUser = getAuthenticatedCustomerFromRequest(req);
+    const authenticatedUser = await getAuthenticatedCustomerFromRequest(req);
     const outcome = await createAndSaveValidatedOrder(req.body, { authenticatedUser });
     if (!outcome.ok) {
       return res.status(outcome.httpStatus).json({ success: false, error: outcome.error });
@@ -742,7 +775,7 @@ app.post('/api/orders/:id/payment-proof', async (req, res) => {
 
     let order = db.getOrderById(id);
     if (!order && orderSnapshot && typeof orderSnapshot === 'object') {
-      const authenticatedUser = getAuthenticatedCustomerFromRequest(req);
+      const authenticatedUser = await getAuthenticatedCustomerFromRequest(req);
       const created = await createAndSaveValidatedOrder(
         {
           ...orderSnapshot,
@@ -1603,8 +1636,36 @@ app.post('/api/admin/inventory/add', requireAdminAuth, async (req, res) => {
 });
 
 // ==========================================
-// 6. CUSTOMER AUTH & RESELLER SYSTEM APIS
+// 6. CUSTOMER AUTH & RESELLER SYSTEM APIS (CLOUD-BACKED)
 // ==========================================
+
+function handleCloudStoreError(res: express.Response, err: any, fallbackMessage: string) {
+  if (err instanceof CloudStorageError) {
+    return res.status(err.httpStatus).json({
+      success: false,
+      code: 'CLOUD_STORAGE_ERROR',
+      provider: err.provider,
+      error: err.message,
+    });
+  }
+  console.error('[CloudAuth API Error]', err);
+  return res.status(500).json({
+    success: false,
+    error: err?.message || fallbackMessage,
+  });
+}
+
+async function generateUniqueCloudResellerTicketCode(): Promise<string> {
+  const existingApps = await cloudAuthStore.listResellerApplications();
+  const existing = new Set(existingApps.map((a) => (a.ticket_code || '').toUpperCase()));
+  for (let i = 0; i < 25; i++) {
+    const candidate = `RSL-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    if (!existing.has(candidate)) {
+      return candidate;
+    }
+  }
+  return `RSL-${Date.now().toString(36).slice(-6).toUpperCase()}`;
+}
 
 // POST /api/auth/register
 app.post('/api/auth/register', apiRateLimiter(15), async (req, res) => {
@@ -1625,7 +1686,7 @@ app.post('/api/auth/register', apiRateLimiter(15), async (req, res) => {
       return res.status(400).json({ success: false, error: 'Password minimal 6 karakter.' });
     }
 
-    const existing = db.getUserByEmail(rawEmail);
+    const existing = await cloudAuthStore.getUserByEmail(rawEmail);
     if (existing) {
       return res.status(409).json({
         success: false,
@@ -1648,10 +1709,9 @@ app.post('/api/auth/register', apiRateLimiter(15), async (req, res) => {
       updatedAt: now,
     };
 
-    db.saveUser(userRecord);
-    await db.flushPersistence();
+    const savedUser = await cloudAuthStore.saveUser(userRecord);
 
-    const token = createCustomerSessionToken({ id: userRecord.id, email: userRecord.email });
+    const token = createCustomerSessionToken({ id: savedUser.id, email: savedUser.email });
     res.cookie(CUSTOMER_COOKIE_NAME, token, {
       httpOnly: true,
       sameSite: 'lax',
@@ -1663,8 +1723,11 @@ app.post('/api/auth/register', apiRateLimiter(15), async (req, res) => {
     return res.status(201).json({
       success: true,
       token,
-      user: toPublicCustomerUser(userRecord),
+      provider: cloudAuthStore.getProvider(),
+      user: toPublicCustomerUser(savedUser),
     });
+  } catch (err: any) {
+    return handleCloudStoreError(res, err, 'Gagal mendaftarkan akun baru.');
   } finally {
     release();
   }
@@ -1672,54 +1735,73 @@ app.post('/api/auth/register', apiRateLimiter(15), async (req, res) => {
 
 // POST /api/auth/login
 app.post('/api/auth/login', apiRateLimiter(20), async (req, res) => {
-  const rawEmail = sanitizePlainText(req.body?.email, 120).toLowerCase();
-  const rawPassword = typeof req.body?.password === 'string' ? req.body.password : '';
+  try {
+    const rawEmail = sanitizePlainText(req.body?.email, 120).toLowerCase();
+    const rawPassword = typeof req.body?.password === 'string' ? req.body.password : '';
 
-  if (!rawEmail || !rawPassword) {
-    return res.status(400).json({
-      success: false,
-      error: 'Email dan password wajib diisi.',
+    if (!rawEmail || !rawPassword) {
+      return res.status(400).json({
+        success: false,
+        error: 'Email dan password wajib diisi.',
+      });
+    }
+
+    const userRecord = await cloudAuthStore.getUserByEmail(rawEmail);
+    if (!userRecord || !verifyPasswordScrypt(rawPassword, userRecord.passwordHash)) {
+      return res.status(401).json({
+        success: false,
+        error: 'Email atau password tidak sesuai. Jika belum punya akun, silakan daftar terlebih dahulu.',
+      });
+    }
+
+    const token = createCustomerSessionToken({ id: userRecord.id, email: userRecord.email });
+    res.cookie(CUSTOMER_COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 30 * 24 * 60 * 60 * 1000,
+      secure: IS_PROD_RUNTIME,
     });
-  }
 
-  const userRecord = db.getUserByEmail(rawEmail);
-  if (!userRecord || !verifyPasswordScrypt(rawPassword, userRecord.passwordHash)) {
-    return res.status(401).json({
-      success: false,
-      error: 'Email atau password tidak sesuai. Jika belum punya akun, silakan daftar terlebih dahulu.',
+    return res.json({
+      success: true,
+      token,
+      provider: cloudAuthStore.getProvider(),
+      user: toPublicCustomerUser(userRecord),
     });
+  } catch (err: any) {
+    return handleCloudStoreError(res, err, 'Gagal memproses login.');
   }
-
-  const token = createCustomerSessionToken({ id: userRecord.id, email: userRecord.email });
-  res.cookie(CUSTOMER_COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 30 * 24 * 60 * 60 * 1000,
-    secure: IS_PROD_RUNTIME,
-  });
-
-  return res.json({
-    success: true,
-    token,
-    user: toPublicCustomerUser(userRecord),
-  });
 });
 
-// GET /api/auth/me (Always reads live user role & is_reseller_approved from server DB)
-app.get('/api/auth/me', (req, res) => {
-  const userRecord = getAuthenticatedCustomerFromRequest(req);
-  if (!userRecord) {
+// GET /api/auth/me (Always reads live user role & is_reseller_approved from cloud DB)
+app.get('/api/auth/me', async (req, res) => {
+  const token = extractCustomerTokenFromRequest(req);
+  const payload = verifyCustomerSessionToken(token);
+  if (!payload) {
     return res.status(401).json({
       success: false,
       error: 'Sesi pengguna tidak aktif.',
     });
   }
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-  return res.json({
-    success: true,
-    user: toPublicCustomerUser(userRecord),
-  });
+
+  try {
+    const userRecord = await cloudAuthStore.getUserById(payload.sub);
+    if (!userRecord) {
+      return res.status(401).json({
+        success: false,
+        error: 'Akun tidak ditemukan. Silakan login kembali.',
+      });
+    }
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    return res.json({
+      success: true,
+      provider: cloudAuthStore.getProvider(),
+      user: toPublicCustomerUser(userRecord),
+    });
+  } catch (err: any) {
+    return handleCloudStoreError(res, err, 'Gagal memverifikasi sesi akun.');
+  }
 });
 
 // POST /api/auth/logout
@@ -1729,30 +1811,38 @@ app.post('/api/auth/logout', (_req, res) => {
 });
 
 // GET /api/reseller/applications/me (Requires authenticated user)
-app.get('/api/reseller/applications/me', requireCustomerAuth, (req: AuthenticatedCustomerRequest, res) => {
-  const userRecord = db.getUserById(req.customerSession!.sub);
-  if (!userRecord) {
-    return res.status(401).json({
-      success: false,
-      error: 'Akun tidak ditemukan. Silakan login kembali.',
-    });
+app.get(
+  '/api/reseller/applications/me',
+  requireCustomerAuth,
+  async (req: AuthenticatedCustomerRequest, res) => {
+    try {
+      const userRecord = await cloudAuthStore.getUserById(req.customerSession!.sub);
+      if (!userRecord) {
+        return res.status(401).json({
+          success: false,
+          error: 'Akun tidak ditemukan. Silakan login kembali.',
+        });
+      }
+
+      const rawApps = await cloudAuthStore.listResellerApplicationsByUserId(userRecord.id);
+      const applications = rawApps.map((appItem) => ({
+        ...appItem,
+        user_is_reseller_approved: Boolean(userRecord.is_reseller_approved),
+        user_role: userRecord.role,
+      }));
+
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      return res.json({
+        success: true,
+        provider: cloudAuthStore.getProvider(),
+        user: toPublicCustomerUser(userRecord),
+        applications,
+      });
+    } catch (err: any) {
+      return handleCloudStoreError(res, err, 'Gagal memuat riwayat pengajuan reseller.');
+    }
   }
-
-  const applications = db
-    .getResellerApplicationsByUserId(userRecord.id)
-    .map((appItem) => ({
-      ...appItem,
-      user_is_reseller_approved: Boolean(userRecord.is_reseller_approved),
-      user_role: userRecord.role,
-    }));
-
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-  return res.json({
-    success: true,
-    user: toPublicCustomerUser(userRecord),
-    applications,
-  });
-});
+);
 
 // POST /api/reseller/applications (Requires authenticated user; email & user_id bound strictly to session)
 app.post(
@@ -1762,7 +1852,7 @@ app.post(
   async (req: AuthenticatedCustomerRequest, res) => {
     const release = await dbMutex.acquire();
     try {
-      const userRecord = db.getUserById(req.customerSession!.sub);
+      const userRecord = await cloudAuthStore.getUserById(req.customerSession!.sub);
       if (!userRecord) {
         return res.status(401).json({
           success: false,
@@ -1777,7 +1867,7 @@ app.post(
         });
       }
 
-      const existingApps = db.getResellerApplicationsByUserId(userRecord.id);
+      const existingApps = await cloudAuthStore.listResellerApplicationsByUserId(userRecord.id);
       const activePending = existingApps.find((a) => a.status === 'pending');
       if (activePending) {
         return res.status(409).json({
@@ -1807,9 +1897,10 @@ app.post(
       }
 
       const now = new Date().toISOString();
+      const ticketCode = await generateUniqueCloudResellerTicketCode();
       const application: ResellerApplication = {
         id: `rsl-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
-        ticket_code: db.generateUniqueResellerTicketCode(),
+        ticket_code: ticketCode,
         user_id: userRecord.id,
         nama,
         email: userRecord.email,
@@ -1821,14 +1912,15 @@ app.post(
         created_at: now,
       };
 
-      db.saveResellerApplication(application);
-      await db.flushPersistence();
+      const savedApp = await cloudAuthStore.saveResellerApplication(application);
 
       return res.status(201).json({
         success: true,
         message: 'Pendaftaran reseller berhasil dikirim dan sedang menunggu ACC Admin.',
-        application,
+        application: savedApp,
       });
+    } catch (err: any) {
+      return handleCloudStoreError(res, err, 'Gagal menyimpan pengajuan reseller.');
     } finally {
       release();
     }
@@ -1836,12 +1928,16 @@ app.post(
 );
 
 // ==========================================
-// 7. ADMIN RESELLER MANAGEMENT APIS (Protected)
+// 7. ADMIN RESELLER MANAGEMENT APIS (Protected, Cloud-Backed)
 // ==========================================
 
-function buildAdminResellerPayload() {
-  const usersById = new Map(db.getUsers().map((u) => [u.id, u]));
-  const applications = db.getResellerApplications().map((appItem) => {
+async function buildAdminResellerPayload() {
+  const [allUsers, rawApplications] = await Promise.all([
+    cloudAuthStore.listUsers(),
+    cloudAuthStore.listResellerApplications(),
+  ]);
+  const usersById = new Map(allUsers.map((u) => [u.id, u]));
+  const applications = rawApplications.map((appItem) => {
     const linkedUser = usersById.get(appItem.user_id);
     return {
       ...appItem,
@@ -1855,19 +1951,23 @@ function buildAdminResellerPayload() {
     pending: applications.filter((a) => a.status === 'pending').length,
     approved: applications.filter((a) => a.status === 'approved').length,
     rejected: applications.filter((a) => a.status === 'rejected').length,
-    activeResellers: db.getUsers().filter((u) => u.is_reseller_approved === true).length,
+    activeResellers: allUsers.filter((u) => u.is_reseller_approved === true).length,
   };
 
-  return { applications, stats };
+  return { applications, stats, provider: cloudAuthStore.getProvider() };
 }
 
 // GET /api/admin/resellers
-app.get('/api/admin/resellers', requireAdminAuth, (_req, res) => {
-  const payload = buildAdminResellerPayload();
-  return res.json({
-    success: true,
-    ...payload,
-  });
+app.get('/api/admin/resellers', requireAdminAuth, async (_req, res) => {
+  try {
+    const payload = await buildAdminResellerPayload();
+    return res.json({
+      success: true,
+      ...payload,
+    });
+  } catch (err: any) {
+    return handleCloudStoreError(res, err, 'Gagal memuat daftar pengajuan reseller.');
+  }
 });
 
 // POST /api/admin/resellers/:id/approve
@@ -1877,12 +1977,12 @@ app.post(
   async (req: AuthenticatedAdminRequest, res) => {
     const release = await dbMutex.acquire();
     try {
-      const application = db.getResellerApplicationById(req.params.id);
+      const application = await cloudAuthStore.getResellerApplicationById(req.params.id);
       if (!application) {
         return res.status(404).json({ success: false, error: 'Pengajuan reseller tidak ditemukan.' });
       }
 
-      const linkedUser = db.getUserById(application.user_id);
+      const linkedUser = await cloudAuthStore.getUserById(application.user_id);
       if (!linkedUser) {
         return res.status(404).json({
           success: false,
@@ -1897,8 +1997,8 @@ app.post(
       application.revoked_at = undefined;
       application.admin_note = sanitizePlainText(req.body?.note, 200) || 'Disetujui oleh admin.';
 
-      db.saveResellerApplication(application);
-      db.setUserResellerStatus(linkedUser.id, true);
+      await cloudAuthStore.saveResellerApplication(application);
+      await cloudAuthStore.setUserResellerStatus(linkedUser.id, true);
       db.addAuditLog({
         id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         orderId: application.id,
@@ -1909,7 +2009,6 @@ app.post(
         reason: `ACC Reseller ${application.ticket_code} (${linkedUser.email})`,
         timestamp: now,
       });
-      await db.flushPersistence();
 
       return res.json({
         success: true,
@@ -1919,8 +2018,10 @@ app.post(
           user_is_reseller_approved: true,
           user_role: 'reseller',
         },
-        ...buildAdminResellerPayload(),
+        ...(await buildAdminResellerPayload()),
       });
+    } catch (err: any) {
+      return handleCloudStoreError(res, err, 'Gagal menyetujui pengajuan reseller.');
     } finally {
       release();
     }
@@ -1934,7 +2035,7 @@ app.post(
   async (req: AuthenticatedAdminRequest, res) => {
     const release = await dbMutex.acquire();
     try {
-      const application = db.getResellerApplicationById(req.params.id);
+      const application = await cloudAuthStore.getResellerApplicationById(req.params.id);
       if (!application) {
         return res.status(404).json({ success: false, error: 'Pengajuan reseller tidak ditemukan.' });
       }
@@ -1949,10 +2050,10 @@ app.post(
       application.reviewed_at = now;
       application.admin_note = note;
 
-      db.saveResellerApplication(application);
-      // Ensure user does not stay approved if rejecting an approved application
-      if (db.getUserById(application.user_id)?.is_reseller_approved) {
-        db.setUserResellerStatus(application.user_id, false);
+      await cloudAuthStore.saveResellerApplication(application);
+      const linkedUser = await cloudAuthStore.getUserById(application.user_id);
+      if (linkedUser?.is_reseller_approved) {
+        await cloudAuthStore.setUserResellerStatus(application.user_id, false);
       }
 
       db.addAuditLog({
@@ -1965,14 +2066,15 @@ app.post(
         reason: `Tolak Reseller ${application.ticket_code}: ${note}`,
         timestamp: now,
       });
-      await db.flushPersistence();
 
       return res.json({
         success: true,
         message: `Pengajuan ${application.ticket_code} telah ditolak.`,
         application,
-        ...buildAdminResellerPayload(),
+        ...(await buildAdminResellerPayload()),
       });
+    } catch (err: any) {
+      return handleCloudStoreError(res, err, 'Gagal menolak pengajuan reseller.');
     } finally {
       release();
     }
@@ -1987,9 +2089,9 @@ app.post(
     const release = await dbMutex.acquire();
     try {
       const targetId = req.params.id;
-      const application = db.getResellerApplicationById(targetId);
+      const application = await cloudAuthStore.getResellerApplicationById(targetId);
       const targetUserId = application ? application.user_id : targetId;
-      const linkedUser = db.getUserById(targetUserId);
+      const linkedUser = await cloudAuthStore.getUserById(targetUserId);
 
       if (!linkedUser) {
         return res.status(404).json({ success: false, error: 'Akun reseller tidak ditemukan.' });
@@ -2000,10 +2102,10 @@ app.post(
         sanitizePlainText(req.body?.reason || req.body?.note, 200) ||
         'Status reseller dicabut oleh admin.';
 
-      db.setUserResellerStatus(linkedUser.id, false);
+      await cloudAuthStore.setUserResellerStatus(linkedUser.id, false);
 
       // Mark approved application(s) of this user as revoked/rejected so UI stays consistent
-      const userApps = db.getResellerApplicationsByUserId(linkedUser.id);
+      const userApps = await cloudAuthStore.listResellerApplicationsByUserId(linkedUser.id);
       for (const appItem of userApps) {
         if (appItem.status === 'approved' || (application && appItem.id === application.id)) {
           appItem.status = 'rejected';
@@ -2011,7 +2113,7 @@ app.post(
           appItem.reviewed_by = req.admin!.username;
           appItem.reviewed_at = now;
           appItem.admin_note = note;
-          db.saveResellerApplication(appItem);
+          await cloudAuthStore.saveResellerApplication(appItem);
         }
       }
 
@@ -2025,13 +2127,14 @@ app.post(
         reason: `Cabut status reseller ${linkedUser.email}: ${note}`,
         timestamp: now,
       });
-      await db.flushPersistence();
 
       return res.json({
         success: true,
         message: `Status reseller untuk ${linkedUser.email} berhasil dicabut. Harga akun kembali normal.`,
-        ...buildAdminResellerPayload(),
+        ...(await buildAdminResellerPayload()),
       });
+    } catch (err: any) {
+      return handleCloudStoreError(res, err, 'Gagal mencabut status reseller.');
     } finally {
       release();
     }

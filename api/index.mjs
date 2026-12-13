@@ -2295,6 +2295,9 @@ function resolveReadableDataFile(filename) {
 
 // server/remoteStore.ts
 var REMOTE_DB_KEY = process.env.BUYBITS_DB_KEY?.trim() || "buybits:db:v1";
+var lastKvFailureAt = 0;
+var lastKvErrorMessage = null;
+var KV_ERROR_COOLDOWN_MS = 15e3;
 function getRemoteKvConfig() {
   const url = process.env.KV_REST_API_URL?.trim() || process.env.UPSTASH_REDIS_REST_URL?.trim() || "";
   const token = process.env.KV_REST_API_TOKEN?.trim() || process.env.UPSTASH_REDIS_REST_TOKEN?.trim() || "";
@@ -2304,56 +2307,89 @@ function getRemoteKvConfig() {
 function isRemoteKvEnabled() {
   return Boolean(getRemoteKvConfig());
 }
-async function loadRemoteDbState() {
-  const cfg = getRemoteKvConfig();
-  if (!cfg) return null;
-  try {
-    const res = await fetch(`${cfg.url}/get/${encodeURIComponent(REMOTE_DB_KEY)}`, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${cfg.token}`
-      },
-      cache: "no-store"
-    });
-    if (!res.ok) {
-      console.error(`[RemoteStore] Failed to load remote DB state (HTTP ${res.status})`);
-      return null;
-    }
-    const body = await res.json();
-    if (body?.result == null) {
-      return null;
-    }
-    if (typeof body.result === "string") {
-      return JSON.parse(body.result);
-    }
-    return body.result;
-  } catch (err) {
-    console.error("[RemoteStore] Network error loading remote DB state:", err);
-    return null;
-  }
+function getLastRemoteKvError() {
+  return lastKvErrorMessage;
 }
-async function saveRemoteDbState(state) {
+async function executeUpstashCommand(command, options = {}) {
   const cfg = getRemoteKvConfig();
-  if (!cfg) return false;
+  if (!cfg) {
+    return { ok: false, error: "Remote KV not configured" };
+  }
+  if (!options.bypassCooldown && lastKvFailureAt && Date.now() - lastKvFailureAt < KV_ERROR_COOLDOWN_MS) {
+    return {
+      ok: false,
+      status: 503,
+      error: lastKvErrorMessage || "Remote KV temporarily in error cooldown"
+    };
+  }
   try {
-    const serialized = JSON.stringify(state);
-    const cmdRes = await fetch(cfg.url, {
+    const res = await fetch(cfg.url, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${cfg.token}`,
         "Content-Type": "application/json"
       },
-      body: JSON.stringify(["SET", REMOTE_DB_KEY, serialized])
+      body: JSON.stringify(command),
+      cache: "no-store"
     });
-    if (!cmdRes.ok) {
-      console.error(`[RemoteStore] Failed to save remote DB state (HTTP ${cmdRes.status})`);
-      return false;
+    if (!res.ok) {
+      const rawBody = await res.text().catch(() => "");
+      const cleanBody = rawBody.replace(/\s+/g, " ").trim().slice(0, 220);
+      const errMsg = `HTTP ${res.status}${cleanBody ? `: ${cleanBody}` : ""}`;
+      if (res.status === 401 || res.status === 403 || res.status === 429) {
+        lastKvFailureAt = Date.now();
+      }
+      lastKvErrorMessage = errMsg;
+      console.error(`[RemoteStore] Upstash command ${command[0]} failed (${errMsg})`);
+      return { ok: false, status: res.status, error: errMsg };
     }
-    return true;
+    lastKvFailureAt = 0;
+    lastKvErrorMessage = null;
+    const body = await res.json();
+    if (body?.error) {
+      lastKvErrorMessage = body.error;
+      console.error(`[RemoteStore] Upstash command ${command[0]} returned error: ${body.error}`);
+      return { ok: false, status: 400, error: body.error };
+    }
+    return { ok: true, result: body.result };
   } catch (err) {
-    console.error("[RemoteStore] Network error saving remote DB state:", err);
-    return false;
+    const errMsg = err?.message || "Network error calling Upstash REST API";
+    lastKvErrorMessage = errMsg;
+    console.error(`[RemoteStore] Network error on ${command[0]}:`, errMsg);
+    return { ok: false, error: errMsg };
   }
+}
+async function loadRemoteDbStateDetailed() {
+  const outcome = await executeUpstashCommand(["GET", REMOTE_DB_KEY]);
+  if (!outcome.ok) {
+    return {
+      ok: false,
+      found: false,
+      value: null,
+      status: outcome.status,
+      error: outcome.error
+    };
+  }
+  if (outcome.result == null) {
+    return { ok: true, found: false, value: null };
+  }
+  try {
+    const parsed = typeof outcome.result === "string" ? JSON.parse(outcome.result) : outcome.result;
+    return { ok: true, found: true, value: parsed };
+  } catch (err) {
+    console.error("[RemoteStore] Failed to parse remote DB JSON:", err?.message);
+    return { ok: false, found: false, value: null, error: "Invalid JSON in remote DB" };
+  }
+}
+async function saveRemoteDbStateDetailed(state) {
+  const serialized = JSON.stringify(state);
+  const outcome = await executeUpstashCommand(["SET", REMOTE_DB_KEY, serialized], {
+    bypassCooldown: true
+  });
+  if (!outcome.ok) {
+    return { ok: false, status: outcome.status, error: outcome.error };
+  }
+  return { ok: true };
 }
 
 // server/db.ts
@@ -2642,8 +2678,12 @@ var Database = class {
     if (!isRemoteKvEnabled()) {
       return;
     }
-    const remoteState = await loadRemoteDbState();
-    if (remoteState && typeof remoteState === "object") {
+    const remoteResult = await loadRemoteDbStateDetailed();
+    if (!remoteResult.ok) {
+      return;
+    }
+    const remoteState = remoteResult.value;
+    if (remoteResult.found && remoteState && typeof remoteState === "object") {
       this.data = {
         orders: Array.isArray(remoteState.orders) ? remoteState.orders : [],
         inventory: Array.isArray(remoteState.inventory) && remoteState.inventory.length > 0 ? remoteState.inventory : generateInitialInventory(),
@@ -2673,19 +2713,26 @@ var Database = class {
       this.dirtyForRemote = false;
       const adminSynced = this.syncConfiguredAdminFromEnv();
       if (hadTamperedOverrides || adminSynced) {
-        await saveRemoteDbState(this.data);
+        await saveRemoteDbStateDetailed(this.data);
         this.dirtyForRemote = false;
       }
-    } else {
-      await saveRemoteDbState(this.data);
-      this.dirtyForRemote = false;
+    } else if (!remoteResult.found) {
+      const seedRes = await saveRemoteDbStateDetailed(this.data);
+      if (seedRes.ok) {
+        this.dirtyForRemote = false;
+      }
     }
   }
   async flushPersistence() {
     if (isRemoteKvEnabled() && this.dirtyForRemote) {
-      await saveRemoteDbState(this.data);
-      this.dirtyForRemote = false;
+      const saveRes = await saveRemoteDbStateDetailed(this.data);
+      if (saveRes.ok) {
+        this.dirtyForRemote = false;
+        return true;
+      }
+      return false;
     }
+    return true;
   }
   // --- Orders ---
   getOrders() {
@@ -3026,6 +3073,398 @@ var Database = class {
   }
 };
 var db = new Database();
+
+// server/cloudAuthStore.ts
+var KV_USERS_HASH = process.env.BUYBITS_USERS_KEY?.trim() || "buybits:users:v1";
+var KV_USERS_EMAIL_HASH = process.env.BUYBITS_USERS_EMAIL_KEY?.trim() || "buybits:users_by_email:v1";
+var KV_RESELLER_APPS_HASH = process.env.BUYBITS_RESELLER_APPS_KEY?.trim() || "buybits:reseller_apps:v1";
+function getSupabaseConfig() {
+  const url = (process.env.SUPABASE_URL?.trim() || process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || process.env.VITE_SUPABASE_URL?.trim() || "").replace(/\/+$/, "");
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || process.env.SUPABASE_SECRET_KEY?.trim() || "";
+  if (!url || !serviceKey) return null;
+  return { url, serviceKey };
+}
+function getActiveCloudAuthProvider() {
+  if (getSupabaseConfig()) return "SUPABASE";
+  if (isRemoteKvEnabled()) return "UPSTASH_KV";
+  return "LOCAL_DISK";
+}
+var CloudStorageError = class extends Error {
+  constructor(message, provider, httpStatus = 503) {
+    super(message);
+    this.name = "CloudStorageError";
+    this.provider = provider;
+    this.httpStatus = httpStatus;
+  }
+};
+async function supabaseRequest(tablePath, options = {}) {
+  const cfg = getSupabaseConfig();
+  if (!cfg) {
+    throw new CloudStorageError("Supabase belum dikonfigurasi.", "SUPABASE", 503);
+  }
+  const res = await fetch(`${cfg.url}/rest/v1/${tablePath}`, {
+    method: options.method || "GET",
+    headers: {
+      apikey: cfg.serviceKey,
+      Authorization: `Bearer ${cfg.serviceKey}`,
+      "Content-Type": "application/json",
+      ...options.prefer ? { Prefer: options.prefer } : {}
+    },
+    body: options.body !== void 0 ? JSON.stringify(options.body) : void 0,
+    cache: "no-store"
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    const clean = errText.replace(/\s+/g, " ").trim().slice(0, 240);
+    console.error(`[SupabaseStore] ${options.method || "GET"} ${tablePath} failed (HTTP ${res.status}): ${clean}`);
+    throw new CloudStorageError(
+      `Gagal terhubung ke database cloud Supabase (HTTP ${res.status}). Pastikan tabel migration SQL sudah dijalankan.`,
+      "SUPABASE",
+      503
+    );
+  }
+  if (res.status === 204) return null;
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
+}
+function rowToCustomerUser(row) {
+  return {
+    id: String(row.id),
+    name: String(row.name || ""),
+    email: String(row.email || "").toLowerCase(),
+    phone: row.phone || void 0,
+    avatar: String(row.avatar || ""),
+    passwordHash: String(row.password_hash || ""),
+    isVerifiedBuyer: row.is_verified_buyer !== false,
+    role: row.role === "reseller" ? "reseller" : "customer",
+    is_reseller_approved: Boolean(row.is_reseller_approved === true),
+    reseller_approved_at: row.reseller_approved_at || void 0,
+    reseller_revoked_at: row.reseller_revoked_at || void 0,
+    createdAt: String(row.created_at || (/* @__PURE__ */ new Date()).toISOString()),
+    updatedAt: String(row.updated_at || (/* @__PURE__ */ new Date()).toISOString())
+  };
+}
+function customerUserToRow(user) {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email.trim().toLowerCase(),
+    phone: user.phone || null,
+    avatar: user.avatar,
+    password_hash: user.passwordHash,
+    is_verified_buyer: user.isVerifiedBuyer !== false,
+    role: user.role || "customer",
+    is_reseller_approved: Boolean(user.is_reseller_approved === true),
+    reseller_approved_at: user.reseller_approved_at || null,
+    reseller_revoked_at: user.reseller_revoked_at || null,
+    created_at: user.createdAt,
+    updated_at: user.updatedAt
+  };
+}
+function rowToResellerApp(row) {
+  return {
+    id: String(row.id),
+    ticket_code: String(row.ticket_code),
+    user_id: String(row.user_id),
+    nama: String(row.nama),
+    email: String(row.email).toLowerCase(),
+    nama_bank_ewallet: String(row.nama_bank_ewallet),
+    nama_rekening: String(row.nama_rekening),
+    alamat_usdt_bep20: row.alamat_usdt_bep20 || void 0,
+    url_sosmed: String(row.url_sosmed),
+    status: row.status === "approved" || row.status === "rejected" ? row.status : "pending",
+    admin_note: row.admin_note || void 0,
+    reviewed_by: row.reviewed_by || void 0,
+    reviewed_at: row.reviewed_at || void 0,
+    revoked_at: row.revoked_at || void 0,
+    created_at: String(row.created_at || (/* @__PURE__ */ new Date()).toISOString())
+  };
+}
+function resellerAppToRow(app2) {
+  return {
+    id: app2.id,
+    ticket_code: app2.ticket_code,
+    user_id: app2.user_id,
+    nama: app2.nama,
+    email: app2.email.trim().toLowerCase(),
+    nama_bank_ewallet: app2.nama_bank_ewallet,
+    nama_rekening: app2.nama_rekening,
+    alamat_usdt_bep20: app2.alamat_usdt_bep20 || null,
+    url_sosmed: app2.url_sosmed,
+    status: app2.status,
+    admin_note: app2.admin_note || null,
+    reviewed_by: app2.reviewed_by || null,
+    reviewed_at: app2.reviewed_at || null,
+    revoked_at: app2.revoked_at || null,
+    created_at: app2.created_at
+  };
+}
+function parseRedisHashPairs(raw) {
+  if (!raw) return [];
+  const items = [];
+  if (Array.isArray(raw)) {
+    for (let i = 0; i + 1 < raw.length; i += 2) {
+      const val = raw[i + 1];
+      try {
+        items.push(typeof val === "string" ? JSON.parse(val) : val);
+      } catch {
+      }
+    }
+    return items;
+  }
+  if (typeof raw === "object") {
+    for (const val of Object.values(raw)) {
+      try {
+        items.push(typeof val === "string" ? JSON.parse(val) : val);
+      } catch {
+      }
+    }
+  }
+  return items;
+}
+var cloudAuthStore = {
+  getProvider() {
+    return getActiveCloudAuthProvider();
+  },
+  async checkHealth() {
+    const provider = getActiveCloudAuthProvider();
+    if (provider === "SUPABASE") {
+      try {
+        await supabaseRequest("users?select=id&limit=1");
+        return { provider, healthy: true };
+      } catch (err) {
+        return { provider, healthy: false, error: err?.message || "Supabase unreachable" };
+      }
+    }
+    if (provider === "UPSTASH_KV") {
+      const ping = await executeUpstashCommand(["PING"], { bypassCooldown: true });
+      if (!ping.ok) {
+        return { provider, healthy: false, error: ping.error };
+      }
+      return { provider, healthy: true };
+    }
+    return { provider, healthy: true };
+  },
+  // --- USERS ---
+  async listUsers() {
+    const provider = getActiveCloudAuthProvider();
+    if (provider === "SUPABASE") {
+      const rows = await supabaseRequest("users?select=*&order=created_at.desc");
+      return Array.isArray(rows) ? rows.map(rowToCustomerUser) : [];
+    }
+    if (provider === "UPSTASH_KV") {
+      const res = await executeUpstashCommand(["HGETALL", KV_USERS_HASH], { bypassCooldown: true });
+      if (!res.ok) {
+        throw new CloudStorageError(
+          `Database cloud Upstash KV tidak dapat diakses (${res.error}). Periksa kuota/token Upstash atau hubungkan Supabase di Vercel Environment Variables.`,
+          "UPSTASH_KV",
+          503
+        );
+      }
+      const list = parseRedisHashPairs(res.result);
+      return list.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    }
+    return db.getUsers();
+  },
+  async getUserById(userId) {
+    const cleanId = (userId || "").trim();
+    if (!cleanId) return null;
+    const provider = getActiveCloudAuthProvider();
+    if (provider === "SUPABASE") {
+      const rows = await supabaseRequest(
+        `users?id=eq.${encodeURIComponent(cleanId)}&select=*&limit=1`
+      );
+      return Array.isArray(rows) && rows.length > 0 ? rowToCustomerUser(rows[0]) : null;
+    }
+    if (provider === "UPSTASH_KV") {
+      const res = await executeUpstashCommand(["HGET", KV_USERS_HASH, cleanId], {
+        bypassCooldown: true
+      });
+      if (!res.ok) {
+        throw new CloudStorageError(
+          `Database cloud Upstash KV tidak dapat diakses (${res.error}).`,
+          "UPSTASH_KV",
+          503
+        );
+      }
+      if (!res.result) return null;
+      return typeof res.result === "string" ? JSON.parse(res.result) : res.result;
+    }
+    return db.getUserById(cleanId) || null;
+  },
+  async getUserByEmail(email) {
+    const cleanEmail = (email || "").trim().toLowerCase();
+    if (!cleanEmail) return null;
+    const provider = getActiveCloudAuthProvider();
+    if (provider === "SUPABASE") {
+      const rows = await supabaseRequest(
+        `users?email=eq.${encodeURIComponent(cleanEmail)}&select=*&limit=1`
+      );
+      return Array.isArray(rows) && rows.length > 0 ? rowToCustomerUser(rows[0]) : null;
+    }
+    if (provider === "UPSTASH_KV") {
+      const idxRes = await executeUpstashCommand(
+        ["HGET", KV_USERS_EMAIL_HASH, cleanEmail],
+        { bypassCooldown: true }
+      );
+      if (!idxRes.ok) {
+        throw new CloudStorageError(
+          `Database cloud Upstash KV tidak dapat diakses (${idxRes.error}).`,
+          "UPSTASH_KV",
+          503
+        );
+      }
+      if (idxRes.result) {
+        const byId = await this.getUserById(String(idxRes.result));
+        if (byId) return byId;
+      }
+      const all = await this.listUsers();
+      return all.find((u) => u.email.toLowerCase() === cleanEmail) || null;
+    }
+    return db.getUserByEmail(cleanEmail) || null;
+  },
+  async saveUser(user) {
+    const normalized = {
+      ...user,
+      email: user.email.trim().toLowerCase(),
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    const provider = getActiveCloudAuthProvider();
+    if (provider === "SUPABASE") {
+      const rows = await supabaseRequest("users?on_conflict=id", {
+        method: "POST",
+        prefer: "resolution=merge-duplicates,return=representation",
+        body: customerUserToRow(normalized)
+      });
+      return Array.isArray(rows) && rows.length > 0 ? rowToCustomerUser(rows[0]) : normalized;
+    }
+    if (provider === "UPSTASH_KV") {
+      const saveUserRes = await executeUpstashCommand(
+        ["HSET", KV_USERS_HASH, normalized.id, JSON.stringify(normalized)],
+        { bypassCooldown: true }
+      );
+      if (!saveUserRes.ok) {
+        throw new CloudStorageError(
+          `Gagal menyimpan akun ke database cloud (${saveUserRes.error}). Silakan periksa konfigurasi Upstash KV atau Supabase di Vercel.`,
+          "UPSTASH_KV",
+          503
+        );
+      }
+      const saveIdxRes = await executeUpstashCommand(
+        ["HSET", KV_USERS_EMAIL_HASH, normalized.email, normalized.id],
+        { bypassCooldown: true }
+      );
+      if (!saveIdxRes.ok) {
+        throw new CloudStorageError(
+          `Gagal menyimpan indeks email akun ke database cloud (${saveIdxRes.error}).`,
+          "UPSTASH_KV",
+          503
+        );
+      }
+      db.saveUser(normalized);
+      return normalized;
+    }
+    return db.saveUser(normalized);
+  },
+  async setUserResellerStatus(userId, approved) {
+    const existing = await this.getUserById(userId);
+    if (!existing) return null;
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const updated = {
+      ...existing,
+      role: approved ? "reseller" : "customer",
+      is_reseller_approved: approved,
+      reseller_approved_at: approved ? now : existing.reseller_approved_at,
+      reseller_revoked_at: approved ? void 0 : now,
+      updatedAt: now
+    };
+    return this.saveUser(updated);
+  },
+  // --- RESELLER APPLICATIONS ---
+  async listResellerApplications() {
+    const provider = getActiveCloudAuthProvider();
+    if (provider === "SUPABASE") {
+      const rows = await supabaseRequest(
+        "reseller_applications?select=*&order=created_at.desc"
+      );
+      return Array.isArray(rows) ? rows.map(rowToResellerApp) : [];
+    }
+    if (provider === "UPSTASH_KV") {
+      const res = await executeUpstashCommand(["HGETALL", KV_RESELLER_APPS_HASH], {
+        bypassCooldown: true
+      });
+      if (!res.ok) {
+        throw new CloudStorageError(
+          `Database cloud Upstash KV tidak dapat diakses (${res.error}).`,
+          "UPSTASH_KV",
+          503
+        );
+      }
+      const list = parseRedisHashPairs(res.result);
+      return list.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    }
+    return db.getResellerApplications();
+  },
+  async listResellerApplicationsByUserId(userId) {
+    const cleanId = (userId || "").trim();
+    if (!cleanId) return [];
+    const provider = getActiveCloudAuthProvider();
+    if (provider === "SUPABASE") {
+      const rows = await supabaseRequest(
+        `reseller_applications?user_id=eq.${encodeURIComponent(cleanId)}&select=*&order=created_at.desc`
+      );
+      return Array.isArray(rows) ? rows.map(rowToResellerApp) : [];
+    }
+    const all = await this.listResellerApplications();
+    return all.filter((a) => a.user_id === cleanId);
+  },
+  async getResellerApplicationById(idOrTicket) {
+    const clean = (idOrTicket || "").trim().toLowerCase();
+    if (!clean) return null;
+    const provider = getActiveCloudAuthProvider();
+    if (provider === "SUPABASE") {
+      const byId = await supabaseRequest(
+        `reseller_applications?id=eq.${encodeURIComponent(idOrTicket.trim())}&select=*&limit=1`
+      );
+      if (Array.isArray(byId) && byId.length > 0) return rowToResellerApp(byId[0]);
+      const byTicket = await supabaseRequest(
+        `reseller_applications?ticket_code=eq.${encodeURIComponent(idOrTicket.trim().toUpperCase())}&select=*&limit=1`
+      );
+      return Array.isArray(byTicket) && byTicket.length > 0 ? rowToResellerApp(byTicket[0]) : null;
+    }
+    const all = await this.listResellerApplications();
+    return all.find(
+      (a) => a.id.toLowerCase() === clean || a.ticket_code.toLowerCase() === clean
+    ) || null;
+  },
+  async saveResellerApplication(app2) {
+    const provider = getActiveCloudAuthProvider();
+    if (provider === "SUPABASE") {
+      const rows = await supabaseRequest("reseller_applications?on_conflict=id", {
+        method: "POST",
+        prefer: "resolution=merge-duplicates,return=representation",
+        body: resellerAppToRow(app2)
+      });
+      return Array.isArray(rows) && rows.length > 0 ? rowToResellerApp(rows[0]) : app2;
+    }
+    if (provider === "UPSTASH_KV") {
+      const saveRes = await executeUpstashCommand(
+        ["HSET", KV_RESELLER_APPS_HASH, app2.id, JSON.stringify(app2)],
+        { bypassCooldown: true }
+      );
+      if (!saveRes.ok) {
+        throw new CloudStorageError(
+          `Gagal menyimpan pengajuan reseller ke database cloud (${saveRes.error}).`,
+          "UPSTASH_KV",
+          503
+        );
+      }
+      db.saveResellerApplication(app2);
+      return app2;
+    }
+    return db.saveResellerApplication(app2);
+  }
+};
 
 // server/qris.ts
 var MERCHANT_STATIC_QRIS = "00020101021126610014COM.GO-JEK.WWW01189360091433118405080210G3118405080303UMI51440014ID.CO.QRIS.WWW0215ID10254288628700303UMI5204581253033605802ID5914Toko Kelontong6015JAKARTA SELATAN61051243062070703A016304EA89";
@@ -4193,13 +4632,26 @@ var antiScraperDefense = (req, res, next) => {
 app.use("/api", antiScraperDefense);
 app.use("/api", apiRateLimiter(120));
 app.use("/api/orders/checkout", apiRateLimiter(20));
-app.use("/api", async (_req, _res, next) => {
+app.use("/api", async (req, _res, next) => {
+  if (req.path === "/health" || req.path === "/products" || req.path === "/exchange-rate" || req.path.startsWith("/auth/") || req.path.startsWith("/reseller/") || req.path.startsWith("/admin/resellers")) {
+    return next();
+  }
   try {
     await db.ensureReady();
   } catch (err) {
     console.error("[DB ensureReady Error]", err);
   }
   next();
+});
+app.get("/api/health", async (_req, res) => {
+  const cloudAuth = await cloudAuthStore.checkHealth();
+  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  return res.json({
+    ok: true,
+    cloudAuth,
+    storageMode: db.getStorageMode(),
+    lastKvError: getLastRemoteKvError()
+  });
 });
 app.get("/api/products", (_req, res) => {
   const cycle = getFlashSaleCycleInfo();
@@ -4246,12 +4698,16 @@ function toPublicCustomerUser(record) {
     reseller_approved_at: record.reseller_approved_at
   };
 }
-function getAuthenticatedCustomerFromRequest(req) {
+async function getAuthenticatedCustomerFromRequest(req) {
   const token = extractCustomerTokenFromRequest(req);
   const payload = verifyCustomerSessionToken(token);
   if (!payload) return null;
-  const user = db.getUserById(payload.sub);
-  return user || null;
+  try {
+    return await cloudAuthStore.getUserById(payload.sub);
+  } catch (err) {
+    console.error("[Auth Session Lookup Error]", err);
+    return null;
+  }
 }
 async function createAndSaveValidatedOrder(body, options = {}) {
   const { customerName, customerEmail, customerWhatsApp, items } = body || {};
@@ -4414,7 +4870,7 @@ async function createAndSaveValidatedOrder(body, options = {}) {
 }
 app.post("/api/orders/checkout", async (req, res) => {
   try {
-    const authenticatedUser = getAuthenticatedCustomerFromRequest(req);
+    const authenticatedUser = await getAuthenticatedCustomerFromRequest(req);
     const outcome = await createAndSaveValidatedOrder(req.body, { authenticatedUser });
     if (!outcome.ok) {
       return res.status(outcome.httpStatus).json({ success: false, error: outcome.error });
@@ -4560,7 +5016,7 @@ app.post("/api/orders/:id/payment-proof", async (req, res) => {
     const { paymentProof, orderSnapshot } = req.body;
     let order = db.getOrderById(id);
     if (!order && orderSnapshot && typeof orderSnapshot === "object") {
-      const authenticatedUser = getAuthenticatedCustomerFromRequest(req);
+      const authenticatedUser = await getAuthenticatedCustomerFromRequest(req);
       const created = await createAndSaveValidatedOrder(
         {
           ...orderSnapshot,
@@ -5240,6 +5696,32 @@ app.post("/api/admin/inventory/add", requireAdminAuth, async (req, res) => {
     release();
   }
 });
+function handleCloudStoreError(res, err, fallbackMessage) {
+  if (err instanceof CloudStorageError) {
+    return res.status(err.httpStatus).json({
+      success: false,
+      code: "CLOUD_STORAGE_ERROR",
+      provider: err.provider,
+      error: err.message
+    });
+  }
+  console.error("[CloudAuth API Error]", err);
+  return res.status(500).json({
+    success: false,
+    error: err?.message || fallbackMessage
+  });
+}
+async function generateUniqueCloudResellerTicketCode() {
+  const existingApps = await cloudAuthStore.listResellerApplications();
+  const existing = new Set(existingApps.map((a) => (a.ticket_code || "").toUpperCase()));
+  for (let i = 0; i < 25; i++) {
+    const candidate = `RSL-${crypto4.randomBytes(3).toString("hex").toUpperCase()}`;
+    if (!existing.has(candidate)) {
+      return candidate;
+    }
+  }
+  return `RSL-${Date.now().toString(36).slice(-6).toUpperCase()}`;
+}
 app.post("/api/auth/register", apiRateLimiter(15), async (req, res) => {
   const release = await dbMutex.acquire();
   try {
@@ -5256,7 +5738,7 @@ app.post("/api/auth/register", apiRateLimiter(15), async (req, res) => {
     if (rawPassword.length < 6) {
       return res.status(400).json({ success: false, error: "Password minimal 6 karakter." });
     }
-    const existing = db.getUserByEmail(rawEmail);
+    const existing = await cloudAuthStore.getUserByEmail(rawEmail);
     if (existing) {
       return res.status(409).json({
         success: false,
@@ -5277,9 +5759,8 @@ app.post("/api/auth/register", apiRateLimiter(15), async (req, res) => {
       createdAt: now,
       updatedAt: now
     };
-    db.saveUser(userRecord);
-    await db.flushPersistence();
-    const token = createCustomerSessionToken({ id: userRecord.id, email: userRecord.email });
+    const savedUser = await cloudAuthStore.saveUser(userRecord);
+    const token = createCustomerSessionToken({ id: savedUser.id, email: savedUser.email });
     res.cookie(CUSTOMER_COOKIE_NAME, token, {
       httpOnly: true,
       sameSite: "lax",
@@ -5290,80 +5771,111 @@ app.post("/api/auth/register", apiRateLimiter(15), async (req, res) => {
     return res.status(201).json({
       success: true,
       token,
-      user: toPublicCustomerUser(userRecord)
+      provider: cloudAuthStore.getProvider(),
+      user: toPublicCustomerUser(savedUser)
     });
+  } catch (err) {
+    return handleCloudStoreError(res, err, "Gagal mendaftarkan akun baru.");
   } finally {
     release();
   }
 });
 app.post("/api/auth/login", apiRateLimiter(20), async (req, res) => {
-  const rawEmail = sanitizePlainText(req.body?.email, 120).toLowerCase();
-  const rawPassword = typeof req.body?.password === "string" ? req.body.password : "";
-  if (!rawEmail || !rawPassword) {
-    return res.status(400).json({
-      success: false,
-      error: "Email dan password wajib diisi."
+  try {
+    const rawEmail = sanitizePlainText(req.body?.email, 120).toLowerCase();
+    const rawPassword = typeof req.body?.password === "string" ? req.body.password : "";
+    if (!rawEmail || !rawPassword) {
+      return res.status(400).json({
+        success: false,
+        error: "Email dan password wajib diisi."
+      });
+    }
+    const userRecord = await cloudAuthStore.getUserByEmail(rawEmail);
+    if (!userRecord || !verifyPasswordScrypt(rawPassword, userRecord.passwordHash)) {
+      return res.status(401).json({
+        success: false,
+        error: "Email atau password tidak sesuai. Jika belum punya akun, silakan daftar terlebih dahulu."
+      });
+    }
+    const token = createCustomerSessionToken({ id: userRecord.id, email: userRecord.email });
+    res.cookie(CUSTOMER_COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 30 * 24 * 60 * 60 * 1e3,
+      secure: IS_PROD_RUNTIME
     });
-  }
-  const userRecord = db.getUserByEmail(rawEmail);
-  if (!userRecord || !verifyPasswordScrypt(rawPassword, userRecord.passwordHash)) {
-    return res.status(401).json({
-      success: false,
-      error: "Email atau password tidak sesuai. Jika belum punya akun, silakan daftar terlebih dahulu."
+    return res.json({
+      success: true,
+      token,
+      provider: cloudAuthStore.getProvider(),
+      user: toPublicCustomerUser(userRecord)
     });
+  } catch (err) {
+    return handleCloudStoreError(res, err, "Gagal memproses login.");
   }
-  const token = createCustomerSessionToken({ id: userRecord.id, email: userRecord.email });
-  res.cookie(CUSTOMER_COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 30 * 24 * 60 * 60 * 1e3,
-    secure: IS_PROD_RUNTIME
-  });
-  return res.json({
-    success: true,
-    token,
-    user: toPublicCustomerUser(userRecord)
-  });
 });
-app.get("/api/auth/me", (req, res) => {
-  const userRecord = getAuthenticatedCustomerFromRequest(req);
-  if (!userRecord) {
+app.get("/api/auth/me", async (req, res) => {
+  const token = extractCustomerTokenFromRequest(req);
+  const payload = verifyCustomerSessionToken(token);
+  if (!payload) {
     return res.status(401).json({
       success: false,
       error: "Sesi pengguna tidak aktif."
     });
   }
-  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
-  return res.json({
-    success: true,
-    user: toPublicCustomerUser(userRecord)
-  });
+  try {
+    const userRecord = await cloudAuthStore.getUserById(payload.sub);
+    if (!userRecord) {
+      return res.status(401).json({
+        success: false,
+        error: "Akun tidak ditemukan. Silakan login kembali."
+      });
+    }
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    return res.json({
+      success: true,
+      provider: cloudAuthStore.getProvider(),
+      user: toPublicCustomerUser(userRecord)
+    });
+  } catch (err) {
+    return handleCloudStoreError(res, err, "Gagal memverifikasi sesi akun.");
+  }
 });
 app.post("/api/auth/logout", (_req, res) => {
   res.clearCookie(CUSTOMER_COOKIE_NAME, { path: "/" });
   return res.json({ success: true });
 });
-app.get("/api/reseller/applications/me", requireCustomerAuth, (req, res) => {
-  const userRecord = db.getUserById(req.customerSession.sub);
-  if (!userRecord) {
-    return res.status(401).json({
-      success: false,
-      error: "Akun tidak ditemukan. Silakan login kembali."
-    });
+app.get(
+  "/api/reseller/applications/me",
+  requireCustomerAuth,
+  async (req, res) => {
+    try {
+      const userRecord = await cloudAuthStore.getUserById(req.customerSession.sub);
+      if (!userRecord) {
+        return res.status(401).json({
+          success: false,
+          error: "Akun tidak ditemukan. Silakan login kembali."
+        });
+      }
+      const rawApps = await cloudAuthStore.listResellerApplicationsByUserId(userRecord.id);
+      const applications = rawApps.map((appItem) => ({
+        ...appItem,
+        user_is_reseller_approved: Boolean(userRecord.is_reseller_approved),
+        user_role: userRecord.role
+      }));
+      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+      return res.json({
+        success: true,
+        provider: cloudAuthStore.getProvider(),
+        user: toPublicCustomerUser(userRecord),
+        applications
+      });
+    } catch (err) {
+      return handleCloudStoreError(res, err, "Gagal memuat riwayat pengajuan reseller.");
+    }
   }
-  const applications = db.getResellerApplicationsByUserId(userRecord.id).map((appItem) => ({
-    ...appItem,
-    user_is_reseller_approved: Boolean(userRecord.is_reseller_approved),
-    user_role: userRecord.role
-  }));
-  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
-  return res.json({
-    success: true,
-    user: toPublicCustomerUser(userRecord),
-    applications
-  });
-});
+);
 app.post(
   "/api/reseller/applications",
   apiRateLimiter(12),
@@ -5371,7 +5883,7 @@ app.post(
   async (req, res) => {
     const release = await dbMutex.acquire();
     try {
-      const userRecord = db.getUserById(req.customerSession.sub);
+      const userRecord = await cloudAuthStore.getUserById(req.customerSession.sub);
       if (!userRecord) {
         return res.status(401).json({
           success: false,
@@ -5384,7 +5896,7 @@ app.post(
           error: "Akun Anda sudah terdaftar dan aktif sebagai Reseller resmi BuyBits."
         });
       }
-      const existingApps = db.getResellerApplicationsByUserId(userRecord.id);
+      const existingApps = await cloudAuthStore.listResellerApplicationsByUserId(userRecord.id);
       const activePending = existingApps.find((a) => a.status === "pending");
       if (activePending) {
         return res.status(409).json({
@@ -5411,9 +5923,10 @@ app.post(
         return res.status(400).json({ success: false, error: "URL Sosial Media / Toko wajib diisi." });
       }
       const now = (/* @__PURE__ */ new Date()).toISOString();
+      const ticketCode = await generateUniqueCloudResellerTicketCode();
       const application = {
         id: `rsl-${Date.now()}-${crypto4.randomBytes(3).toString("hex")}`,
-        ticket_code: db.generateUniqueResellerTicketCode(),
+        ticket_code: ticketCode,
         user_id: userRecord.id,
         nama,
         email: userRecord.email,
@@ -5424,21 +5937,26 @@ app.post(
         status: "pending",
         created_at: now
       };
-      db.saveResellerApplication(application);
-      await db.flushPersistence();
+      const savedApp = await cloudAuthStore.saveResellerApplication(application);
       return res.status(201).json({
         success: true,
         message: "Pendaftaran reseller berhasil dikirim dan sedang menunggu ACC Admin.",
-        application
+        application: savedApp
       });
+    } catch (err) {
+      return handleCloudStoreError(res, err, "Gagal menyimpan pengajuan reseller.");
     } finally {
       release();
     }
   }
 );
-function buildAdminResellerPayload() {
-  const usersById = new Map(db.getUsers().map((u) => [u.id, u]));
-  const applications = db.getResellerApplications().map((appItem) => {
+async function buildAdminResellerPayload() {
+  const [allUsers, rawApplications] = await Promise.all([
+    cloudAuthStore.listUsers(),
+    cloudAuthStore.listResellerApplications()
+  ]);
+  const usersById = new Map(allUsers.map((u) => [u.id, u]));
+  const applications = rawApplications.map((appItem) => {
     const linkedUser = usersById.get(appItem.user_id);
     return {
       ...appItem,
@@ -5451,16 +5969,20 @@ function buildAdminResellerPayload() {
     pending: applications.filter((a) => a.status === "pending").length,
     approved: applications.filter((a) => a.status === "approved").length,
     rejected: applications.filter((a) => a.status === "rejected").length,
-    activeResellers: db.getUsers().filter((u) => u.is_reseller_approved === true).length
+    activeResellers: allUsers.filter((u) => u.is_reseller_approved === true).length
   };
-  return { applications, stats };
+  return { applications, stats, provider: cloudAuthStore.getProvider() };
 }
-app.get("/api/admin/resellers", requireAdminAuth, (_req, res) => {
-  const payload = buildAdminResellerPayload();
-  return res.json({
-    success: true,
-    ...payload
-  });
+app.get("/api/admin/resellers", requireAdminAuth, async (_req, res) => {
+  try {
+    const payload = await buildAdminResellerPayload();
+    return res.json({
+      success: true,
+      ...payload
+    });
+  } catch (err) {
+    return handleCloudStoreError(res, err, "Gagal memuat daftar pengajuan reseller.");
+  }
 });
 app.post(
   "/api/admin/resellers/:id/approve",
@@ -5468,11 +5990,11 @@ app.post(
   async (req, res) => {
     const release = await dbMutex.acquire();
     try {
-      const application = db.getResellerApplicationById(req.params.id);
+      const application = await cloudAuthStore.getResellerApplicationById(req.params.id);
       if (!application) {
         return res.status(404).json({ success: false, error: "Pengajuan reseller tidak ditemukan." });
       }
-      const linkedUser = db.getUserById(application.user_id);
+      const linkedUser = await cloudAuthStore.getUserById(application.user_id);
       if (!linkedUser) {
         return res.status(404).json({
           success: false,
@@ -5485,8 +6007,8 @@ app.post(
       application.reviewed_at = now;
       application.revoked_at = void 0;
       application.admin_note = sanitizePlainText(req.body?.note, 200) || "Disetujui oleh admin.";
-      db.saveResellerApplication(application);
-      db.setUserResellerStatus(linkedUser.id, true);
+      await cloudAuthStore.saveResellerApplication(application);
+      await cloudAuthStore.setUserResellerStatus(linkedUser.id, true);
       db.addAuditLog({
         id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         orderId: application.id,
@@ -5497,7 +6019,6 @@ app.post(
         reason: `ACC Reseller ${application.ticket_code} (${linkedUser.email})`,
         timestamp: now
       });
-      await db.flushPersistence();
       return res.json({
         success: true,
         message: `Pengajuan ${application.ticket_code} disetujui! Akun ${linkedUser.email} kini aktif sebagai Reseller (-20%).`,
@@ -5506,8 +6027,10 @@ app.post(
           user_is_reseller_approved: true,
           user_role: "reseller"
         },
-        ...buildAdminResellerPayload()
+        ...await buildAdminResellerPayload()
       });
+    } catch (err) {
+      return handleCloudStoreError(res, err, "Gagal menyetujui pengajuan reseller.");
     } finally {
       release();
     }
@@ -5519,7 +6042,7 @@ app.post(
   async (req, res) => {
     const release = await dbMutex.acquire();
     try {
-      const application = db.getResellerApplicationById(req.params.id);
+      const application = await cloudAuthStore.getResellerApplicationById(req.params.id);
       if (!application) {
         return res.status(404).json({ success: false, error: "Pengajuan reseller tidak ditemukan." });
       }
@@ -5529,9 +6052,10 @@ app.post(
       application.reviewed_by = req.admin.username;
       application.reviewed_at = now;
       application.admin_note = note;
-      db.saveResellerApplication(application);
-      if (db.getUserById(application.user_id)?.is_reseller_approved) {
-        db.setUserResellerStatus(application.user_id, false);
+      await cloudAuthStore.saveResellerApplication(application);
+      const linkedUser = await cloudAuthStore.getUserById(application.user_id);
+      if (linkedUser?.is_reseller_approved) {
+        await cloudAuthStore.setUserResellerStatus(application.user_id, false);
       }
       db.addAuditLog({
         id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -5543,13 +6067,14 @@ app.post(
         reason: `Tolak Reseller ${application.ticket_code}: ${note}`,
         timestamp: now
       });
-      await db.flushPersistence();
       return res.json({
         success: true,
         message: `Pengajuan ${application.ticket_code} telah ditolak.`,
         application,
-        ...buildAdminResellerPayload()
+        ...await buildAdminResellerPayload()
       });
+    } catch (err) {
+      return handleCloudStoreError(res, err, "Gagal menolak pengajuan reseller.");
     } finally {
       release();
     }
@@ -5562,16 +6087,16 @@ app.post(
     const release = await dbMutex.acquire();
     try {
       const targetId = req.params.id;
-      const application = db.getResellerApplicationById(targetId);
+      const application = await cloudAuthStore.getResellerApplicationById(targetId);
       const targetUserId = application ? application.user_id : targetId;
-      const linkedUser = db.getUserById(targetUserId);
+      const linkedUser = await cloudAuthStore.getUserById(targetUserId);
       if (!linkedUser) {
         return res.status(404).json({ success: false, error: "Akun reseller tidak ditemukan." });
       }
       const now = (/* @__PURE__ */ new Date()).toISOString();
       const note = sanitizePlainText(req.body?.reason || req.body?.note, 200) || "Status reseller dicabut oleh admin.";
-      db.setUserResellerStatus(linkedUser.id, false);
-      const userApps = db.getResellerApplicationsByUserId(linkedUser.id);
+      await cloudAuthStore.setUserResellerStatus(linkedUser.id, false);
+      const userApps = await cloudAuthStore.listResellerApplicationsByUserId(linkedUser.id);
       for (const appItem of userApps) {
         if (appItem.status === "approved" || application && appItem.id === application.id) {
           appItem.status = "rejected";
@@ -5579,7 +6104,7 @@ app.post(
           appItem.reviewed_by = req.admin.username;
           appItem.reviewed_at = now;
           appItem.admin_note = note;
-          db.saveResellerApplication(appItem);
+          await cloudAuthStore.saveResellerApplication(appItem);
         }
       }
       db.addAuditLog({
@@ -5592,12 +6117,13 @@ app.post(
         reason: `Cabut status reseller ${linkedUser.email}: ${note}`,
         timestamp: now
       });
-      await db.flushPersistence();
       return res.json({
         success: true,
         message: `Status reseller untuk ${linkedUser.email} berhasil dicabut. Harga akun kembali normal.`,
-        ...buildAdminResellerPayload()
+        ...await buildAdminResellerPayload()
       });
+    } catch (err) {
+      return handleCloudStoreError(res, err, "Gagal mencabut status reseller.");
     } finally {
       release();
     }

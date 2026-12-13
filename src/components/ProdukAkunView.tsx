@@ -21,7 +21,7 @@ import { convertUsdToIdr, formatPriceByLanguage } from '../data/products';
 import { useLanguage } from '../context/LanguageContext';
 import { Language } from '../i18n/translations';
 import { localizeProduct } from '../i18n/productTranslations';
-import { calculateResellerPriceIdr } from '../utils/resellerPricing';
+import { resolveResellerDisplayPricing } from '../utils/resellerPricing';
 
 interface ProdukAkunViewProps {
   products: Product[];
@@ -259,10 +259,17 @@ export const ProdukAkunView: React.FC<ProdukAkunViewProps> = React.memo(({
                   {group.items.map((product, idx) => {
                     const isSoldOut = false;
                     const baseIdr = product.priceIdr || convertUsdToIdr(product.priceUsd);
-                    const resellerPricing = calculateResellerPriceIdr(baseIdr, isApprovedReseller);
+                    const originalIdr =
+                      product.originalPriceIdr ||
+                      (product.originalPriceUsd ? convertUsdToIdr(product.originalPriceUsd) : 0);
+                    const resellerPricing = resolveResellerDisplayPricing({
+                      sellingPriceIdr: baseIdr,
+                      originalPriceIdr: originalIdr,
+                      isApprovedReseller,
+                    });
                     const displayPrice = formatPriceByLanguage(resellerPricing.finalPriceIdr, language);
-                    const normalDisplayPrice = resellerPricing.isResellerDiscountApplied
-                      ? formatPriceByLanguage(baseIdr, language)
+                    const normalDisplayPrice = resellerPricing.strikethroughPriceIdr
+                      ? formatPriceByLanguage(resellerPricing.strikethroughPriceIdr, language)
                       : null;
 
                     const soldOutLabel = {

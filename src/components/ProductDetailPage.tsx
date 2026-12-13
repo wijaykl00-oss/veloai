@@ -20,7 +20,11 @@ import { Language } from '../i18n/translations';
 import { EphemeralReviewForm } from './EphemeralReviewForm';
 import { localizeProduct, translateCategoryLabel } from '../i18n/productTranslations';
 import { Reveal } from './ui/Reveal';
-import { calculateResellerPriceIdr, isApprovedResellerAccount } from '../utils/resellerPricing';
+import {
+  calculateResellerPriceIdr,
+  isApprovedResellerAccount,
+  resolveResellerDisplayPricing,
+} from '../utils/resellerPricing';
 
 interface ProductDetailPageProps {
   product: Product;
@@ -142,17 +146,21 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       ? Math.round(activePriceIdr * 0.2)
       : activePriceIdr;
 
-  const resellerPricing = calculateResellerPriceIdr(normalEffectivePriceIdr, isApprovedReseller);
-  const effectivePriceIdr = resellerPricing.finalPriceIdr;
+  const storeOriginalPriceIdr =
+    product.originalPriceIdr ||
+    (isFlashSaleEligible && !activeTier
+      ? product.originalPriceUsd
+        ? convertUsdToIdr(product.originalPriceUsd)
+        : activePriceIdr
+      : 0);
 
-  const rawOriginalPriceIdr = resellerPricing.isResellerDiscountApplied
-    ? normalEffectivePriceIdr
-    : product.originalPriceIdr ||
-      (isFlashSaleEligible && !activeTier
-        ? product.originalPriceUsd
-          ? convertUsdToIdr(product.originalPriceUsd)
-          : activePriceIdr
-        : 0);
+  const resellerPricing = resolveResellerDisplayPricing({
+    sellingPriceIdr: normalEffectivePriceIdr,
+    originalPriceIdr: storeOriginalPriceIdr,
+    isApprovedReseller,
+  });
+  const effectivePriceIdr = resellerPricing.finalPriceIdr;
+  const rawOriginalPriceIdr = resellerPricing.strikethroughPriceIdr || 0;
 
   const displayPrice = formatPriceByLanguage(effectivePriceIdr, language);
   const originalDisplayPrice =
@@ -160,14 +168,15 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       ? formatPriceByLanguage(rawOriginalPriceIdr, language)
       : null;
 
-  const discountPercent = resellerPricing.isResellerDiscountApplied
-    ? 20
-    : product.discountPercent ||
-      (rawOriginalPriceIdr > effectivePriceIdr
-        ? Math.round(((rawOriginalPriceIdr - effectivePriceIdr) / rawOriginalPriceIdr) * 100)
-        : isFlashSaleEligible
-        ? 80
-        : 0);
+  const discountPercent =
+    product.discountPercent ||
+    (rawOriginalPriceIdr > effectivePriceIdr
+      ? Math.round(((rawOriginalPriceIdr - effectivePriceIdr) / rawOriginalPriceIdr) * 100)
+      : isFlashSaleEligible
+      ? 80
+      : resellerPricing.isResellerDiscountApplied
+      ? 20
+      : 0);
 
   const handleAddToCartClick = () => {
     if (isSoldOut) return;

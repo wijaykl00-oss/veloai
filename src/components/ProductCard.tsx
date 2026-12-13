@@ -6,7 +6,7 @@ import { convertUsdToIdr, formatIdr, formatUsd } from '../data/products';
 import { useLanguage } from '../context/LanguageContext';
 import { localizeProduct } from '../i18n/productTranslations';
 import { formatPriceByLanguage } from '../services/currencyService';
-import { calculateResellerPriceIdr } from '../utils/resellerPricing';
+import { resolveResellerDisplayPricing } from '../utils/resellerPricing';
 
 interface ProductCardProps {
   product: Product;
@@ -36,16 +36,18 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   // IDR Base Price (compute reseller 20% discount in IDR first before currency conversion)
   const baseIdr = product.priceIdr || convertUsdToIdr(product.priceUsd);
   const originalIdr = product.originalPriceIdr || (product.originalPriceUsd ? convertUsdToIdr(product.originalPriceUsd) : 0);
-  const resellerPricing = calculateResellerPriceIdr(baseIdr, isApprovedReseller);
+  const resellerPricing = resolveResellerDisplayPricing({
+    sellingPriceIdr: baseIdr,
+    originalPriceIdr: originalIdr,
+    isApprovedReseller,
+  });
   const effectiveIdr = resellerPricing.finalPriceIdr;
 
   // Dynamic price display based on active language (Single Source of Truth)
   const displayPrice = formatPriceByLanguage(effectiveIdr, language);
 
-  const originalDisplayPrice = resellerPricing.isResellerDiscountApplied
-    ? formatPriceByLanguage(baseIdr, language)
-    : originalIdr > baseIdr
-    ? formatPriceByLanguage(originalIdr, language)
+  const originalDisplayPrice = resellerPricing.strikethroughPriceIdr
+    ? formatPriceByLanguage(resellerPricing.strikethroughPriceIdr, language)
     : null;
 
   const hasDiscount = !isSoldOut && (originalIdr > baseIdr || !!product.discountPercent);
@@ -82,20 +84,25 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
             <BrandLogo brand={product.brand} size="md" imageUrl={product.imageUrl} alt={localized.name} />
           </div>
 
-          <div className="flex items-center gap-1.5 ml-auto">
+          <div className="flex items-center gap-1.5 ml-auto flex-wrap justify-end">
             {isSoldOut ? (
               <span className="bg-[#111827] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider font-space">
                 {soldOutLabel}
               </span>
-            ) : resellerPricing.isResellerDiscountApplied ? (
-              <span className="bg-emerald-600 text-white border border-[#171C2B] text-[10px] font-extrabold px-2.5 py-0.5 rounded-full tracking-tight font-space">
-                Reseller -20%
-              </span>
-            ) : hasDiscount && discountLabel ? (
-              <span className="bg-[#DC4545] text-white border border-[#171C2B] text-[11px] font-extrabold px-2.5 py-0.5 rounded-full tracking-tight font-space">
-                {discountLabel}
-              </span>
-            ) : null}
+            ) : (
+              <>
+                {hasDiscount && discountLabel && (
+                  <span className="bg-[#DC4545] text-white border border-[#171C2B] text-[11px] font-extrabold px-2.5 py-0.5 rounded-full tracking-tight font-space">
+                    {discountLabel}
+                  </span>
+                )}
+                {resellerPricing.isResellerDiscountApplied && (
+                  <span className="bg-emerald-600 text-white border border-[#171C2B] text-[10px] font-extrabold px-2 py-0.5 rounded-full tracking-tight font-space">
+                    Reseller -20%
+                  </span>
+                )}
+              </>
+            )}
 
             <button
               type="button"
@@ -167,7 +174,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
             {product.priceUnit || '/bln'}
           </span>
 
-          {(resellerPricing.isResellerDiscountApplied || hasDiscount) && originalDisplayPrice && (
+          {originalDisplayPrice && (
             <span className="text-xs text-[#737987]/75 line-through font-space">
               {originalDisplayPrice}
             </span>

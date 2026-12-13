@@ -27,8 +27,8 @@ import {
 import { getWritableDataDir, resolveReadableDataFile, SEED_DATA_DIR } from './dataDir.js';
 import {
   isRemoteKvEnabled,
-  loadRemoteDbState,
-  saveRemoteDbState,
+  loadRemoteDbStateDetailed,
+  saveRemoteDbStateDetailed,
   StorageMode,
 } from './remoteStore.js';
 
@@ -418,8 +418,13 @@ export class Database {
     if (!isRemoteKvEnabled()) {
       return;
     }
-    const remoteState = await loadRemoteDbState<DatabaseSchema>();
-    if (remoteState && typeof remoteState === 'object') {
+    const remoteResult = await loadRemoteDbStateDetailed<DatabaseSchema>();
+    if (!remoteResult.ok) {
+      // NEVER overwrite cloud state on transient HTTP 403/429/5xx load failure!
+      return;
+    }
+    const remoteState = remoteResult.value;
+    if (remoteResult.found && remoteState && typeof remoteState === 'object') {
       this.data = {
         orders: Array.isArray(remoteState.orders) ? remoteState.orders : [],
         inventory:
@@ -464,21 +469,28 @@ export class Database {
       this.dirtyForRemote = false;
       const adminSynced = this.syncConfiguredAdminFromEnv();
       if (hadTamperedOverrides || adminSynced) {
-        await saveRemoteDbState(this.data);
+        await saveRemoteDbStateDetailed(this.data);
         this.dirtyForRemote = false;
       }
-    } else {
-      // Seed remote KV on first connect using current local state
-      await saveRemoteDbState(this.data);
-      this.dirtyForRemote = false;
+    } else if (!remoteResult.found) {
+      // Only seed remote KV when the key genuinely does not exist yet
+      const seedRes = await saveRemoteDbStateDetailed(this.data);
+      if (seedRes.ok) {
+        this.dirtyForRemote = false;
+      }
     }
   }
 
-  async flushPersistence(): Promise<void> {
+  async flushPersistence(): Promise<boolean> {
     if (isRemoteKvEnabled() && this.dirtyForRemote) {
-      await saveRemoteDbState(this.data);
-      this.dirtyForRemote = false;
+      const saveRes = await saveRemoteDbStateDetailed(this.data);
+      if (saveRes.ok) {
+        this.dirtyForRemote = false;
+        return true;
+      }
+      return false;
     }
+    return true;
   }
 
   // --- Orders ---

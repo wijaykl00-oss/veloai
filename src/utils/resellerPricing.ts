@@ -53,3 +53,34 @@ export function calculateResellerPriceIdr(
     isResellerDiscountApplied: true,
   };
 }
+
+export interface ResellerDisplayPricing extends ResellerPriceResult {
+  /**
+   * Strikethrough reference price in IDR:
+   * - If the product already has an original_price > selling_price, ALWAYS preserve original_price!
+   * - Only fall back to selling_price as the strikethrough price when reseller discount applies
+   *   and the product does NOT have an original_price.
+   */
+  strikethroughPriceIdr: number | null;
+}
+
+export function resolveResellerDisplayPricing(params: {
+  sellingPriceIdr: number;
+  originalPriceIdr?: number | null;
+  isApprovedReseller: boolean;
+}): ResellerDisplayPricing {
+  const pricing = calculateResellerPriceIdr(params.sellingPriceIdr, params.isApprovedReseller);
+  const cleanOriginal = Math.max(0, Math.round(Number(params.originalPriceIdr) || 0));
+  const hasOriginalPrice = cleanOriginal > pricing.basePriceIdr;
+
+  const strikethroughPriceIdr = hasOriginalPrice
+    ? cleanOriginal
+    : pricing.isResellerDiscountApplied
+    ? pricing.basePriceIdr
+    : null;
+
+  return {
+    ...pricing,
+    strikethroughPriceIdr,
+  };
+}
