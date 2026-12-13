@@ -164,8 +164,8 @@
 
 .reveal-visible {
   opacity: 1;
-  transform: translate3d(0, 0, 0);
-  filter: blur(0px);
+  transform: none;
+  filter: none;
 }
 
 .card-hover-smooth {
@@ -208,7 +208,7 @@
   z-index: 1;
 }
 
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) {
   .neo-product-card-slot:hover {
     z-index: 30;
   }
@@ -232,7 +232,7 @@
   transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) {
   .neo-product-card:hover {
     z-index: 30;
     transform: translateY(-6px) scale(1.03);
@@ -720,8 +720,6 @@
   .modal-overlay,
   .modal-content,
   .card-hover-smooth,
-  .neo-product-card,
-  .neo-product-card-logo,
   .neo-card,
   .neo-card-sm,
   .neo-btn,
@@ -743,9 +741,6 @@
 
   .card-hover-smooth:hover,
   .card-hover-smooth:active,
-  .neo-product-card:hover,
-  .neo-product-card:active,
-  .neo-product-card:hover .neo-product-card-logo,
   .neo-card-interactive:hover,
   .neo-btn:hover,
   .neo-btn:active,
