@@ -164,11 +164,6 @@ export const ResellerPage: React.FC<ResellerPageProps> = ({
                   Program Reseller &amp; Diskon Otomatis{' '}
                   <span className="text-[#E5484D]">20%</span>
                 </h1>
-                <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                  Daftar menjadi reseller resmi buybitsofficial dan nikmati potongan harga otomatis{' '}
-                  <strong className="text-white">20%</strong> untuk seluruh produk dengan harga dasar di
-                  atas <strong className="text-white">Rp 50.000</strong> setelah akun Anda di-ACC admin.
-                </p>
               </div>
 
               {isApprovedReseller && (
@@ -205,10 +200,6 @@ export const ResellerPage: React.FC<ResellerPageProps> = ({
                 <h2 className="text-xl font-extrabold text-[#18181B] font-display">
                   Login Diperlukan untuk Mendaftar Reseller
                 </h2>
-                <p className="text-xs sm:text-sm text-zinc-600 leading-relaxed">
-                  Pengajuan reseller dan aktivasi diskon otomatis 20% terikat langsung ke akun Anda.
-                  Silakan masuk atau buat akun terlebih dahulu untuk mengisi formulir pendaftaran.
-                </p>
               </div>
               <button
                 type="button"
