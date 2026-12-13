@@ -38,6 +38,7 @@ import { AntiAiWatermark } from './security/AntiAiWatermark';
 import {
   fetchCurrentCustomerSession,
   logoutCustomerSession,
+  subscribeCustomerSession,
 } from './services/authService';
 import { isApprovedResellerAccount } from './utils/resellerPricing';
 
@@ -205,10 +206,16 @@ function StorefrontApp() {
   }, []);
 
   useEffect(() => {
+    const unsubscribe = subscribeCustomerSession((liveUser) => {
+      setCurrentUser(liveUser);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
     fetchLiveProducts(controller.signal);
     refreshCustomerNotifications();
-    refreshCustomerSession();
 
     const handleRefreshOnFocus = () => {
       if (document.visibilityState === 'visible') {

@@ -1,0 +1,406 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file targets Cloud Firestore (Standard Edition)
+// for BuyBits / AI Store ID and assumes the following collections:
+//
+// 1. Collection: users/{userId}
+//    Document ID: Firebase Auth UID (must equal `id`)
+//    Contains PII (email, phone) -> strictly restricted to owner or admin.
+//    Fields:
+//      - id: string (required, 1..128 chars, == userId, IMMUTABLE)
+//      - name: string (required, 1..100 chars, owner-editable)
+//      - email: string (required, 3..160 chars, valid email, matches auth token email on create, IMMUTABLE)
+//      - phone: string | null (optional, <= 40 chars, owner-editable)
+//      - avatar: string (required, <= 300 chars, owner-editable)
+//      - isVerifiedBuyer: bool (required, IMMUTABLE by client)
+//      - role: string (required, 'customer' | 'reseller', must be 'customer' on create, admin-only update)
+//      - is_reseller_approved: bool (required, must be false on create, admin-only update)
+//      - reseller_approved_at: string | null (optional, ISO 8601 <= 64 chars, null/absent on create, admin-only update)
+//      - reseller_revoked_at: string | null (optional, ISO 8601 <= 64 chars, null/absent on create, admin-only update)
+//      - createdAt: string (required, ISO 8601 <= 64 chars, IMMUTABLE)
+//      - updatedAt: string (required, ISO 8601 <= 64 chars, editable on update)
+//
+// 2. Collection: reseller_applications/{applicationId}
+//    Document ID: Application ID (must equal `id`)
+//    Contains applicant PII & payout details -> strictly restricted to applicant (`user_id == auth.uid`) or admin.
+//    Composite Index: (user_id ASC, created_at DESC)
+//    Fields:
+//      - id: string (required, 1..128 chars, == applicationId, IMMUTABLE)
+//      - ticket_code: string (required, 10 chars, regex ^RSL-[A-Z0-9]{6}$, IMMUTABLE)
+//      - user_id: string (required, 1..128 chars, == request.auth.uid on create, IMMUTABLE)
+//      - nama: string (required, 2..100 chars, IMMUTABLE)
+//      - email: string (required, 3..160 chars, valid email, matches auth token email on create, IMMUTABLE)
+//      - nama_bank_ewallet: string (required, 2..80 chars, IMMUTABLE)
+//      - nama_rekening: string (required, 2..100 chars, IMMUTABLE)
+//      - alamat_usdt_bep20: string | null (optional, <= 120 chars, IMMUTABLE)
+//      - url_sosmed: string (required, 4..240 chars, IMMUTABLE)
+//      - status: string (required, 'pending' | 'approved' | 'rejected', must be 'pending' on create, admin-only update)
+//      - admin_note: string | null (optional, <= 240 chars, disallowed on create, admin-only update)
+//      - reviewed_by: string | null (optional, <= 80 chars, disallowed on create, admin-only update)
+//      - reviewed_at: string | null (optional, ISO 8601 <= 64 chars, disallowed on create, admin-only update)
+//      - revoked_at: string | null (optional, ISO 8601 <= 64 chars, disallowed on create, admin-only update)
+//      - created_at: string (required, ISO 8601 <= 64 chars, IMMUTABLE)
+//
+// Admin Authorization:
+//   - Trusted Firebase Auth custom claim ONLY: `request.auth.token.admin == true`.
+//   - Backend server operations using Firebase Admin SDK bypass security rules safely.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the caller is authenticated via Firebase Auth
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the caller holds a verified admin custom claim
+    function isAdmin() {
+      return isAuthenticated() && request.auth.token.admin == true;
+    }
+
+    // Check if the caller owns the document keyed by userId
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if the caller owns an existing document via its `user_id` field
+    function isDocOwner() {
+      return isAuthenticated() && resource.data.user_id == request.auth.uid;
+    }
+
+    // Verify the `user_id` field on create matches the authenticated caller
+    function uidUnchanged() {
+      return 'user_id' in request.resource.data &&
+             request.resource.data.user_id is string &&
+             request.resource.data.user_id == request.auth.uid;
+    }
+
+    // Verify the `user_id` field has not been altered on update
+    function uidNotModified() {
+      return 'user_id' in request.resource.data &&
+             request.resource.data.user_id == resource.data.user_id;
+    }
+
+    // Verify caller's Firebase Auth token contains a non-empty email matching the provided email (case-insensitive)
+    function emailMatchesAuth(email) {
+      return isAuthenticated() &&
+             'email' in request.auth.token &&
+             request.auth.token.email is string &&
+             request.auth.token.email.size() > 0 &&
+             email is string &&
+             email.lower() == request.auth.token.email.lower();
+    }
+
+    // Validate required keys exist on a data map
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Validate no extraneous keys exist on a data map
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Validate immutable fields were not modified, added, or removed during an update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string type and inclusive length bounds
+    function isValidStringRange(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validate an optional field is absent, null, or a string within maxLen
+    function isValidOptionalNullableString(data, field, maxLen) {
+      return !(field in data) ||
+             data[field] == null ||
+             (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // Validate a field is absent or explicitly null (used to prevent setting restricted timestamps on create)
+    function isNullOrAbsent(data, field) {
+      return !(field in data) || data[field] == null;
+    }
+
+    // Validate email format and length bounds (3..160)
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() >= 3 &&
+             email.size() <= 160 &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate ISO 8601 date string format and length bound (<= 64)
+    // Note: validates ISO 8601 format and size; logical calendar checks require Firestore `timestamp`.
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+             dateStr.size() >= 19 &&
+             dateStr.size() <= 64 &&
+             dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})$");
+    }
+
+    // Validate an optional ISO 8601 date string (absent, null, or valid ISO date string <= 64)
+    function isValidOptionalNullableDateString(data, field) {
+      return !(field in data) ||
+             data[field] == null ||
+             isValidDateString(data[field]);
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidUser(data, userId) {
+      return hasOnlyAllowedFields(data, [
+               'id',
+               'name',
+               'email',
+               'phone',
+               'avatar',
+               'isVerifiedBuyer',
+               'role',
+               'is_reseller_approved',
+               'reseller_approved_at',
+               'reseller_revoked_at',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             hasRequiredFields(data, [
+               'id',
+               'name',
+               'email',
+               'avatar',
+               'isVerifiedBuyer',
+               'role',
+               'is_reseller_approved',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             isValidStringRange(data.id, 1, 128) &&
+             data.id == userId &&
+             isValidStringRange(data.name, 1, 100) &&
+             isValidEmail(data.email) &&
+             isValidOptionalNullableString(data, 'phone', 40) &&
+             data.avatar is string && data.avatar.size() <= 300 &&
+             data.isVerifiedBuyer is bool &&
+             data.role in ['customer', 'reseller'] &&
+             data.is_reseller_approved is bool &&
+             isValidOptionalNullableDateString(data, 'reseller_approved_at') &&
+             isValidOptionalNullableDateString(data, 'reseller_revoked_at') &&
+             isValidDateString(data.createdAt) &&
+             isValidDateString(data.updatedAt) &&
+             // Keep role and reseller approval flag consistent
+             ((data.role == 'reseller' && data.is_reseller_approved == true) ||
+              (data.role == 'customer' && data.is_reseller_approved == false));
+    }
+
+    function isValidResellerApplication(data, applicationId) {
+      return hasOnlyAllowedFields(data, [
+               'id',
+               'ticket_code',
+               'user_id',
+               'nama',
+               'email',
+               'nama_bank_ewallet',
+               'nama_rekening',
+               'alamat_usdt_bep20',
+               'url_sosmed',
+               'status',
+               'admin_note',
+               'reviewed_by',
+               'reviewed_at',
+               'revoked_at',
+               'created_at'
+             ]) &&
+             hasRequiredFields(data, [
+               'id',
+               'ticket_code',
+               'user_id',
+               'nama',
+               'email',
+               'nama_bank_ewallet',
+               'nama_rekening',
+               'url_sosmed',
+               'status',
+               'created_at'
+             ]) &&
+             isValidStringRange(data.id, 1, 128) &&
+             data.id == applicationId &&
+             data.ticket_code is string &&
+             data.ticket_code.size() == 10 &&
+             data.ticket_code.matches("^RSL-[A-Z0-9]{6}$") &&
+             isValidStringRange(data.user_id, 1, 128) &&
+             isValidStringRange(data.nama, 2, 100) &&
+             isValidEmail(data.email) &&
+             isValidStringRange(data.nama_bank_ewallet, 2, 80) &&
+             isValidStringRange(data.nama_rekening, 2, 100) &&
+             isValidOptionalNullableString(data, 'alamat_usdt_bep20', 120) &&
+             isValidStringRange(data.url_sosmed, 4, 240) &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             isValidOptionalNullableString(data, 'admin_note', 240) &&
+             isValidOptionalNullableString(data, 'reviewed_by', 80) &&
+             isValidOptionalNullableDateString(data, 'reviewed_at') &&
+             isValidOptionalNullableDateString(data, 'revoked_at') &&
+             isValidDateString(data.created_at);
+    }
+
+    function isValidResellerStatusTransition() {
+      let prevStatus = resource.data.status;
+      let nextStatus = request.resource.data.status;
+      // Admin may approve, reject, revoke (approved -> rejected), re-approve (rejected -> approved),
+      // or update review notes without changing status, but cannot revert a reviewed application to 'pending'.
+      return nextStatus == prevStatus || nextStatus in ['approved', 'rejected'];
+    }
+
+    // ===============================================================
+    // Collection: users/{userId}
+    // ===============================================================
+    match /users/{userId} {
+      // Single-document read limited to the authenticated owner or admin (protects PII)
+      allow get: if isOwner(userId) || isAdmin();
+
+      // Listing users is strictly admin-only to prevent account enumeration & PII harvesting
+      allow list: if isAdmin();
+
+      // Only the authenticated owner may create their own profile with unprivileged customer defaults
+      allow create: if isOwner(userId) &&
+                       isValidUser(request.resource.data, userId) &&
+                       emailMatchesAuth(request.resource.data.email) &&
+                       request.resource.data.role == 'customer' &&
+                       request.resource.data.is_reseller_approved == false &&
+                       isNullOrAbsent(request.resource.data, 'reseller_approved_at') &&
+                       isNullOrAbsent(request.resource.data, 'reseller_revoked_at');
+
+      // Owner may ONLY update safe profile fields; Admin may ONLY update reseller approval fields.
+      // Full domain validator runs on BOTH branches to prevent Update Bypass attacks.
+      allow update: if isValidUser(request.resource.data, userId) && (
+                         (
+                           isOwner(userId) &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                             'name',
+                             'phone',
+                             'avatar',
+                             'updatedAt'
+                           ]) &&
+                           areImmutableFieldsUnchanged([
+                             'id',
+                             'email',
+                             'role',
+                             'is_reseller_approved',
+                             'reseller_approved_at',
+                             'reseller_revoked_at',
+                             'createdAt',
+                             'isVerifiedBuyer'
+                           ]) &&
+                           request.resource.data.id == resource.data.id &&
+                           request.resource.data.email == resource.data.email &&
+                           request.resource.data.role == resource.data.role &&
+                           request.resource.data.is_reseller_approved == resource.data.is_reseller_approved &&
+                           request.resource.data.createdAt == resource.data.createdAt &&
+                           request.resource.data.isVerifiedBuyer == resource.data.isVerifiedBuyer
+                         ) ||
+                         (
+                           isAdmin() &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                             'role',
+                             'is_reseller_approved',
+                             'reseller_approved_at',
+                             'reseller_revoked_at',
+                             'updatedAt'
+                           ]) &&
+                           areImmutableFieldsUnchanged([
+                             'id',
+                             'email',
+                             'name',
+                             'phone',
+                             'avatar',
+                             'isVerifiedBuyer',
+                             'createdAt'
+                           ]) &&
+                           request.resource.data.id == resource.data.id &&
+                           request.resource.data.email == resource.data.email &&
+                           request.resource.data.createdAt == resource.data.createdAt
+                         )
+                       );
+
+      // Client-side deletion is prohibited
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // Collection: reseller_applications/{applicationId}
+    // ===============================================================
+    match /reseller_applications/{applicationId} {
+      // Authenticated user may only read/query their own applications (`where('user_id', '==', uid)`);
+      // Admin may read/list all applications.
+      allow read: if isAdmin() || isDocOwner();
+
+      // Authenticated user may submit a new pending application for themselves only,
+      // with zero admin review fields present.
+      allow create: if isAuthenticated() &&
+                       isValidResellerApplication(request.resource.data, applicationId) &&
+                       hasOnlyAllowedFields(request.resource.data, [
+                         'id',
+                         'ticket_code',
+                         'user_id',
+                         'nama',
+                         'email',
+                         'nama_bank_ewallet',
+                         'nama_rekening',
+                         'alamat_usdt_bep20',
+                         'url_sosmed',
+                         'status',
+                         'created_at'
+                       ]) &&
+                       uidUnchanged() &&
+                       emailMatchesAuth(request.resource.data.email) &&
+                       request.resource.data.status == 'pending';
+
+      // Only admin may review/update status and review metadata; applicant fields remain immutable.
+      allow update: if isAdmin() &&
+                       isValidResellerApplication(request.resource.data, applicationId) &&
+                       uidNotModified() &&
+                       isValidResellerStatusTransition() &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                         'status',
+                         'admin_note',
+                         'reviewed_by',
+                         'reviewed_at',
+                         'revoked_at'
+                       ]) &&
+                       areImmutableFieldsUnchanged([
+                         'id',
+                         'ticket_code',
+                         'user_id',
+                         'nama',
+                         'email',
+                         'nama_bank_ewallet',
+                         'nama_rekening',
+                         'alamat_usdt_bep20',
+                         'url_sosmed',
+                         'created_at'
+                       ]);
+
+      // Client-side deletion is prohibited
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // Default Deny Catch-All
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -7,6 +7,7 @@ import zlib from 'zlib';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { db, dbMutex, CustomerAccountRecord } from './db.js';
 import { cloudAuthStore, CloudStorageError } from './cloudAuthStore.js';
+import { verifyFirebaseTokenAndFetchUser } from './firebaseAdmin.js';
 import { getLastRemoteKvError } from './remoteStore.js';
 import { generateDynamicQRIS } from './qris.js';
 import { validateStockForCheckout, checkStockAvailabilitySync, fulfillOrderAtomically } from './inventory.js';
@@ -85,7 +86,7 @@ app.use((req, res, next) => {
     res.header('Access-Control-Allow-Credentials', 'true');
   }
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Webhook-Signature, X-Order-Token, X-User-Token');
+  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Webhook-Signature, X-Order-Token, X-User-Token, X-Firebase-Token');
   if (req.method === 'OPTIONS') {
     return res.sendStatus(200);
   }
@@ -320,9 +321,36 @@ function toPublicCustomerUser(record: CustomerAccountRecord): User {
   };
 }
 
+function extractFirebaseTokenFromRequest(req: express.Request): string | null {
+  const fbHeader = req.headers['x-firebase-token'];
+  if (typeof fbHeader === 'string' && fbHeader.trim()) {
+    return fbHeader.trim();
+  }
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const bearer = authHeader.slice(7).trim();
+    if (bearer.split('.').length === 3) {
+      return bearer;
+    }
+  }
+  return null;
+}
+
 async function getAuthenticatedCustomerFromRequest(
   req: express.Request
 ): Promise<CustomerAccountRecord | null> {
+  // 1. Primary: Firebase Auth ID Token verified cryptographically + live Firestore `users/{uid}` read
+  const firebaseToken = extractFirebaseTokenFromRequest(req);
+  if (firebaseToken) {
+    try {
+      const fbUser = await verifyFirebaseTokenAndFetchUser(firebaseToken);
+      if (fbUser) return fbUser;
+    } catch (err) {
+      console.error('[Firebase Auth Lookup Error]', err);
+    }
+  }
+
+  // 2. Fallback: Legacy HMAC session token (cookie / X-User-Token)
   const token = extractCustomerTokenFromRequest(req);
   const payload = verifyCustomerSessionToken(token);
   if (!payload) return null;
@@ -1776,6 +1804,27 @@ app.post('/api/auth/login', apiRateLimiter(20), async (req, res) => {
 
 // GET /api/auth/me (Always reads live user role & is_reseller_approved from cloud DB)
 app.get('/api/auth/me', async (req, res) => {
+  const firebaseToken = extractFirebaseTokenFromRequest(req);
+  if (firebaseToken) {
+    try {
+      const fbUser = await verifyFirebaseTokenAndFetchUser(firebaseToken);
+      if (!fbUser) {
+        return res.status(401).json({
+          success: false,
+          error: 'Sesi Firebase tidak valid atau telah berakhir.',
+        });
+      }
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      return res.json({
+        success: true,
+        provider: 'FIREBASE_FIRESTORE',
+        user: toPublicCustomerUser(fbUser),
+      });
+    } catch (err: any) {
+      return handleCloudStoreError(res, err, 'Gagal memverifikasi sesi Firebase.');
+    }
+  }
+
   const token = extractCustomerTokenFromRequest(req);
   const payload = verifyCustomerSessionToken(token);
   if (!payload) {

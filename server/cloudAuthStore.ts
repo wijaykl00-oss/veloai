@@ -2,19 +2,27 @@
  * Dedicated Global Cloud Persistence Adapter for User Accounts & Reseller Applications.
  *
  * Provider resolution order:
- * 1. Supabase PostgreSQL REST API (`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`)
- * 2. Upstash Redis / Vercel KV dedicated atomic hashes (`KV_REST_API_URL` / `UPSTASH_REDIS_REST_URL`)
- *    - `buybits:users:v1` (Hash: userId -> JSON)
- *    - `buybits:users_by_email:v1` (Hash: lowerEmail -> userId)
- *    - `buybits:reseller_apps:v1` (Hash: appId -> JSON)
- * 3. Local Disk fallback (`server/db.ts`) for local development & automated tests
+ * 1. Firebase Cloud Firestore via Firebase Admin SDK (`FIREBASE_SERVICE_ACCOUNT_JSON` or split credentials)
+ * 2. Supabase PostgreSQL REST API (`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`)
+ * 3. Upstash Redis / Vercel KV dedicated atomic hashes (`KV_REST_API_URL` / `UPSTASH_REDIS_REST_URL`)
+ * 4. Local Disk fallback (`server/db.ts`) for local development & automated tests
  */
 
 import { ResellerApplication, UserRole } from '../src/types.js';
 import { CustomerAccountRecord, db } from './db.js';
+import {
+  getFirebaseAdminServices,
+  getFirebaseProjectId,
+  isFirebaseAdminConfigured,
+  getFirebaseAdminInitError,
+} from './firebaseAdmin.js';
 import { executeUpstashCommand, isRemoteKvEnabled } from './remoteStore.js';
 
-export type CloudAuthProvider = 'SUPABASE' | 'UPSTASH_KV' | 'LOCAL_DISK';
+export type CloudAuthProvider =
+  | 'FIREBASE_FIRESTORE'
+  | 'SUPABASE'
+  | 'UPSTASH_KV'
+  | 'LOCAL_DISK';
 
 const KV_USERS_HASH = process.env.BUYBITS_USERS_KEY?.trim() || 'buybits:users:v1';
 const KV_USERS_EMAIL_HASH =
@@ -39,7 +47,13 @@ function getSupabaseConfig(): { url: string; serviceKey: string } | null {
 }
 
 export function getActiveCloudAuthProvider(): CloudAuthProvider {
+  if (isFirebaseAdminConfigured()) return 'FIREBASE_FIRESTORE';
   if (getSupabaseConfig()) return 'SUPABASE';
+  // If Firebase client project is configured in production without Admin Service Account yet,
+  // report FIREBASE_FIRESTORE so admin endpoints guide adding FIREBASE_SERVICE_ACCOUNT_JSON
+  if (getFirebaseProjectId() && process.env.NODE_ENV !== 'test') {
+    return 'FIREBASE_FIRESTORE';
+  }
   if (isRemoteKvEnabled()) return 'UPSTASH_KV';
   return 'LOCAL_DISK';
 }
@@ -54,6 +68,104 @@ export class CloudStorageError extends Error {
     this.provider = provider;
     this.httpStatus = httpStatus;
   }
+}
+
+function requireFirestoreAdmin() {
+  const services = getFirebaseAdminServices();
+  if (!services) {
+    const projectId = getFirebaseProjectId() || 'buybits-xyz-app';
+    const detail = getFirebaseAdminInitError();
+    throw new CloudStorageError(
+      detail ||
+        `Firebase Admin Service Account belum ditambahkan di Environment Variables server (FIREBASE_SERVICE_ACCOUNT_JSON). Buat kunci di Firebase Console -> Project Settings (${projectId}) -> Service Accounts -> Generate new private key, lalu simpan di Vercel Environment Variables.`,
+      'FIREBASE_FIRESTORE',
+      503
+    );
+  }
+  return services;
+}
+
+// ==========================================
+// FIRESTORE MAPPERS
+// ==========================================
+
+function firestoreDocToUser(docId: string, data: Record<string, any>): CustomerAccountRecord {
+  return {
+    id: String(data.id || docId),
+    name: String(data.name || ''),
+    email: String(data.email || '').toLowerCase(),
+    phone: data.phone || undefined,
+    avatar: String(data.avatar || ''),
+    passwordHash: String(data.passwordHash || ''),
+    isVerifiedBuyer: data.isVerifiedBuyer !== false,
+    role: (data.role === 'reseller' ? 'reseller' : 'customer') as UserRole,
+    is_reseller_approved: Boolean(data.is_reseller_approved === true),
+    reseller_approved_at: data.reseller_approved_at || undefined,
+    reseller_revoked_at: data.reseller_revoked_at || undefined,
+    createdAt: String(data.createdAt || new Date().toISOString()),
+    updatedAt: String(data.updatedAt || new Date().toISOString()),
+  };
+}
+
+function userToFirestoreDoc(user: CustomerAccountRecord): Record<string, any> {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email.trim().toLowerCase(),
+    phone: user.phone || null,
+    avatar: user.avatar,
+    isVerifiedBuyer: user.isVerifiedBuyer !== false,
+    role: user.role === 'reseller' ? 'reseller' : 'customer',
+    is_reseller_approved: Boolean(user.is_reseller_approved === true),
+    reseller_approved_at: user.reseller_approved_at || null,
+    reseller_revoked_at: user.reseller_revoked_at || null,
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+  };
+}
+
+function firestoreDocToResellerApp(
+  docId: string,
+  data: Record<string, any>
+): ResellerApplication {
+  return {
+    id: String(data.id || docId),
+    ticket_code: String(data.ticket_code || ''),
+    user_id: String(data.user_id || ''),
+    nama: String(data.nama || ''),
+    email: String(data.email || '').toLowerCase(),
+    nama_bank_ewallet: String(data.nama_bank_ewallet || ''),
+    nama_rekening: String(data.nama_rekening || ''),
+    alamat_usdt_bep20: data.alamat_usdt_bep20 || undefined,
+    url_sosmed: String(data.url_sosmed || ''),
+    status:
+      data.status === 'approved' || data.status === 'rejected' ? data.status : 'pending',
+    admin_note: data.admin_note || undefined,
+    reviewed_by: data.reviewed_by || undefined,
+    reviewed_at: data.reviewed_at || undefined,
+    revoked_at: data.revoked_at || undefined,
+    created_at: String(data.created_at || new Date().toISOString()),
+  };
+}
+
+function resellerAppToFirestoreDoc(app: ResellerApplication): Record<string, any> {
+  return {
+    id: app.id,
+    ticket_code: app.ticket_code,
+    user_id: app.user_id,
+    nama: app.nama,
+    email: app.email.trim().toLowerCase(),
+    nama_bank_ewallet: app.nama_bank_ewallet,
+    nama_rekening: app.nama_rekening,
+    alamat_usdt_bep20: app.alamat_usdt_bep20 || null,
+    url_sosmed: app.url_sosmed,
+    status: app.status,
+    admin_note: app.admin_note || null,
+    reviewed_by: app.reviewed_by || null,
+    reviewed_at: app.reviewed_at || null,
+    revoked_at: app.revoked_at || null,
+    created_at: app.created_at,
+  };
 }
 
 // ==========================================
@@ -90,7 +202,7 @@ async function supabaseRequest<T>(
     const clean = errText.replace(/\s+/g, ' ').trim().slice(0, 240);
     console.error(`[SupabaseStore] ${options.method || 'GET'} ${tablePath} failed (HTTP ${res.status}): ${clean}`);
     throw new CloudStorageError(
-      `Gagal terhubung ke database cloud Supabase (HTTP ${res.status}). Pastikan tabel migration SQL sudah dijalankan.`,
+      `Gagal terhubung ke database cloud Supabase (HTTP ${res.status}).`,
       'SUPABASE',
       503
     );
@@ -148,7 +260,7 @@ function rowToResellerApp(row: any): ResellerApplication {
     nama_rekening: String(row.nama_rekening),
     alamat_usdt_bep20: row.alamat_usdt_bep20 || undefined,
     url_sosmed: String(row.url_sosmed),
-    status: (row.status === 'approved' || row.status === 'rejected' ? row.status : 'pending'),
+    status: row.status === 'approved' || row.status === 'rejected' ? row.status : 'pending',
     admin_note: row.admin_note || undefined,
     reviewed_by: row.reviewed_by || undefined,
     reviewed_at: row.reviewed_at || undefined,
@@ -216,8 +328,41 @@ export const cloudAuthStore = {
     return getActiveCloudAuthProvider();
   },
 
-  async checkHealth(): Promise<{ provider: CloudAuthProvider; healthy: boolean; error?: string }> {
+  async checkHealth(): Promise<{
+    provider: CloudAuthProvider;
+    healthy: boolean;
+    adminSdkReady?: boolean;
+    projectId?: string;
+    error?: string;
+  }> {
     const provider = getActiveCloudAuthProvider();
+    if (provider === 'FIREBASE_FIRESTORE') {
+      const projectId = getFirebaseProjectId();
+      if (!isFirebaseAdminConfigured()) {
+        return {
+          provider,
+          healthy: false,
+          adminSdkReady: false,
+          projectId,
+          error:
+            getFirebaseAdminInitError() ||
+            'FIREBASE_SERVICE_ACCOUNT_JSON belum diset di Environment Variables (Client Firebase Auth + Firestore tetap aktif, Admin Panel butuh Service Account untuk ACC/Tolak reseller).',
+        };
+      }
+      try {
+        const { db: fsDb } = requireFirestoreAdmin();
+        await fsDb.collection('users').limit(1).get();
+        return { provider, healthy: true, adminSdkReady: true, projectId };
+      } catch (err: any) {
+        return {
+          provider,
+          healthy: false,
+          adminSdkReady: true,
+          projectId,
+          error: err?.message || 'Firestore unreachable',
+        };
+      }
+    }
     if (provider === 'SUPABASE') {
       try {
         await supabaseRequest<any[]>('users?select=id&limit=1');
@@ -240,6 +385,12 @@ export const cloudAuthStore = {
 
   async listUsers(): Promise<CustomerAccountRecord[]> {
     const provider = getActiveCloudAuthProvider();
+    if (provider === 'FIREBASE_FIRESTORE') {
+      const { db: fsDb } = requireFirestoreAdmin();
+      const snap = await fsDb.collection('users').get();
+      const list = snap.docs.map((d) => firestoreDocToUser(d.id, d.data()));
+      return list.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    }
     if (provider === 'SUPABASE') {
       const rows = await supabaseRequest<any[]>('users?select=*&order=created_at.desc');
       return Array.isArray(rows) ? rows.map(rowToCustomerUser) : [];
@@ -248,7 +399,7 @@ export const cloudAuthStore = {
       const res = await executeUpstashCommand(['HGETALL', KV_USERS_HASH], { bypassCooldown: true });
       if (!res.ok) {
         throw new CloudStorageError(
-          `Database cloud Upstash KV tidak dapat diakses (${res.error}). Periksa kuota/token Upstash atau hubungkan Supabase di Vercel Environment Variables.`,
+          `Database cloud Upstash KV tidak dapat diakses (${res.error}).`,
           'UPSTASH_KV',
           503
         );
@@ -264,6 +415,11 @@ export const cloudAuthStore = {
     if (!cleanId) return null;
 
     const provider = getActiveCloudAuthProvider();
+    if (provider === 'FIREBASE_FIRESTORE') {
+      const { db: fsDb } = requireFirestoreAdmin();
+      const snap = await fsDb.collection('users').doc(cleanId).get();
+      return snap.exists ? firestoreDocToUser(snap.id, snap.data() || {}) : null;
+    }
     if (provider === 'SUPABASE') {
       const rows = await supabaseRequest<any[]>(
         `users?id=eq.${encodeURIComponent(cleanId)}&select=*&limit=1`
@@ -294,6 +450,17 @@ export const cloudAuthStore = {
     if (!cleanEmail) return null;
 
     const provider = getActiveCloudAuthProvider();
+    if (provider === 'FIREBASE_FIRESTORE') {
+      const { db: fsDb } = requireFirestoreAdmin();
+      const snap = await fsDb
+        .collection('users')
+        .where('email', '==', cleanEmail)
+        .limit(1)
+        .get();
+      if (snap.empty) return null;
+      const docSnap = snap.docs[0];
+      return firestoreDocToUser(docSnap.id, docSnap.data());
+    }
     if (provider === 'SUPABASE') {
       const rows = await supabaseRequest<any[]>(
         `users?email=eq.${encodeURIComponent(cleanEmail)}&select=*&limit=1`
@@ -316,7 +483,6 @@ export const cloudAuthStore = {
         const byId = await this.getUserById(String(idxRes.result));
         if (byId) return byId;
       }
-      // Fallback scan in case legacy user exists in hash without email index
       const all = await this.listUsers();
       return all.find((u) => u.email.toLowerCase() === cleanEmail) || null;
     }
@@ -330,6 +496,15 @@ export const cloudAuthStore = {
       updatedAt: new Date().toISOString(),
     };
     const provider = getActiveCloudAuthProvider();
+
+    if (provider === 'FIREBASE_FIRESTORE') {
+      const { db: fsDb } = requireFirestoreAdmin();
+      await fsDb
+        .collection('users')
+        .doc(normalized.id)
+        .set(userToFirestoreDoc(normalized), { merge: true });
+      return normalized;
+    }
 
     if (provider === 'SUPABASE') {
       const rows = await supabaseRequest<any[]>('users?on_conflict=id', {
@@ -347,7 +522,7 @@ export const cloudAuthStore = {
       );
       if (!saveUserRes.ok) {
         throw new CloudStorageError(
-          `Gagal menyimpan akun ke database cloud (${saveUserRes.error}). Silakan periksa konfigurasi Upstash KV atau Supabase di Vercel.`,
+          `Gagal menyimpan akun ke database cloud (${saveUserRes.error}).`,
           'UPSTASH_KV',
           503
         );
@@ -363,7 +538,6 @@ export const cloudAuthStore = {
           503
         );
       }
-      // Also mirror in local db cache for local visibility
       db.saveUser(normalized);
       return normalized;
     }
@@ -393,6 +567,12 @@ export const cloudAuthStore = {
 
   async listResellerApplications(): Promise<ResellerApplication[]> {
     const provider = getActiveCloudAuthProvider();
+    if (provider === 'FIREBASE_FIRESTORE') {
+      const { db: fsDb } = requireFirestoreAdmin();
+      const snap = await fsDb.collection('reseller_applications').get();
+      const list = snap.docs.map((d) => firestoreDocToResellerApp(d.id, d.data()));
+      return list.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    }
     if (provider === 'SUPABASE') {
       const rows = await supabaseRequest<any[]>(
         'reseller_applications?select=*&order=created_at.desc'
@@ -421,6 +601,15 @@ export const cloudAuthStore = {
     if (!cleanId) return [];
 
     const provider = getActiveCloudAuthProvider();
+    if (provider === 'FIREBASE_FIRESTORE') {
+      const { db: fsDb } = requireFirestoreAdmin();
+      const snap = await fsDb
+        .collection('reseller_applications')
+        .where('user_id', '==', cleanId)
+        .get();
+      const list = snap.docs.map((d) => firestoreDocToResellerApp(d.id, d.data()));
+      return list.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    }
     if (provider === 'SUPABASE') {
       const rows = await supabaseRequest<any[]>(
         `reseller_applications?user_id=eq.${encodeURIComponent(cleanId)}&select=*&order=created_at.desc`
@@ -432,32 +621,58 @@ export const cloudAuthStore = {
   },
 
   async getResellerApplicationById(idOrTicket: string): Promise<ResellerApplication | null> {
-    const clean = (idOrTicket || '').trim().toLowerCase();
+    const clean = (idOrTicket || '').trim();
     if (!clean) return null;
 
     const provider = getActiveCloudAuthProvider();
+    if (provider === 'FIREBASE_FIRESTORE') {
+      const { db: fsDb } = requireFirestoreAdmin();
+      const direct = await fsDb.collection('reseller_applications').doc(clean).get();
+      if (direct.exists) {
+        return firestoreDocToResellerApp(direct.id, direct.data() || {});
+      }
+      const byTicket = await fsDb
+        .collection('reseller_applications')
+        .where('ticket_code', '==', clean.toUpperCase())
+        .limit(1)
+        .get();
+      if (!byTicket.empty) {
+        const d = byTicket.docs[0];
+        return firestoreDocToResellerApp(d.id, d.data());
+      }
+      return null;
+    }
     if (provider === 'SUPABASE') {
       const byId = await supabaseRequest<any[]>(
-        `reseller_applications?id=eq.${encodeURIComponent(idOrTicket.trim())}&select=*&limit=1`
+        `reseller_applications?id=eq.${encodeURIComponent(clean)}&select=*&limit=1`
       );
       if (Array.isArray(byId) && byId.length > 0) return rowToResellerApp(byId[0]);
 
       const byTicket = await supabaseRequest<any[]>(
-        `reseller_applications?ticket_code=eq.${encodeURIComponent(idOrTicket.trim().toUpperCase())}&select=*&limit=1`
+        `reseller_applications?ticket_code=eq.${encodeURIComponent(clean.toUpperCase())}&select=*&limit=1`
       );
       return Array.isArray(byTicket) && byTicket.length > 0 ? rowToResellerApp(byTicket[0]) : null;
     }
 
     const all = await this.listResellerApplications();
+    const cleanLower = clean.toLowerCase();
     return (
       all.find(
-        (a) => a.id.toLowerCase() === clean || a.ticket_code.toLowerCase() === clean
+        (a) => a.id.toLowerCase() === cleanLower || a.ticket_code.toLowerCase() === cleanLower
       ) || null
     );
   },
 
   async saveResellerApplication(app: ResellerApplication): Promise<ResellerApplication> {
     const provider = getActiveCloudAuthProvider();
+    if (provider === 'FIREBASE_FIRESTORE') {
+      const { db: fsDb } = requireFirestoreAdmin();
+      await fsDb
+        .collection('reseller_applications')
+        .doc(app.id)
+        .set(resellerAppToFirestoreDoc(app), { merge: true });
+      return app;
+    }
     if (provider === 'SUPABASE') {
       const rows = await supabaseRequest<any[]>('reseller_applications?on_conflict=id', {
         method: 'POST',

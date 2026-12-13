@@ -11,7 +11,7 @@ import { findCatalogProduct, convertUsdToIdr, convertIdrToUsd, getFlashSaleCycle
 import { getActiveExchangeRate, convertIdrToUsdt } from './currencyService';
 import { generateDynamicQRIS } from './qrisEngine';
 import { calculateResellerPriceIdr } from '../utils/resellerPricing';
-import { getUserAuthHeaders } from './authService';
+import { getUserAuthHeadersAsync } from './authService';
 
 const STORAGE_KEY_ORDERS = 'buybits_orders_v1';
 const STORAGE_KEY_CHECKOUT_DRAFT = 'buybits_active_checkout_v1';
@@ -271,11 +271,12 @@ export function createCheckoutOrder(params: {
 
 export async function syncOrderToServer(order: Order): Promise<Order> {
   try {
+    const authHeaders = await getUserAuthHeadersAsync();
     const res = await fetch('/api/orders/checkout', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...getUserAuthHeaders(),
+        ...authHeaders,
       },
       credentials: 'include',
       body: JSON.stringify({
@@ -544,12 +545,13 @@ export async function submitPaymentProof(
       }
     : undefined;
 
-  const postProof = (idToPost: string) =>
-    fetch(`/api/orders/${encodeURIComponent(idToPost)}/payment-proof`, {
+  const postProof = async (idToPost: string) => {
+    const authHeaders = await getUserAuthHeadersAsync();
+    return fetch(`/api/orders/${encodeURIComponent(idToPost)}/payment-proof`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...getUserAuthHeaders(),
+        ...authHeaders,
         ...(order?.customerAccessToken ? { 'X-Order-Token': order.customerAccessToken } : {}),
       },
       credentials: 'include',
@@ -566,6 +568,7 @@ export async function submitPaymentProof(
         orderSnapshot,
       }),
     });
+  };
 
   let response: Response;
   try {
@@ -573,11 +576,12 @@ export async function submitPaymentProof(
 
     // If backend hasn't received the order yet (e.g. fast upload right after checkout), sync order first
     if (response.status === 404 && order) {
+      const syncAuthHeaders = await getUserAuthHeadersAsync();
       const syncRes = await fetch('/api/orders/checkout', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...getUserAuthHeaders(),
+          ...syncAuthHeaders,
         },
         credentials: 'include',
         body: JSON.stringify({

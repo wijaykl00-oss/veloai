@@ -1,7 +1,7 @@
 // server/index.ts
 import "dotenv/config";
 import express from "express";
-import crypto4 from "crypto";
+import crypto5 from "crypto";
 import fs5 from "fs";
 import path5 from "path";
 import zlib from "zlib";
@@ -3074,6 +3074,254 @@ var Database = class {
 };
 var db = new Database();
 
+// server/firebaseAdmin.ts
+import crypto3 from "crypto";
+import { initializeApp, getApps, cert } from "firebase-admin/app";
+import { getFirestore as getAdminFirestore } from "firebase-admin/firestore";
+import { getAuth as getAdminAuth } from "firebase-admin/auth";
+var GOOGLE_SECURETOKEN_CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
+var cachedCerts = null;
+var adminAppInstance = null;
+var adminInitError = null;
+var adminInitAttempted = false;
+function getFirebaseProjectId() {
+  return process.env.FIREBASE_PROJECT_ID?.trim() || process.env.VITE_FIREBASE_PROJECT_ID?.trim() || "";
+}
+function parseServiceAccountFromEnv() {
+  const rawJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
+  if (rawJson) {
+    try {
+      const decoded = rawJson.startsWith("{") ? rawJson : Buffer.from(rawJson, "base64").toString("utf-8");
+      const parsed = JSON.parse(decoded);
+      if (parsed.project_id && parsed.client_email && parsed.private_key) {
+        return {
+          projectId: String(parsed.project_id),
+          clientEmail: String(parsed.client_email),
+          privateKey: String(parsed.private_key).replace(/\\n/g, "\n")
+        };
+      }
+    } catch (err) {
+      adminInitError = `FIREBASE_SERVICE_ACCOUNT_JSON tidak valid: ${err?.message || "parse error"}`;
+      console.error("[FirebaseAdmin]", adminInitError);
+    }
+  }
+  const projectId = getFirebaseProjectId();
+  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim() || "";
+  const privateKey = (process.env.FIREBASE_PRIVATE_KEY || "").replace(/\\n/g, "\n").trim();
+  if (projectId && clientEmail && privateKey) {
+    return { projectId, clientEmail, privateKey };
+  }
+  return null;
+}
+function isFirebaseAdminConfigured() {
+  return Boolean(parseServiceAccountFromEnv());
+}
+function getFirebaseAdminInitError() {
+  return adminInitError;
+}
+function getFirebaseAdminServices() {
+  if (adminAppInstance) {
+    return {
+      app: adminAppInstance,
+      db: getAdminFirestore(adminAppInstance),
+      auth: getAdminAuth(adminAppInstance)
+    };
+  }
+  if (adminInitAttempted && !adminAppInstance) {
+    return null;
+  }
+  adminInitAttempted = true;
+  const sa = parseServiceAccountFromEnv();
+  if (!sa) {
+    return null;
+  }
+  try {
+    const existing = getApps();
+    adminAppInstance = existing.length > 0 ? existing[0] : initializeApp({
+      credential: cert({
+        projectId: sa.projectId,
+        clientEmail: sa.clientEmail,
+        privateKey: sa.privateKey
+      }),
+      projectId: sa.projectId
+    });
+    adminInitError = null;
+    return {
+      app: adminAppInstance,
+      db: getAdminFirestore(adminAppInstance),
+      auth: getAdminAuth(adminAppInstance)
+    };
+  } catch (err) {
+    adminInitError = err?.message || "Gagal menginisialisasi Firebase Admin SDK";
+    console.error("[FirebaseAdmin] Init failed:", adminInitError);
+    return null;
+  }
+}
+async function getGoogleSecureTokenCerts() {
+  if (cachedCerts && Date.now() < cachedCerts.expiresAt) {
+    return cachedCerts.certs;
+  }
+  const res = await fetch(GOOGLE_SECURETOKEN_CERTS_URL, { cache: "no-store" });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch Firebase public keys (HTTP ${res.status})`);
+  }
+  const cacheControl = res.headers.get("cache-control") || "";
+  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
+  const ttlMs = maxAgeMatch ? Math.max(60, Number(maxAgeMatch[1])) * 1e3 : 3600 * 1e3;
+  const certs = await res.json();
+  cachedCerts = { certs, expiresAt: Date.now() + ttlMs };
+  return certs;
+}
+async function verifyFirebaseIdToken(idToken) {
+  if (!idToken || typeof idToken !== "string") return null;
+  const trimmed = idToken.trim();
+  if (!trimmed || trimmed.split(".").length !== 3) return null;
+  const adminSvc = getFirebaseAdminServices();
+  if (adminSvc) {
+    try {
+      const decoded = await adminSvc.auth.verifyIdToken(trimmed);
+      if (!decoded?.uid) return null;
+      return {
+        uid: decoded.uid,
+        email: (decoded.email || "").toLowerCase(),
+        name: typeof decoded.name === "string" ? decoded.name : void 0
+      };
+    } catch {
+      return null;
+    }
+  }
+  const projectId = getFirebaseProjectId();
+  if (!projectId) return null;
+  try {
+    const [encodedHeader, encodedPayload, encodedSig] = trimmed.split(".");
+    const header = JSON.parse(Buffer.from(encodedHeader, "base64url").toString("utf-8"));
+    const payload = JSON.parse(Buffer.from(encodedPayload, "base64url").toString("utf-8"));
+    if (header.alg !== "RS256" || typeof header.kid !== "string") return null;
+    const nowSec = Math.floor(Date.now() / 1e3);
+    if (payload.aud !== projectId || payload.iss !== `https://securetoken.google.com/${projectId}` || typeof payload.sub !== "string" || !payload.sub || typeof payload.exp !== "number" || payload.exp <= nowSec || typeof payload.iat !== "number" || payload.iat > nowSec + 300) {
+      return null;
+    }
+    const certs = await getGoogleSecureTokenCerts();
+    const certPem = certs[header.kid];
+    if (!certPem) return null;
+    const verifier = crypto3.createVerify("RSA-SHA256");
+    verifier.update(`${encodedHeader}.${encodedPayload}`);
+    verifier.end();
+    const sigBuf = Buffer.from(encodedSig, "base64url");
+    if (!verifier.verify(certPem, sigBuf)) {
+      return null;
+    }
+    return {
+      uid: payload.sub,
+      email: typeof payload.email === "string" ? payload.email.toLowerCase() : "",
+      name: typeof payload.name === "string" ? payload.name : void 0
+    };
+  } catch {
+    return null;
+  }
+}
+function decodeFirestoreRestField(field) {
+  if (!field || typeof field !== "object") return void 0;
+  if ("stringValue" in field) return field.stringValue;
+  if ("booleanValue" in field) return field.booleanValue;
+  if ("integerValue" in field) return Number(field.integerValue);
+  if ("doubleValue" in field) return Number(field.doubleValue);
+  if ("nullValue" in field) return void 0;
+  if ("timestampValue" in field) return field.timestampValue;
+  return void 0;
+}
+async function verifyFirebaseTokenAndFetchUser(idToken) {
+  const verified = await verifyFirebaseIdToken(idToken);
+  if (!verified) return null;
+  const adminSvc = getFirebaseAdminServices();
+  if (adminSvc) {
+    try {
+      const snap = await adminSvc.db.collection("users").doc(verified.uid).get();
+      if (!snap.exists) {
+        return {
+          id: verified.uid,
+          name: verified.name || verified.email.split("@")[0] || "Member",
+          email: verified.email,
+          avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(verified.email || verified.uid)}`,
+          passwordHash: "",
+          isVerifiedBuyer: true,
+          role: "customer",
+          is_reseller_approved: false,
+          createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+          updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+        };
+      }
+      const d = snap.data() || {};
+      return {
+        id: String(d.id || verified.uid),
+        name: String(d.name || verified.name || ""),
+        email: String(d.email || verified.email).toLowerCase(),
+        phone: d.phone || void 0,
+        avatar: String(d.avatar || ""),
+        passwordHash: "",
+        isVerifiedBuyer: d.isVerifiedBuyer !== false,
+        role: d.role === "reseller" ? "reseller" : "customer",
+        is_reseller_approved: Boolean(d.is_reseller_approved === true),
+        reseller_approved_at: d.reseller_approved_at || void 0,
+        reseller_revoked_at: d.reseller_revoked_at || void 0,
+        createdAt: String(d.createdAt || (/* @__PURE__ */ new Date()).toISOString()),
+        updatedAt: String(d.updatedAt || (/* @__PURE__ */ new Date()).toISOString())
+      };
+    } catch (err) {
+      console.error("[FirebaseAdmin] Failed reading user profile:", err);
+      return null;
+    }
+  }
+  const projectId = getFirebaseProjectId();
+  if (!projectId) return null;
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+      projectId
+    )}/databases/(default)/documents/users/${encodeURIComponent(verified.uid)}`;
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${idToken.trim()}` },
+      cache: "no-store"
+    });
+    if (res.status === 404) {
+      return {
+        id: verified.uid,
+        name: verified.name || verified.email.split("@")[0] || "Member",
+        email: verified.email,
+        avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(verified.email || verified.uid)}`,
+        passwordHash: "",
+        isVerifiedBuyer: true,
+        role: "customer",
+        is_reseller_approved: false,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+    }
+    if (!res.ok) return null;
+    const json = await res.json();
+    const f = json.fields || {};
+    const roleVal = decodeFirestoreRestField(f.role);
+    const approvedVal = decodeFirestoreRestField(f.is_reseller_approved);
+    return {
+      id: String(decodeFirestoreRestField(f.id) || verified.uid),
+      name: String(decodeFirestoreRestField(f.name) || verified.name || ""),
+      email: String(decodeFirestoreRestField(f.email) || verified.email).toLowerCase(),
+      phone: decodeFirestoreRestField(f.phone),
+      avatar: String(decodeFirestoreRestField(f.avatar) || ""),
+      passwordHash: "",
+      isVerifiedBuyer: decodeFirestoreRestField(f.isVerifiedBuyer) !== false,
+      role: roleVal === "reseller" ? "reseller" : "customer",
+      is_reseller_approved: Boolean(approvedVal === true),
+      reseller_approved_at: decodeFirestoreRestField(f.reseller_approved_at),
+      reseller_revoked_at: decodeFirestoreRestField(f.reseller_revoked_at),
+      createdAt: String(decodeFirestoreRestField(f.createdAt) || (/* @__PURE__ */ new Date()).toISOString()),
+      updatedAt: String(decodeFirestoreRestField(f.updatedAt) || (/* @__PURE__ */ new Date()).toISOString())
+    };
+  } catch (err) {
+    console.error("[FirebaseRest] Failed reading user profile:", err);
+    return null;
+  }
+}
+
 // server/cloudAuthStore.ts
 var KV_USERS_HASH = process.env.BUYBITS_USERS_KEY?.trim() || "buybits:users:v1";
 var KV_USERS_EMAIL_HASH = process.env.BUYBITS_USERS_EMAIL_KEY?.trim() || "buybits:users_by_email:v1";
@@ -3085,7 +3333,11 @@ function getSupabaseConfig() {
   return { url, serviceKey };
 }
 function getActiveCloudAuthProvider() {
+  if (isFirebaseAdminConfigured()) return "FIREBASE_FIRESTORE";
   if (getSupabaseConfig()) return "SUPABASE";
+  if (getFirebaseProjectId() && process.env.NODE_ENV !== "test") {
+    return "FIREBASE_FIRESTORE";
+  }
   if (isRemoteKvEnabled()) return "UPSTASH_KV";
   return "LOCAL_DISK";
 }
@@ -3097,6 +3349,90 @@ var CloudStorageError = class extends Error {
     this.httpStatus = httpStatus;
   }
 };
+function requireFirestoreAdmin() {
+  const services = getFirebaseAdminServices();
+  if (!services) {
+    const projectId = getFirebaseProjectId() || "buybits-xyz-app";
+    const detail = getFirebaseAdminInitError();
+    throw new CloudStorageError(
+      detail || `Firebase Admin Service Account belum ditambahkan di Environment Variables server (FIREBASE_SERVICE_ACCOUNT_JSON). Buat kunci di Firebase Console -> Project Settings (${projectId}) -> Service Accounts -> Generate new private key, lalu simpan di Vercel Environment Variables.`,
+      "FIREBASE_FIRESTORE",
+      503
+    );
+  }
+  return services;
+}
+function firestoreDocToUser(docId, data) {
+  return {
+    id: String(data.id || docId),
+    name: String(data.name || ""),
+    email: String(data.email || "").toLowerCase(),
+    phone: data.phone || void 0,
+    avatar: String(data.avatar || ""),
+    passwordHash: String(data.passwordHash || ""),
+    isVerifiedBuyer: data.isVerifiedBuyer !== false,
+    role: data.role === "reseller" ? "reseller" : "customer",
+    is_reseller_approved: Boolean(data.is_reseller_approved === true),
+    reseller_approved_at: data.reseller_approved_at || void 0,
+    reseller_revoked_at: data.reseller_revoked_at || void 0,
+    createdAt: String(data.createdAt || (/* @__PURE__ */ new Date()).toISOString()),
+    updatedAt: String(data.updatedAt || (/* @__PURE__ */ new Date()).toISOString())
+  };
+}
+function userToFirestoreDoc(user) {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email.trim().toLowerCase(),
+    phone: user.phone || null,
+    avatar: user.avatar,
+    isVerifiedBuyer: user.isVerifiedBuyer !== false,
+    role: user.role === "reseller" ? "reseller" : "customer",
+    is_reseller_approved: Boolean(user.is_reseller_approved === true),
+    reseller_approved_at: user.reseller_approved_at || null,
+    reseller_revoked_at: user.reseller_revoked_at || null,
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt
+  };
+}
+function firestoreDocToResellerApp(docId, data) {
+  return {
+    id: String(data.id || docId),
+    ticket_code: String(data.ticket_code || ""),
+    user_id: String(data.user_id || ""),
+    nama: String(data.nama || ""),
+    email: String(data.email || "").toLowerCase(),
+    nama_bank_ewallet: String(data.nama_bank_ewallet || ""),
+    nama_rekening: String(data.nama_rekening || ""),
+    alamat_usdt_bep20: data.alamat_usdt_bep20 || void 0,
+    url_sosmed: String(data.url_sosmed || ""),
+    status: data.status === "approved" || data.status === "rejected" ? data.status : "pending",
+    admin_note: data.admin_note || void 0,
+    reviewed_by: data.reviewed_by || void 0,
+    reviewed_at: data.reviewed_at || void 0,
+    revoked_at: data.revoked_at || void 0,
+    created_at: String(data.created_at || (/* @__PURE__ */ new Date()).toISOString())
+  };
+}
+function resellerAppToFirestoreDoc(app2) {
+  return {
+    id: app2.id,
+    ticket_code: app2.ticket_code,
+    user_id: app2.user_id,
+    nama: app2.nama,
+    email: app2.email.trim().toLowerCase(),
+    nama_bank_ewallet: app2.nama_bank_ewallet,
+    nama_rekening: app2.nama_rekening,
+    alamat_usdt_bep20: app2.alamat_usdt_bep20 || null,
+    url_sosmed: app2.url_sosmed,
+    status: app2.status,
+    admin_note: app2.admin_note || null,
+    reviewed_by: app2.reviewed_by || null,
+    reviewed_at: app2.reviewed_at || null,
+    revoked_at: app2.revoked_at || null,
+    created_at: app2.created_at
+  };
+}
 async function supabaseRequest(tablePath, options = {}) {
   const cfg = getSupabaseConfig();
   if (!cfg) {
@@ -3118,7 +3454,7 @@ async function supabaseRequest(tablePath, options = {}) {
     const clean = errText.replace(/\s+/g, " ").trim().slice(0, 240);
     console.error(`[SupabaseStore] ${options.method || "GET"} ${tablePath} failed (HTTP ${res.status}): ${clean}`);
     throw new CloudStorageError(
-      `Gagal terhubung ke database cloud Supabase (HTTP ${res.status}). Pastikan tabel migration SQL sudah dijalankan.`,
+      `Gagal terhubung ke database cloud Supabase (HTTP ${res.status}).`,
       "SUPABASE",
       503
     );
@@ -3228,6 +3564,31 @@ var cloudAuthStore = {
   },
   async checkHealth() {
     const provider = getActiveCloudAuthProvider();
+    if (provider === "FIREBASE_FIRESTORE") {
+      const projectId = getFirebaseProjectId();
+      if (!isFirebaseAdminConfigured()) {
+        return {
+          provider,
+          healthy: false,
+          adminSdkReady: false,
+          projectId,
+          error: getFirebaseAdminInitError() || "FIREBASE_SERVICE_ACCOUNT_JSON belum diset di Environment Variables (Client Firebase Auth + Firestore tetap aktif, Admin Panel butuh Service Account untuk ACC/Tolak reseller)."
+        };
+      }
+      try {
+        const { db: fsDb } = requireFirestoreAdmin();
+        await fsDb.collection("users").limit(1).get();
+        return { provider, healthy: true, adminSdkReady: true, projectId };
+      } catch (err) {
+        return {
+          provider,
+          healthy: false,
+          adminSdkReady: true,
+          projectId,
+          error: err?.message || "Firestore unreachable"
+        };
+      }
+    }
     if (provider === "SUPABASE") {
       try {
         await supabaseRequest("users?select=id&limit=1");
@@ -3248,6 +3609,12 @@ var cloudAuthStore = {
   // --- USERS ---
   async listUsers() {
     const provider = getActiveCloudAuthProvider();
+    if (provider === "FIREBASE_FIRESTORE") {
+      const { db: fsDb } = requireFirestoreAdmin();
+      const snap = await fsDb.collection("users").get();
+      const list = snap.docs.map((d) => firestoreDocToUser(d.id, d.data()));
+      return list.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    }
     if (provider === "SUPABASE") {
       const rows = await supabaseRequest("users?select=*&order=created_at.desc");
       return Array.isArray(rows) ? rows.map(rowToCustomerUser) : [];
@@ -3256,7 +3623,7 @@ var cloudAuthStore = {
       const res = await executeUpstashCommand(["HGETALL", KV_USERS_HASH], { bypassCooldown: true });
       if (!res.ok) {
         throw new CloudStorageError(
-          `Database cloud Upstash KV tidak dapat diakses (${res.error}). Periksa kuota/token Upstash atau hubungkan Supabase di Vercel Environment Variables.`,
+          `Database cloud Upstash KV tidak dapat diakses (${res.error}).`,
           "UPSTASH_KV",
           503
         );
@@ -3270,6 +3637,11 @@ var cloudAuthStore = {
     const cleanId = (userId || "").trim();
     if (!cleanId) return null;
     const provider = getActiveCloudAuthProvider();
+    if (provider === "FIREBASE_FIRESTORE") {
+      const { db: fsDb } = requireFirestoreAdmin();
+      const snap = await fsDb.collection("users").doc(cleanId).get();
+      return snap.exists ? firestoreDocToUser(snap.id, snap.data() || {}) : null;
+    }
     if (provider === "SUPABASE") {
       const rows = await supabaseRequest(
         `users?id=eq.${encodeURIComponent(cleanId)}&select=*&limit=1`
@@ -3296,6 +3668,13 @@ var cloudAuthStore = {
     const cleanEmail = (email || "").trim().toLowerCase();
     if (!cleanEmail) return null;
     const provider = getActiveCloudAuthProvider();
+    if (provider === "FIREBASE_FIRESTORE") {
+      const { db: fsDb } = requireFirestoreAdmin();
+      const snap = await fsDb.collection("users").where("email", "==", cleanEmail).limit(1).get();
+      if (snap.empty) return null;
+      const docSnap = snap.docs[0];
+      return firestoreDocToUser(docSnap.id, docSnap.data());
+    }
     if (provider === "SUPABASE") {
       const rows = await supabaseRequest(
         `users?email=eq.${encodeURIComponent(cleanEmail)}&select=*&limit=1`
@@ -3330,6 +3709,11 @@ var cloudAuthStore = {
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
     const provider = getActiveCloudAuthProvider();
+    if (provider === "FIREBASE_FIRESTORE") {
+      const { db: fsDb } = requireFirestoreAdmin();
+      await fsDb.collection("users").doc(normalized.id).set(userToFirestoreDoc(normalized), { merge: true });
+      return normalized;
+    }
     if (provider === "SUPABASE") {
       const rows = await supabaseRequest("users?on_conflict=id", {
         method: "POST",
@@ -3345,7 +3729,7 @@ var cloudAuthStore = {
       );
       if (!saveUserRes.ok) {
         throw new CloudStorageError(
-          `Gagal menyimpan akun ke database cloud (${saveUserRes.error}). Silakan periksa konfigurasi Upstash KV atau Supabase di Vercel.`,
+          `Gagal menyimpan akun ke database cloud (${saveUserRes.error}).`,
           "UPSTASH_KV",
           503
         );
@@ -3383,6 +3767,12 @@ var cloudAuthStore = {
   // --- RESELLER APPLICATIONS ---
   async listResellerApplications() {
     const provider = getActiveCloudAuthProvider();
+    if (provider === "FIREBASE_FIRESTORE") {
+      const { db: fsDb } = requireFirestoreAdmin();
+      const snap = await fsDb.collection("reseller_applications").get();
+      const list = snap.docs.map((d) => firestoreDocToResellerApp(d.id, d.data()));
+      return list.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    }
     if (provider === "SUPABASE") {
       const rows = await supabaseRequest(
         "reseller_applications?select=*&order=created_at.desc"
@@ -3409,6 +3799,12 @@ var cloudAuthStore = {
     const cleanId = (userId || "").trim();
     if (!cleanId) return [];
     const provider = getActiveCloudAuthProvider();
+    if (provider === "FIREBASE_FIRESTORE") {
+      const { db: fsDb } = requireFirestoreAdmin();
+      const snap = await fsDb.collection("reseller_applications").where("user_id", "==", cleanId).get();
+      const list = snap.docs.map((d) => firestoreDocToResellerApp(d.id, d.data()));
+      return list.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    }
     if (provider === "SUPABASE") {
       const rows = await supabaseRequest(
         `reseller_applications?user_id=eq.${encodeURIComponent(cleanId)}&select=*&order=created_at.desc`
@@ -3419,26 +3815,45 @@ var cloudAuthStore = {
     return all.filter((a) => a.user_id === cleanId);
   },
   async getResellerApplicationById(idOrTicket) {
-    const clean = (idOrTicket || "").trim().toLowerCase();
+    const clean = (idOrTicket || "").trim();
     if (!clean) return null;
     const provider = getActiveCloudAuthProvider();
+    if (provider === "FIREBASE_FIRESTORE") {
+      const { db: fsDb } = requireFirestoreAdmin();
+      const direct = await fsDb.collection("reseller_applications").doc(clean).get();
+      if (direct.exists) {
+        return firestoreDocToResellerApp(direct.id, direct.data() || {});
+      }
+      const byTicket = await fsDb.collection("reseller_applications").where("ticket_code", "==", clean.toUpperCase()).limit(1).get();
+      if (!byTicket.empty) {
+        const d = byTicket.docs[0];
+        return firestoreDocToResellerApp(d.id, d.data());
+      }
+      return null;
+    }
     if (provider === "SUPABASE") {
       const byId = await supabaseRequest(
-        `reseller_applications?id=eq.${encodeURIComponent(idOrTicket.trim())}&select=*&limit=1`
+        `reseller_applications?id=eq.${encodeURIComponent(clean)}&select=*&limit=1`
       );
       if (Array.isArray(byId) && byId.length > 0) return rowToResellerApp(byId[0]);
       const byTicket = await supabaseRequest(
-        `reseller_applications?ticket_code=eq.${encodeURIComponent(idOrTicket.trim().toUpperCase())}&select=*&limit=1`
+        `reseller_applications?ticket_code=eq.${encodeURIComponent(clean.toUpperCase())}&select=*&limit=1`
       );
       return Array.isArray(byTicket) && byTicket.length > 0 ? rowToResellerApp(byTicket[0]) : null;
     }
     const all = await this.listResellerApplications();
+    const cleanLower = clean.toLowerCase();
     return all.find(
-      (a) => a.id.toLowerCase() === clean || a.ticket_code.toLowerCase() === clean
+      (a) => a.id.toLowerCase() === cleanLower || a.ticket_code.toLowerCase() === cleanLower
     ) || null;
   },
   async saveResellerApplication(app2) {
     const provider = getActiveCloudAuthProvider();
+    if (provider === "FIREBASE_FIRESTORE") {
+      const { db: fsDb } = requireFirestoreAdmin();
+      await fsDb.collection("reseller_applications").doc(app2.id).set(resellerAppToFirestoreDoc(app2), { merge: true });
+      return app2;
+    }
     if (provider === "SUPABASE") {
       const rows = await supabaseRequest("reseller_applications?on_conflict=id", {
         method: "POST",
@@ -3622,7 +4037,7 @@ async function fulfillOrderAtomically(orderId, transactionId) {
 }
 
 // server/proofValidator.ts
-import crypto3 from "crypto";
+import crypto4 from "crypto";
 import fs3 from "fs";
 import path3 from "path";
 import { GoogleGenAI, Type } from "@google/genai";
@@ -3864,7 +4279,7 @@ function parseAndValidateImageDataUrl(imageDataUrl) {
       error: inspection.error || "Struktur file gambar rusak atau tidak valid."
     };
   }
-  const fileHash = crypto3.createHash("sha256").update(buffer).digest("hex");
+  const fileHash = crypto4.createHash("sha256").update(buffer).digest("hex");
   return {
     valid: true,
     mimeType: detectedMime,
@@ -4524,7 +4939,7 @@ app.use((req, res, next) => {
     res.header("Access-Control-Allow-Credentials", "true");
   }
   res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-  res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Webhook-Signature, X-Order-Token, X-User-Token");
+  res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Webhook-Signature, X-Order-Token, X-User-Token, X-Firebase-Token");
   if (req.method === "OPTIONS") {
     return res.sendStatus(200);
   }
@@ -4698,7 +5113,30 @@ function toPublicCustomerUser(record) {
     reseller_approved_at: record.reseller_approved_at
   };
 }
+function extractFirebaseTokenFromRequest(req) {
+  const fbHeader = req.headers["x-firebase-token"];
+  if (typeof fbHeader === "string" && fbHeader.trim()) {
+    return fbHeader.trim();
+  }
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    const bearer = authHeader.slice(7).trim();
+    if (bearer.split(".").length === 3) {
+      return bearer;
+    }
+  }
+  return null;
+}
 async function getAuthenticatedCustomerFromRequest(req) {
+  const firebaseToken = extractFirebaseTokenFromRequest(req);
+  if (firebaseToken) {
+    try {
+      const fbUser = await verifyFirebaseTokenAndFetchUser(firebaseToken);
+      if (fbUser) return fbUser;
+    } catch (err) {
+      console.error("[Firebase Auth Lookup Error]", err);
+    }
+  }
   const token = extractCustomerTokenFromRequest(req);
   const payload = verifyCustomerSessionToken(token);
   if (!payload) return null;
@@ -4799,7 +5237,7 @@ async function createAndSaveValidatedOrder(body, options = {}) {
   const totalUsdt = isUsdt ? Math.max(0.01, Math.round(baseTotalIdr / currentRate * 100) / 100) : void 0;
   const timestamp = Date.now();
   const requestedOrderNumber = typeof body.orderNumber === "string" && /^AIS-[a-zA-Z0-9-]+$/.test(body.orderNumber) ? body.orderNumber : null;
-  const orderId = requestedOrderId || `ord-${timestamp}-${crypto4.randomBytes(3).toString("hex")}`;
+  const orderId = requestedOrderId || `ord-${timestamp}-${crypto5.randomBytes(3).toString("hex")}`;
   let orderNumber = requestedOrderNumber && !db.getOrderById(requestedOrderNumber) ? requestedOrderNumber : `AIS-${timestamp.toString().slice(-6)}`;
   if (db.getOrderById(orderNumber)) {
     for (let i = 0; i < 10; i++) {
@@ -4810,7 +5248,7 @@ async function createAndSaveValidatedOrder(body, options = {}) {
       }
     }
     if (db.getOrderById(orderNumber)) {
-      orderNumber = `AIS-${crypto4.randomBytes(4).toString("hex").toUpperCase()}`;
+      orderNumber = `AIS-${crypto5.randomBytes(4).toString("hex").toUpperCase()}`;
     }
   }
   const expiresAt = new Date(timestamp + 15 * 60 * 1e3).toISOString();
@@ -5154,10 +5592,10 @@ app.post("/api/webhooks/payment", async (req, res) => {
         error: "Unauthorized: WEBHOOK_SECRET and valid HMAC signature are required."
       });
     }
-    const expectedSignature = crypto4.createHmac("sha256", WEBHOOK_SECRET).update(`${orderId}:${amount}:${transactionId}`).digest("hex");
+    const expectedSignature = crypto5.createHmac("sha256", WEBHOOK_SECRET).update(`${orderId}:${amount}:${transactionId}`).digest("hex");
     const sigBufA = Buffer.from(providedSignature, "utf-8");
     const sigBufB = Buffer.from(expectedSignature, "utf-8");
-    if (sigBufA.length !== sigBufB.length || !crypto4.timingSafeEqual(sigBufA, sigBufB)) {
+    if (sigBufA.length !== sigBufB.length || !crypto5.timingSafeEqual(sigBufA, sigBufB)) {
       return res.status(401).json({ success: false, error: "Invalid webhook signature" });
     }
     if (db.isWebhookProcessed(transactionId)) {
@@ -5715,7 +6153,7 @@ async function generateUniqueCloudResellerTicketCode() {
   const existingApps = await cloudAuthStore.listResellerApplications();
   const existing = new Set(existingApps.map((a) => (a.ticket_code || "").toUpperCase()));
   for (let i = 0; i < 25; i++) {
-    const candidate = `RSL-${crypto4.randomBytes(3).toString("hex").toUpperCase()}`;
+    const candidate = `RSL-${crypto5.randomBytes(3).toString("hex").toUpperCase()}`;
     if (!existing.has(candidate)) {
       return candidate;
     }
@@ -5747,7 +6185,7 @@ app.post("/api/auth/register", apiRateLimiter(15), async (req, res) => {
     }
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const userRecord = {
-      id: `usr-${Date.now()}-${crypto4.randomBytes(3).toString("hex")}`,
+      id: `usr-${Date.now()}-${crypto5.randomBytes(3).toString("hex")}`,
       name: rawName,
       email: rawEmail,
       phone: rawPhone || void 0,
@@ -5816,6 +6254,26 @@ app.post("/api/auth/login", apiRateLimiter(20), async (req, res) => {
   }
 });
 app.get("/api/auth/me", async (req, res) => {
+  const firebaseToken = extractFirebaseTokenFromRequest(req);
+  if (firebaseToken) {
+    try {
+      const fbUser = await verifyFirebaseTokenAndFetchUser(firebaseToken);
+      if (!fbUser) {
+        return res.status(401).json({
+          success: false,
+          error: "Sesi Firebase tidak valid atau telah berakhir."
+        });
+      }
+      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+      return res.json({
+        success: true,
+        provider: "FIREBASE_FIRESTORE",
+        user: toPublicCustomerUser(fbUser)
+      });
+    } catch (err) {
+      return handleCloudStoreError(res, err, "Gagal memverifikasi sesi Firebase.");
+    }
+  }
   const token = extractCustomerTokenFromRequest(req);
   const payload = verifyCustomerSessionToken(token);
   if (!payload) {
@@ -5925,7 +6383,7 @@ app.post(
       const now = (/* @__PURE__ */ new Date()).toISOString();
       const ticketCode = await generateUniqueCloudResellerTicketCode();
       const application = {
-        id: `rsl-${Date.now()}-${crypto4.randomBytes(3).toString("hex")}`,
+        id: `rsl-${Date.now()}-${crypto5.randomBytes(3).toString("hex")}`,
         ticket_code: ticketCode,
         user_id: userRecord.id,
         nama,
