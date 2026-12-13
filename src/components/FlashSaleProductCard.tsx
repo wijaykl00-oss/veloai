@@ -5,6 +5,7 @@ import { BrandLogo } from './BrandLogo';
 import { useLanguage } from '../context/LanguageContext';
 import { formatPriceByLanguage } from '../services/currencyService';
 import { localizeProduct } from '../i18n/productTranslations';
+import { calculateResellerPriceIdr } from '../utils/resellerPricing';
 
 interface FlashSaleProductCardProps {
   product: Product;
@@ -12,6 +13,7 @@ interface FlashSaleProductCardProps {
   onBuyNow: (product: Product) => void;
   onAddToCart: (product: Product) => void;
   currencyMode: 'USD' | 'IDR';
+  isApprovedReseller?: boolean;
 }
 
 export const FlashSaleProductCard: React.FC<FlashSaleProductCardProps> = React.memo(({
@@ -20,16 +22,22 @@ export const FlashSaleProductCard: React.FC<FlashSaleProductCardProps> = React.m
   onBuyNow,
   onAddToCart,
   currencyMode,
+  isApprovedReseller = false,
 }) => {
   const { language, t } = useLanguage();
   const product = localizeProduct(rawProduct, language);
   const isSoldOut = false;
   const baseIdr = product.priceIdr || 0;
   const originalIdr = product.originalPriceIdr || baseIdr;
+  const resellerPricing = calculateResellerPriceIdr(baseIdr, isApprovedReseller);
+  const effectiveIdr = resellerPricing.finalPriceIdr;
 
-  // Single Source of Truth currency formatting
-  const displayPromoPrice = formatPriceByLanguage(baseIdr, language);
-  const displayNormalPrice = formatPriceByLanguage(originalIdr, language);
+  // Single Source of Truth currency formatting (discount computed on IDR first before currency conversion)
+  const displayPromoPrice = formatPriceByLanguage(effectiveIdr, language);
+  const displayNormalPrice = formatPriceByLanguage(
+    resellerPricing.isResellerDiscountApplied ? baseIdr : originalIdr,
+    language
+  );
 
   const discountText = product.discountPercent
     ? `-${product.discountPercent}%`
@@ -57,11 +65,15 @@ export const FlashSaleProductCard: React.FC<FlashSaleProductCardProps> = React.m
           </div>
 
           <div className="flex items-center gap-1.5 ml-auto">
-            {discountText && (
+            {resellerPricing.isResellerDiscountApplied ? (
+              <span className="bg-emerald-600 text-white border border-[#171C2B] font-extrabold text-[10px] px-2.5 py-0.5 rounded-full font-space tracking-tight">
+                Reseller -20%
+              </span>
+            ) : discountText ? (
               <span className="bg-[#DC4545] text-white border border-[#171C2B] font-extrabold text-[11px] px-2.5 py-0.5 rounded-full font-space tracking-tight">
                 {discountText}
               </span>
-            )}
+            ) : null}
 
             <button
               type="button"
@@ -130,7 +142,7 @@ export const FlashSaleProductCard: React.FC<FlashSaleProductCardProps> = React.m
             /{product.durationBadge?.toLowerCase() || (language === 'zh' ? '月' : language === 'en' ? 'mo' : 'bln')}
           </span>
 
-          {originalIdr > baseIdr && (
+          {(resellerPricing.isResellerDiscountApplied || originalIdr > baseIdr) && (
             <span className="text-xs text-[#737987]/75 line-through font-space ml-1">
               {displayNormalPrice}
             </span>

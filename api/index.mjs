@@ -2154,6 +2154,84 @@ function verifyCustomerOrderAccessToken(order, providedToken) {
   const b = Buffer.from(expectedToken, "utf-8");
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+var CUSTOMER_COOKIE_NAME = "buybits_user_token";
+var CUSTOMER_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1e3;
+function createCustomerSessionToken(user) {
+  const now = Date.now();
+  const payload = {
+    sub: user.id,
+    email: user.email.trim().toLowerCase(),
+    typ: "CUSTOMER",
+    iat: now,
+    exp: now + CUSTOMER_TOKEN_TTL_MS
+  };
+  const encodedPayload = Buffer.from(JSON.stringify(payload), "utf-8").toString("base64url");
+  const signature = crypto.createHmac("sha256", getSessionSecret()).update(`customer-session:${encodedPayload}`).digest("base64url");
+  return `${encodedPayload}.${signature}`;
+}
+function verifyCustomerSessionToken(token) {
+  if (!token || typeof token !== "string") return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [encodedPayload, providedSig] = parts;
+  if (!encodedPayload || !providedSig) return null;
+  const expectedSig = crypto.createHmac("sha256", getSessionSecret()).update(`customer-session:${encodedPayload}`).digest("base64url");
+  const a = Buffer.from(providedSig, "utf-8");
+  const b = Buffer.from(expectedSig, "utf-8");
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return null;
+  }
+  try {
+    const payload = JSON.parse(
+      Buffer.from(encodedPayload, "base64url").toString("utf-8")
+    );
+    if (!payload || payload.typ !== "CUSTOMER" || !payload.sub || !payload.email || typeof payload.exp !== "number" || Date.now() > payload.exp) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
+}
+function extractCustomerTokenFromRequest(req) {
+  const customHeader = req.headers["x-user-token"];
+  if (typeof customHeader === "string" && customHeader.trim()) {
+    return customHeader.trim();
+  }
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    const bearer = authHeader.slice(7).trim();
+    if (verifyCustomerSessionToken(bearer)) {
+      return bearer;
+    }
+  }
+  const cookieHeader = req.headers.cookie;
+  if (cookieHeader) {
+    const cookies = cookieHeader.split(";");
+    for (const c of cookies) {
+      const eqIdx = c.indexOf("=");
+      if (eqIdx === -1) continue;
+      const key = c.slice(0, eqIdx).trim();
+      const val = c.slice(eqIdx + 1).trim();
+      if (key === CUSTOMER_COOKIE_NAME) {
+        return decodeURIComponent(val);
+      }
+    }
+  }
+  return null;
+}
+function requireCustomerAuth(req, res, next) {
+  const token = extractCustomerTokenFromRequest(req);
+  const payload = verifyCustomerSessionToken(token);
+  if (!payload) {
+    return res.status(401).json({
+      success: false,
+      error: "Silakan login terlebih dahulu untuk mengakses fitur ini."
+    });
+  }
+  req.customerSession = payload;
+  next();
+}
 
 // server/dataDir.ts
 import fs from "fs";
@@ -2390,6 +2468,12 @@ var Database = class {
         if (!this.data.adminAuditLogs) {
           this.data.adminAuditLogs = [];
         }
+        if (!Array.isArray(this.data.users)) {
+          this.data.users = [];
+        }
+        if (!Array.isArray(this.data.reseller_applications)) {
+          this.data.reseller_applications = [];
+        }
         if (this.data.productOverrides && Object.keys(this.data.productOverrides).length > 0) {
           this.data.productOverrides = {};
           this.saveSync();
@@ -2407,6 +2491,8 @@ var Database = class {
           orders: [],
           inventory: generateInitialInventory(),
           processedWebhooks: [],
+          users: [],
+          reseller_applications: [],
           admins: this.createInitialAdmins(),
           adminAuditLogs: [],
           productOverrides: {},
@@ -2422,6 +2508,8 @@ var Database = class {
         orders: [],
         inventory: generateInitialInventory(),
         processedWebhooks: [],
+        users: [],
+        reseller_applications: [],
         admins: this.createInitialAdmins(),
         adminAuditLogs: [],
         productOverrides: {},
@@ -2560,6 +2648,8 @@ var Database = class {
         orders: Array.isArray(remoteState.orders) ? remoteState.orders : [],
         inventory: Array.isArray(remoteState.inventory) && remoteState.inventory.length > 0 ? remoteState.inventory : generateInitialInventory(),
         processedWebhooks: Array.isArray(remoteState.processedWebhooks) ? remoteState.processedWebhooks : [],
+        users: Array.isArray(remoteState.users) ? remoteState.users : [],
+        reseller_applications: Array.isArray(remoteState.reseller_applications) ? remoteState.reseller_applications : [],
         admins: Array.isArray(remoteState.admins) && remoteState.admins.length > 0 ? remoteState.admins : this.createInitialAdmins(),
         adminAuditLogs: Array.isArray(remoteState.adminAuditLogs) ? remoteState.adminAuditLogs : [],
         // Fitur Edit Produk sudah dinonaktifkan permanen: bersihkan productOverrides terkompromi di remote KV
@@ -2755,6 +2845,92 @@ var Database = class {
   getAuditLogs() {
     return this.data.adminAuditLogs || [];
   }
+  // --- Customer Accounts & Reseller Roles ---
+  getUsers() {
+    if (!Array.isArray(this.data.users)) {
+      this.data.users = [];
+    }
+    return this.data.users;
+  }
+  getUserById(userId) {
+    const cleanId = (userId || "").trim();
+    if (!cleanId) return void 0;
+    return this.getUsers().find((u) => u.id === cleanId);
+  }
+  getUserByEmail(email) {
+    const cleanEmail = (email || "").trim().toLowerCase();
+    if (!cleanEmail) return void 0;
+    return this.getUsers().find((u) => u.email.toLowerCase() === cleanEmail);
+  }
+  saveUser(user) {
+    const users = this.getUsers();
+    const idx = users.findIndex((u) => u.id === user.id);
+    if (idx !== -1) {
+      users[idx] = user;
+    } else {
+      users.unshift(user);
+    }
+    this.saveSync();
+    return user;
+  }
+  setUserResellerStatus(userId, approved) {
+    const user = this.getUserById(userId);
+    if (!user) return void 0;
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    user.role = approved ? "reseller" : "customer";
+    user.is_reseller_approved = approved;
+    if (approved) {
+      user.reseller_approved_at = now;
+      user.reseller_revoked_at = void 0;
+    } else {
+      user.reseller_revoked_at = now;
+    }
+    user.updatedAt = now;
+    this.saveSync();
+    return user;
+  }
+  // --- Reseller Applications ---
+  getResellerApplications() {
+    if (!Array.isArray(this.data.reseller_applications)) {
+      this.data.reseller_applications = [];
+    }
+    return this.data.reseller_applications;
+  }
+  getResellerApplicationById(id) {
+    const clean = (id || "").trim().toLowerCase();
+    if (!clean) return void 0;
+    return this.getResellerApplications().find(
+      (a) => a.id.toLowerCase() === clean || a.ticket_code.toLowerCase() === clean
+    );
+  }
+  getResellerApplicationsByUserId(userId) {
+    const cleanId = (userId || "").trim();
+    if (!cleanId) return [];
+    return this.getResellerApplications().filter((a) => a.user_id === cleanId);
+  }
+  generateUniqueResellerTicketCode() {
+    const existing = new Set(
+      this.getResellerApplications().map((a) => (a.ticket_code || "").toUpperCase())
+    );
+    for (let i = 0; i < 25; i++) {
+      const candidate = `RSL-${crypto2.randomBytes(3).toString("hex").toUpperCase()}`;
+      if (!existing.has(candidate)) {
+        return candidate;
+      }
+    }
+    return `RSL-${Date.now().toString(36).slice(-6).toUpperCase()}`;
+  }
+  saveResellerApplication(app2) {
+    const list = this.getResellerApplications();
+    const idx = list.findIndex((a) => a.id === app2.id);
+    if (idx !== -1) {
+      list[idx] = app2;
+    } else {
+      list.unshift(app2);
+    }
+    this.saveSync();
+    return app2;
+  }
   // --- Website Visitor Analytics ---
   getVisitorCount() {
     return this.data.visitorStats?.totalUniqueUsers || 0;
@@ -2836,6 +3012,8 @@ var Database = class {
       orders: [],
       inventory: generateInitialInventory(),
       processedWebhooks: [],
+      users: [],
+      reseller_applications: [],
       admins: this.createInitialAdmins(),
       adminAuditLogs: [],
       productOverrides: {},
@@ -3707,6 +3885,35 @@ async function validateAndStorePaymentProof(params) {
   };
 }
 
+// src/utils/resellerPricing.ts
+var RESELLER_DISCOUNT_PERCENT = 20;
+var RESELLER_MIN_ELIGIBLE_PRICE_IDR = 5e4;
+function isApprovedResellerAccount(user) {
+  return Boolean(user && user.is_reseller_approved === true);
+}
+function calculateResellerPriceIdr(basePriceIdr, isApprovedReseller) {
+  const cleanBase = Math.max(0, Math.round(Number(basePriceIdr) || 0));
+  const isEligible = Boolean(isApprovedReseller && cleanBase > RESELLER_MIN_ELIGIBLE_PRICE_IDR);
+  if (!isEligible) {
+    return {
+      basePriceIdr: cleanBase,
+      finalPriceIdr: cleanBase,
+      discountAmountIdr: 0,
+      discountPercent: 0,
+      isResellerDiscountApplied: false
+    };
+  }
+  const discountAmountIdr = Math.round(cleanBase * RESELLER_DISCOUNT_PERCENT / 100);
+  const finalPriceIdr = Math.max(0, cleanBase - discountAmountIdr);
+  return {
+    basePriceIdr: cleanBase,
+    finalPriceIdr,
+    discountAmountIdr,
+    discountPercent: RESELLER_DISCOUNT_PERCENT,
+    isResellerDiscountApplied: true
+  };
+}
+
 // server/exchangeRate.ts
 import fs4 from "fs";
 import path4 from "path";
@@ -3878,7 +4085,7 @@ app.use((req, res, next) => {
     res.header("Access-Control-Allow-Credentials", "true");
   }
   res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-  res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Webhook-Signature, X-Order-Token");
+  res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Webhook-Signature, X-Order-Token, X-User-Token");
   if (req.method === "OPTIONS") {
     return res.sendStatus(200);
   }
@@ -4026,6 +4233,26 @@ app.get("/api/exchange-rate", (_req, res) => {
     expiresAt: details.expiresAt
   });
 });
+function toPublicCustomerUser(record) {
+  return {
+    id: record.id,
+    name: record.name,
+    email: record.email,
+    phone: record.phone,
+    avatar: record.avatar,
+    isVerifiedBuyer: record.isVerifiedBuyer,
+    role: record.role || "customer",
+    is_reseller_approved: Boolean(record.is_reseller_approved === true),
+    reseller_approved_at: record.reseller_approved_at
+  };
+}
+function getAuthenticatedCustomerFromRequest(req) {
+  const token = extractCustomerTokenFromRequest(req);
+  const payload = verifyCustomerSessionToken(token);
+  if (!payload) return null;
+  const user = db.getUserById(payload.sub);
+  return user || null;
+}
 async function createAndSaveValidatedOrder(body, options = {}) {
   const { customerName, customerEmail, customerWhatsApp, items } = body || {};
   if (!customerEmail || typeof customerEmail !== "string" || !customerEmail.includes("@")) {
@@ -4063,7 +4290,11 @@ async function createAndSaveValidatedOrder(body, options = {}) {
   }
   const cycle = getFlashSaleCycleInfo();
   const currentRate = getExchangeRate();
+  const verifiedUser = options.authenticatedUser || null;
+  const isApprovedReseller = isApprovedResellerAccount(verifiedUser);
   let baseTotalIdr = 0;
+  let resellerDiscountTotalIdr = 0;
+  let anyResellerDiscountApplied = false;
   const validatedCartItems = [];
   for (const item of items) {
     const prodId = item.productId || item.product?.id;
@@ -4083,8 +4314,14 @@ async function createAndSaveValidatedOrder(body, options = {}) {
     const matchedTier = requestedTierLabel ? serverProduct.tiers?.find((t) => t.label === requestedTierLabel) : void 0;
     const isFlashSale = serverProduct.inFlashSaleBatch === cycle.currentBatch;
     const serverFinalPriceUsd = matchedTier?.priceUsd ?? serverProduct.flashSalePriceUsd ?? (isFlashSale && !serverProduct.discountPercent ? Number((serverProduct.priceUsd * 0.2).toFixed(2)) : serverProduct.priceUsd);
-    const itemUnitIdr = matchedTier?.price ?? serverProduct.priceIdr ?? Math.round(serverFinalPriceUsd * currentRate);
+    const normalUnitIdr = matchedTier?.price ?? serverProduct.priceIdr ?? Math.round(serverFinalPriceUsd * currentRate);
+    const pricing = calculateResellerPriceIdr(normalUnitIdr, isApprovedReseller);
+    const itemUnitIdr = pricing.finalPriceIdr;
     const itemUnitUsd = Math.round(itemUnitIdr / currentRate * 100) / 100;
+    if (pricing.isResellerDiscountApplied) {
+      anyResellerDiscountApplied = true;
+      resellerDiscountTotalIdr += pricing.discountAmountIdr * quantity;
+    }
     baseTotalIdr += itemUnitIdr * quantity;
     validatedCartItems.push({
       product: matchedTier ? { ...serverProduct, selectedTier: matchedTier } : serverProduct,
@@ -4092,6 +4329,9 @@ async function createAndSaveValidatedOrder(body, options = {}) {
       isFlashSale,
       finalPriceUsd: itemUnitUsd,
       finalPriceIdr: itemUnitIdr,
+      originalUnitIdr: normalUnitIdr,
+      resellerDiscountApplied: pricing.isResellerDiscountApplied,
+      resellerDiscountPercent: pricing.discountPercent,
       selectedTier: matchedTier
     });
   }
@@ -4142,6 +4382,9 @@ async function createAndSaveValidatedOrder(body, options = {}) {
     customerWhatsApp: sanitizePlainText(customerWhatsApp, 32) || void 0,
     customerCode: sanitizePlainText(customerCode, 80) || void 0,
     customerAccessToken,
+    resellerApplied: anyResellerDiscountApplied,
+    resellerDiscountTotalIdr: anyResellerDiscountApplied ? resellerDiscountTotalIdr : 0,
+    resellerUserId: anyResellerDiscountApplied && verifiedUser ? verifiedUser.id : void 0,
     items: validatedCartItems,
     totalUsd: calculatedTotalUsd,
     totalIdr: baseTotalIdr,
@@ -4171,7 +4414,8 @@ async function createAndSaveValidatedOrder(body, options = {}) {
 }
 app.post("/api/orders/checkout", async (req, res) => {
   try {
-    const outcome = await createAndSaveValidatedOrder(req.body);
+    const authenticatedUser = getAuthenticatedCustomerFromRequest(req);
+    const outcome = await createAndSaveValidatedOrder(req.body, { authenticatedUser });
     if (!outcome.ok) {
       return res.status(outcome.httpStatus).json({ success: false, error: outcome.error });
     }
@@ -4316,12 +4560,13 @@ app.post("/api/orders/:id/payment-proof", async (req, res) => {
     const { paymentProof, orderSnapshot } = req.body;
     let order = db.getOrderById(id);
     if (!order && orderSnapshot && typeof orderSnapshot === "object") {
+      const authenticatedUser = getAuthenticatedCustomerFromRequest(req);
       const created = await createAndSaveValidatedOrder(
         {
           ...orderSnapshot,
           orderId: orderSnapshot.orderId || orderSnapshot.id || id
         },
-        { lockAlreadyHeld: true }
+        { lockAlreadyHeld: true, authenticatedUser }
       );
       if (!created.ok) {
         return res.status(created.httpStatus).json({
@@ -4995,6 +5240,369 @@ app.post("/api/admin/inventory/add", requireAdminAuth, async (req, res) => {
     release();
   }
 });
+app.post("/api/auth/register", apiRateLimiter(15), async (req, res) => {
+  const release = await dbMutex.acquire();
+  try {
+    const rawName = sanitizePlainText(req.body?.name, 80);
+    const rawEmail = sanitizePlainText(req.body?.email, 120).toLowerCase();
+    const rawPhone = sanitizePlainText(req.body?.phone, 32);
+    const rawPassword = typeof req.body?.password === "string" ? req.body.password : "";
+    if (!rawName || rawName.length < 2) {
+      return res.status(400).json({ success: false, error: "Nama lengkap minimal 2 karakter." });
+    }
+    if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+      return res.status(400).json({ success: false, error: "Alamat email tidak valid." });
+    }
+    if (rawPassword.length < 6) {
+      return res.status(400).json({ success: false, error: "Password minimal 6 karakter." });
+    }
+    const existing = db.getUserByEmail(rawEmail);
+    if (existing) {
+      return res.status(409).json({
+        success: false,
+        error: "Email ini sudah terdaftar. Silakan masuk menggunakan akun Anda."
+      });
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const userRecord = {
+      id: `usr-${Date.now()}-${crypto4.randomBytes(3).toString("hex")}`,
+      name: rawName,
+      email: rawEmail,
+      phone: rawPhone || void 0,
+      avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(rawName || rawEmail)}`,
+      passwordHash: hashPasswordScrypt(rawPassword),
+      isVerifiedBuyer: true,
+      role: "customer",
+      is_reseller_approved: false,
+      createdAt: now,
+      updatedAt: now
+    };
+    db.saveUser(userRecord);
+    await db.flushPersistence();
+    const token = createCustomerSessionToken({ id: userRecord.id, email: userRecord.email });
+    res.cookie(CUSTOMER_COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 30 * 24 * 60 * 60 * 1e3,
+      secure: IS_PROD_RUNTIME
+    });
+    return res.status(201).json({
+      success: true,
+      token,
+      user: toPublicCustomerUser(userRecord)
+    });
+  } finally {
+    release();
+  }
+});
+app.post("/api/auth/login", apiRateLimiter(20), async (req, res) => {
+  const rawEmail = sanitizePlainText(req.body?.email, 120).toLowerCase();
+  const rawPassword = typeof req.body?.password === "string" ? req.body.password : "";
+  if (!rawEmail || !rawPassword) {
+    return res.status(400).json({
+      success: false,
+      error: "Email dan password wajib diisi."
+    });
+  }
+  const userRecord = db.getUserByEmail(rawEmail);
+  if (!userRecord || !verifyPasswordScrypt(rawPassword, userRecord.passwordHash)) {
+    return res.status(401).json({
+      success: false,
+      error: "Email atau password tidak sesuai. Jika belum punya akun, silakan daftar terlebih dahulu."
+    });
+  }
+  const token = createCustomerSessionToken({ id: userRecord.id, email: userRecord.email });
+  res.cookie(CUSTOMER_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 30 * 24 * 60 * 60 * 1e3,
+    secure: IS_PROD_RUNTIME
+  });
+  return res.json({
+    success: true,
+    token,
+    user: toPublicCustomerUser(userRecord)
+  });
+});
+app.get("/api/auth/me", (req, res) => {
+  const userRecord = getAuthenticatedCustomerFromRequest(req);
+  if (!userRecord) {
+    return res.status(401).json({
+      success: false,
+      error: "Sesi pengguna tidak aktif."
+    });
+  }
+  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  return res.json({
+    success: true,
+    user: toPublicCustomerUser(userRecord)
+  });
+});
+app.post("/api/auth/logout", (_req, res) => {
+  res.clearCookie(CUSTOMER_COOKIE_NAME, { path: "/" });
+  return res.json({ success: true });
+});
+app.get("/api/reseller/applications/me", requireCustomerAuth, (req, res) => {
+  const userRecord = db.getUserById(req.customerSession.sub);
+  if (!userRecord) {
+    return res.status(401).json({
+      success: false,
+      error: "Akun tidak ditemukan. Silakan login kembali."
+    });
+  }
+  const applications = db.getResellerApplicationsByUserId(userRecord.id).map((appItem) => ({
+    ...appItem,
+    user_is_reseller_approved: Boolean(userRecord.is_reseller_approved),
+    user_role: userRecord.role
+  }));
+  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  return res.json({
+    success: true,
+    user: toPublicCustomerUser(userRecord),
+    applications
+  });
+});
+app.post(
+  "/api/reseller/applications",
+  apiRateLimiter(12),
+  requireCustomerAuth,
+  async (req, res) => {
+    const release = await dbMutex.acquire();
+    try {
+      const userRecord = db.getUserById(req.customerSession.sub);
+      if (!userRecord) {
+        return res.status(401).json({
+          success: false,
+          error: "Sesi akun tidak valid. Silakan login ulang."
+        });
+      }
+      if (userRecord.is_reseller_approved) {
+        return res.status(409).json({
+          success: false,
+          error: "Akun Anda sudah terdaftar dan aktif sebagai Reseller resmi BuyBits."
+        });
+      }
+      const existingApps = db.getResellerApplicationsByUserId(userRecord.id);
+      const activePending = existingApps.find((a) => a.status === "pending");
+      if (activePending) {
+        return res.status(409).json({
+          success: false,
+          error: `Anda sudah memiliki pengajuan aktif (${activePending.ticket_code}) yang sedang menunggu ACC Admin.`,
+          existingApplication: activePending
+        });
+      }
+      const nama = sanitizePlainText(req.body?.nama, 100);
+      const nama_bank_ewallet = sanitizePlainText(req.body?.nama_bank_ewallet, 80);
+      const nama_rekening = sanitizePlainText(req.body?.nama_rekening, 100);
+      const alamat_usdt_bep20 = sanitizePlainText(req.body?.alamat_usdt_bep20, 120);
+      const url_sosmed = sanitizePlainText(req.body?.url_sosmed, 240);
+      if (!nama || nama.length < 2) {
+        return res.status(400).json({ success: false, error: "Nama lengkap wajib diisi (minimal 2 karakter)." });
+      }
+      if (!nama_bank_ewallet || nama_bank_ewallet.length < 2) {
+        return res.status(400).json({ success: false, error: "Nama Bank / E-Wallet wajib diisi." });
+      }
+      if (!nama_rekening || nama_rekening.length < 2) {
+        return res.status(400).json({ success: false, error: "Nama Pemilik Rekening wajib diisi." });
+      }
+      if (!url_sosmed || url_sosmed.length < 4) {
+        return res.status(400).json({ success: false, error: "URL Sosial Media / Toko wajib diisi." });
+      }
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const application = {
+        id: `rsl-${Date.now()}-${crypto4.randomBytes(3).toString("hex")}`,
+        ticket_code: db.generateUniqueResellerTicketCode(),
+        user_id: userRecord.id,
+        nama,
+        email: userRecord.email,
+        nama_bank_ewallet,
+        nama_rekening,
+        alamat_usdt_bep20: alamat_usdt_bep20 || void 0,
+        url_sosmed,
+        status: "pending",
+        created_at: now
+      };
+      db.saveResellerApplication(application);
+      await db.flushPersistence();
+      return res.status(201).json({
+        success: true,
+        message: "Pendaftaran reseller berhasil dikirim dan sedang menunggu ACC Admin.",
+        application
+      });
+    } finally {
+      release();
+    }
+  }
+);
+function buildAdminResellerPayload() {
+  const usersById = new Map(db.getUsers().map((u) => [u.id, u]));
+  const applications = db.getResellerApplications().map((appItem) => {
+    const linkedUser = usersById.get(appItem.user_id);
+    return {
+      ...appItem,
+      user_is_reseller_approved: Boolean(linkedUser?.is_reseller_approved),
+      user_role: linkedUser?.role || "customer"
+    };
+  });
+  const stats = {
+    total: applications.length,
+    pending: applications.filter((a) => a.status === "pending").length,
+    approved: applications.filter((a) => a.status === "approved").length,
+    rejected: applications.filter((a) => a.status === "rejected").length,
+    activeResellers: db.getUsers().filter((u) => u.is_reseller_approved === true).length
+  };
+  return { applications, stats };
+}
+app.get("/api/admin/resellers", requireAdminAuth, (_req, res) => {
+  const payload = buildAdminResellerPayload();
+  return res.json({
+    success: true,
+    ...payload
+  });
+});
+app.post(
+  "/api/admin/resellers/:id/approve",
+  requireAdminAuth,
+  async (req, res) => {
+    const release = await dbMutex.acquire();
+    try {
+      const application = db.getResellerApplicationById(req.params.id);
+      if (!application) {
+        return res.status(404).json({ success: false, error: "Pengajuan reseller tidak ditemukan." });
+      }
+      const linkedUser = db.getUserById(application.user_id);
+      if (!linkedUser) {
+        return res.status(404).json({
+          success: false,
+          error: "Akun user terkait pengajuan ini tidak ditemukan di database."
+        });
+      }
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      application.status = "approved";
+      application.reviewed_by = req.admin.username;
+      application.reviewed_at = now;
+      application.revoked_at = void 0;
+      application.admin_note = sanitizePlainText(req.body?.note, 200) || "Disetujui oleh admin.";
+      db.saveResellerApplication(application);
+      db.setUserResellerStatus(linkedUser.id, true);
+      db.addAuditLog({
+        id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        orderId: application.id,
+        orderNumber: application.ticket_code,
+        action: "RESELLER_APPROVE",
+        adminId: req.admin.sub,
+        adminUsername: req.admin.username,
+        reason: `ACC Reseller ${application.ticket_code} (${linkedUser.email})`,
+        timestamp: now
+      });
+      await db.flushPersistence();
+      return res.json({
+        success: true,
+        message: `Pengajuan ${application.ticket_code} disetujui! Akun ${linkedUser.email} kini aktif sebagai Reseller (-20%).`,
+        application: {
+          ...application,
+          user_is_reseller_approved: true,
+          user_role: "reseller"
+        },
+        ...buildAdminResellerPayload()
+      });
+    } finally {
+      release();
+    }
+  }
+);
+app.post(
+  "/api/admin/resellers/:id/reject",
+  requireAdminAuth,
+  async (req, res) => {
+    const release = await dbMutex.acquire();
+    try {
+      const application = db.getResellerApplicationById(req.params.id);
+      if (!application) {
+        return res.status(404).json({ success: false, error: "Pengajuan reseller tidak ditemukan." });
+      }
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const note = sanitizePlainText(req.body?.reason || req.body?.note, 200) || "Pengajuan ditolak oleh admin.";
+      application.status = "rejected";
+      application.reviewed_by = req.admin.username;
+      application.reviewed_at = now;
+      application.admin_note = note;
+      db.saveResellerApplication(application);
+      if (db.getUserById(application.user_id)?.is_reseller_approved) {
+        db.setUserResellerStatus(application.user_id, false);
+      }
+      db.addAuditLog({
+        id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        orderId: application.id,
+        orderNumber: application.ticket_code,
+        action: "RESELLER_REJECT",
+        adminId: req.admin.sub,
+        adminUsername: req.admin.username,
+        reason: `Tolak Reseller ${application.ticket_code}: ${note}`,
+        timestamp: now
+      });
+      await db.flushPersistence();
+      return res.json({
+        success: true,
+        message: `Pengajuan ${application.ticket_code} telah ditolak.`,
+        application,
+        ...buildAdminResellerPayload()
+      });
+    } finally {
+      release();
+    }
+  }
+);
+app.post(
+  "/api/admin/resellers/:id/revoke",
+  requireAdminAuth,
+  async (req, res) => {
+    const release = await dbMutex.acquire();
+    try {
+      const targetId = req.params.id;
+      const application = db.getResellerApplicationById(targetId);
+      const targetUserId = application ? application.user_id : targetId;
+      const linkedUser = db.getUserById(targetUserId);
+      if (!linkedUser) {
+        return res.status(404).json({ success: false, error: "Akun reseller tidak ditemukan." });
+      }
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const note = sanitizePlainText(req.body?.reason || req.body?.note, 200) || "Status reseller dicabut oleh admin.";
+      db.setUserResellerStatus(linkedUser.id, false);
+      const userApps = db.getResellerApplicationsByUserId(linkedUser.id);
+      for (const appItem of userApps) {
+        if (appItem.status === "approved" || application && appItem.id === application.id) {
+          appItem.status = "rejected";
+          appItem.revoked_at = now;
+          appItem.reviewed_by = req.admin.username;
+          appItem.reviewed_at = now;
+          appItem.admin_note = note;
+          db.saveResellerApplication(appItem);
+        }
+      }
+      db.addAuditLog({
+        id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        orderId: application?.id || linkedUser.id,
+        orderNumber: application?.ticket_code || linkedUser.email,
+        action: "RESELLER_REVOKE",
+        adminId: req.admin.sub,
+        adminUsername: req.admin.username,
+        reason: `Cabut status reseller ${linkedUser.email}: ${note}`,
+        timestamp: now
+      });
+      await db.flushPersistence();
+      return res.json({
+        success: true,
+        message: `Status reseller untuk ${linkedUser.email} berhasil dicabut. Harga akun kembali normal.`,
+        ...buildAdminResellerPayload()
+      });
+    } finally {
+      release();
+    }
+  }
+);
 app.use("/api/*", (_req, res) => {
   return res.status(404).json({
     success: false,

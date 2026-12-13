@@ -20,6 +20,7 @@ import { Language } from '../i18n/translations';
 import { EphemeralReviewForm } from './EphemeralReviewForm';
 import { localizeProduct, translateCategoryLabel } from '../i18n/productTranslations';
 import { Reveal } from './ui/Reveal';
+import { calculateResellerPriceIdr, isApprovedResellerAccount } from '../utils/resellerPricing';
 
 interface ProductDetailPageProps {
   product: Product;
@@ -38,9 +39,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   onBackToCatalog,
   onAddToCart,
   onBuyNow,
+  currentUser,
   isFlashSaleActive = false,
 }) => {
   const { language, t } = useLanguage();
+  const isApprovedReseller = isApprovedResellerAccount(currentUser);
   const pick = <T,>(map: Record<Language, T>): T => map[language] ?? map.id;
 
   const [activeTab, setActiveTab] = useState<'description' | 'reviews' | 'info'>('reviews');
@@ -129,7 +132,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const isSoldOut = false;
   const isFlashSaleEligible = !isSoldOut && isFlashSaleActive && product.category !== 'PRODUK AKUN';
 
-  const effectivePriceIdr =
+  const normalEffectivePriceIdr =
     product.flashSalePriceUsd && !activeTier
       ? convertUsdToIdr(product.flashSalePriceUsd)
       : isFlashSaleEligible &&
@@ -139,13 +142,17 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       ? Math.round(activePriceIdr * 0.2)
       : activePriceIdr;
 
-  const rawOriginalPriceIdr =
-    product.originalPriceIdr ||
-    (isFlashSaleEligible && !activeTier
-      ? product.originalPriceUsd
-        ? convertUsdToIdr(product.originalPriceUsd)
-        : activePriceIdr
-      : 0);
+  const resellerPricing = calculateResellerPriceIdr(normalEffectivePriceIdr, isApprovedReseller);
+  const effectivePriceIdr = resellerPricing.finalPriceIdr;
+
+  const rawOriginalPriceIdr = resellerPricing.isResellerDiscountApplied
+    ? normalEffectivePriceIdr
+    : product.originalPriceIdr ||
+      (isFlashSaleEligible && !activeTier
+        ? product.originalPriceUsd
+          ? convertUsdToIdr(product.originalPriceUsd)
+          : activePriceIdr
+        : 0);
 
   const displayPrice = formatPriceByLanguage(effectivePriceIdr, language);
   const originalDisplayPrice =
@@ -153,13 +160,14 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       ? formatPriceByLanguage(rawOriginalPriceIdr, language)
       : null;
 
-  const discountPercent =
-    product.discountPercent ||
-    (rawOriginalPriceIdr > effectivePriceIdr
-      ? Math.round(((rawOriginalPriceIdr - effectivePriceIdr) / rawOriginalPriceIdr) * 100)
-      : isFlashSaleEligible
-      ? 80
-      : 0);
+  const discountPercent = resellerPricing.isResellerDiscountApplied
+    ? 20
+    : product.discountPercent ||
+      (rawOriginalPriceIdr > effectivePriceIdr
+        ? Math.round(((rawOriginalPriceIdr - effectivePriceIdr) / rawOriginalPriceIdr) * 100)
+        : isFlashSaleEligible
+        ? 80
+        : 0);
 
   const handleAddToCartClick = () => {
     if (isSoldOut) return;
@@ -287,14 +295,21 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 </div>
 
                 {/* Price Row */}
-                <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
+                <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-2">
                   <span className="text-3xl sm:text-5xl font-black text-[#DC2626] font-mono tracking-tight">
                     {displayPrice}
                   </span>
 
-                  {discountPercent > 0 && originalDisplayPrice && (
-                    <span className="text-base sm:text-xl text-neutral-400 line-through font-mono font-bold">
-                      {originalDisplayPrice}
+                  {(resellerPricing.isResellerDiscountApplied || discountPercent > 0) &&
+                    originalDisplayPrice && (
+                      <span className="text-base sm:text-xl text-neutral-400 line-through font-mono font-bold">
+                        {originalDisplayPrice}
+                      </span>
+                    )}
+
+                  {resellerPricing.isResellerDiscountApplied && (
+                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-emerald-600 text-white border-2 border-black shadow-[2px_2px_0px_#000] text-xs font-black tracking-wide">
+                      Reseller -20%
                     </span>
                   )}
                 </div>
@@ -313,6 +328,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                       {product.tiers.map((tier, idx) => {
                         const isSelected = selectedTierIndex === idx;
+                        const tierPricing = calculateResellerPriceIdr(tier.price, isApprovedReseller);
                         return (
                           <button
                             key={idx}
@@ -325,11 +341,23 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                             }`}
                           >
                             <span className="block text-xs font-black truncate">{tier.label}</span>
-                            <span className="block text-xs font-black text-[#DC2626] font-mono mt-0.5">
-                              {formatPriceByLanguage(tier.price, language)}
-                            </span>
+                            <div className="flex flex-wrap items-baseline gap-1.5 mt-0.5">
+                              <span className="text-xs font-black text-[#DC2626] font-mono">
+                                {formatPriceByLanguage(tierPricing.finalPriceIdr, language)}
+                              </span>
+                              {tierPricing.isResellerDiscountApplied && (
+                                <span className="text-[10px] text-neutral-400 line-through font-mono">
+                                  {formatPriceByLanguage(tier.price, language)}
+                                </span>
+                              )}
+                            </div>
+                            {tierPricing.isResellerDiscountApplied && (
+                              <span className="inline-block text-[9px] font-black text-white bg-emerald-600 px-1.5 py-0.5 rounded mt-1">
+                                Reseller -20%
+                              </span>
+                            )}
                             {tier.note && (
-                              <span className="inline-block text-[9px] font-black text-[#991B1B] bg-red-100 px-1.5 py-0.5 rounded border border-red-300 mt-1">
+                              <span className="inline-block text-[9px] font-black text-[#991B1B] bg-red-100 px-1.5 py-0.5 rounded border border-red-300 mt-1 ml-1">
                                 {tier.note}
                               </span>
                             )}

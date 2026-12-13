@@ -135,8 +135,13 @@ export interface CartItem {
   isFlashSale: boolean;
   finalPriceUsd: number;
   finalPriceIdr?: number;
+  originalUnitIdr?: number;
+  resellerDiscountApplied?: boolean;
+  resellerDiscountPercent?: number;
   selectedTier?: ProductTier;
 }
+
+export type UserRole = 'customer' | 'reseller';
 
 export interface User {
   id: string;
@@ -145,6 +150,31 @@ export interface User {
   phone?: string;
   avatar: string;
   isVerifiedBuyer: boolean;
+  role?: UserRole;
+  is_reseller_approved?: boolean;
+  reseller_approved_at?: string;
+}
+
+export type ResellerApplicationStatus = 'pending' | 'approved' | 'rejected';
+
+export interface ResellerApplication {
+  id: string;
+  ticket_code: string;
+  user_id: string;
+  nama: string;
+  email: string;
+  nama_bank_ewallet: string;
+  nama_rekening: string;
+  alamat_usdt_bep20?: string;
+  url_sosmed: string;
+  status: ResellerApplicationStatus;
+  admin_note?: string;
+  reviewed_by?: string;
+  reviewed_at?: string;
+  revoked_at?: string;
+  created_at: string;
+  user_is_reseller_approved?: boolean;
+  user_role?: UserRole;
 }
 
 export type OrderStatus =
@@ -209,7 +239,7 @@ export interface AdminAuditLog {
   id: string;
   orderId: string;
   orderNumber: string;
-  action: 'APPROVE' | 'REJECT' | 'LOGIN' | 'STATUS_UPDATE' | 'DELETE' | 'PURGE';
+  action: 'APPROVE' | 'REJECT' | 'LOGIN' | 'STATUS_UPDATE' | 'DELETE' | 'PURGE' | 'RESELLER_APPROVE' | 'RESELLER_REJECT' | 'RESELLER_REVOKE';
   adminId: string;
   adminUsername: string;
   reason?: string;
@@ -292,6 +322,9 @@ export interface Order {
   credentials?: DigitalCredential[];
   customerCode?: string;
   customerAccessToken?: string;
+  resellerApplied?: boolean;
+  resellerDiscountTotalIdr?: number;
+  resellerUserId?: string;
   deletedAt?: string;
   deletedByAdminName?: string;
 }

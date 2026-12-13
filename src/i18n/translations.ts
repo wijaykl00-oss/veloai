@@ -121,6 +121,12 @@ export const translations: Translations = {
     zh: '关于我们',
     ms: 'Tentang Kami',
   },
+  'nav.reseller': {
+    id: 'Reseller',
+    en: 'Reseller',
+    zh: '分销商',
+    ms: 'Reseller',
+  },
   'nav.cart': {
     id: 'Keranjang',
     en: 'Cart',

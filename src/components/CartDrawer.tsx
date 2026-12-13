@@ -15,6 +15,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import { localizeProduct } from '../i18n/productTranslations';
 import { Language } from '../i18n/translations';
+import { calculateResellerPriceIdr } from '../utils/resellerPricing';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -24,6 +25,7 @@ interface CartDrawerProps {
   onRemoveItem: (productId: string) => void;
   onProceedToCheckout: () => void;
   currencyMode: 'USD' | 'IDR';
+  isApprovedReseller?: boolean;
 }
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({
@@ -34,6 +36,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   onRemoveItem,
   onProceedToCheckout,
   currencyMode,
+  isApprovedReseller = false,
 }) => {
   const { language, t } = useLanguage();
   const { rate: currentExchangeRate, rates } = useExchangeRate();
@@ -78,18 +81,23 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   if (!isOpen || typeof document === 'undefined') return null;
 
+  let normalSubtotalIdr = 0;
+  let resellerSavingsIdr = 0;
   const totalIdr = items.reduce((sum, item) => {
     const catalogProduct =
       FLASH_SALE_PRODUCTS.find((p) => p.id === item.product.id) ||
       ALL_PRODUCTS.find((p) => p.id === item.product.id) ||
       item.product;
-    const baseIdr =
+    const normalUnitIdr =
       item.product.selectedTier?.price ??
       item.finalPriceIdr ??
       catalogProduct.priceIdr ??
       item.product.priceIdr ??
       convertUsdToIdr(item.finalPriceUsd);
-    return sum + baseIdr * item.quantity;
+    const pricing = calculateResellerPriceIdr(normalUnitIdr, isApprovedReseller);
+    normalSubtotalIdr += normalUnitIdr * item.quantity;
+    resellerSavingsIdr += pricing.discountAmountIdr * item.quantity;
+    return sum + pricing.finalPriceIdr * item.quantity;
   }, 0);
   const totalUsd = convertIdrToUsd(totalIdr);
 
@@ -152,14 +160,21 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   ALL_PRODUCTS.find((p) => p.id === item.product.id) ||
                   item.product;
                 const localizedProduct = localizeProduct(catalogProduct, language);
-                const itemBaseIdr =
+                const itemNormalUnitIdr =
                   item.product.selectedTier?.price ??
                   item.finalPriceIdr ??
                   catalogProduct.priceIdr ??
                   item.product.priceIdr ??
                   convertUsdToIdr(item.finalPriceUsd);
-                const itemUnitFormatted = formatPriceByLanguage(itemBaseIdr, language);
-                const itemTotalFormatted = formatPriceByLanguage(itemBaseIdr * item.quantity, language);
+                const itemPricing = calculateResellerPriceIdr(itemNormalUnitIdr, isApprovedReseller);
+                const itemUnitFormatted = formatPriceByLanguage(itemPricing.finalPriceIdr, language);
+                const itemTotalFormatted = formatPriceByLanguage(
+                  itemPricing.finalPriceIdr * item.quantity,
+                  language
+                );
+                const itemNormalTotalFormatted = itemPricing.isResellerDiscountApplied
+                  ? formatPriceByLanguage(itemNormalUnitIdr * item.quantity, language)
+                  : null;
 
                 const itemKey = item.product.selectedTier
                   ? `${item.product.id}-${item.product.selectedTier.label}`
@@ -173,15 +188,19 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <BrandLogo brand={item.product.brand} size="sm" />
 
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <h4 className="text-xs font-black text-[#090D16] uppercase truncate font-display">
                           {localizedProduct.name}
                         </h4>
-                        {item.isFlashSale && (
+                        {itemPricing.isResellerDiscountApplied ? (
+                          <span className="text-[9px] font-black bg-emerald-600 text-white px-1.5 py-0.5 rounded-md border border-[#090D16]">
+                            Reseller -20%
+                          </span>
+                        ) : item.isFlashSale ? (
                           <span className="text-[9px] font-black bg-[#DC2626] text-white px-1.5 py-0.5 rounded-md border border-[#7f1d1d]">
                             -80%
                           </span>
-                        )}
+                        ) : null}
                       </div>
 
                       <span className="text-[10px] font-semibold text-neutral-500 block">
@@ -190,9 +209,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
                       <div className="flex items-center justify-between mt-2">
                         <div>
-                          <span className="text-xs font-black text-[#DC2626]">
-                            {itemTotalFormatted}
-                          </span>
+                          <div className="flex items-baseline gap-1.5 flex-wrap">
+                            <span className="text-xs font-black text-[#DC2626]">
+                              {itemTotalFormatted}
+                            </span>
+                            {itemNormalTotalFormatted && (
+                              <span className="text-[10px] text-neutral-400 line-through font-mono">
+                                {itemNormalTotalFormatted}
+                              </span>
+                            )}
+                          </div>
                           {item.quantity > 1 && (
                             <span className="text-[10px] text-neutral-400 block font-space">
                               ({itemUnitFormatted} / item)
@@ -251,8 +277,21 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       ms: 'Jumlah Kecil (MYR):',
                     }[language] || 'Subtotal:'}
                   </span>
-                  <span className="font-black text-[#090D16]">{formatPriceByLanguage(totalIdr, language)}</span>
+                  <span className="font-black text-[#090D16]">
+                    {formatPriceByLanguage(
+                      resellerSavingsIdr > 0 ? normalSubtotalIdr : totalIdr,
+                      language
+                    )}
+                  </span>
                 </div>
+                {resellerSavingsIdr > 0 && (
+                  <div className="flex justify-between text-emerald-700 font-bold">
+                    <span>Diskon Reseller (-20%):</span>
+                    <span className="font-mono">
+                      -{formatPriceByLanguage(resellerSavingsIdr, language)}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between items-baseline text-[#090D16] pt-2 border-t-2 border-[#090D16]">
                   <div>
                     <span className="text-sm font-black block font-space">

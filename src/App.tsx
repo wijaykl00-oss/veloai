@@ -35,12 +35,20 @@ import { PageTransition } from './components/ui/PageTransition';
 import { useLanguage } from './context/LanguageContext';
 import { BlackoutDefense } from './security/BlackoutDefense';
 import { AntiAiWatermark } from './security/AntiAiWatermark';
+import {
+  fetchCurrentCustomerSession,
+  logoutCustomerSession,
+} from './services/authService';
+import { isApprovedResellerAccount } from './utils/resellerPricing';
 
 const MenuView = lazy(() => import('./components/MenuView').then((m) => ({ default: m.MenuView })));
 const ProdukAkunView = lazy(() =>
   import('./components/ProdukAkunView').then((m) => ({ default: m.ProdukAkunView }))
 );
 const AboutView = lazy(() => import('./components/AboutView').then((m) => ({ default: m.AboutView })));
+const ResellerPage = lazy(() =>
+  import('./components/ResellerPage').then((m) => ({ default: m.ResellerPage }))
+);
 const ProductDetailPage = lazy(() =>
   import('./components/ProductDetailPage').then((m) => ({ default: m.ProductDetailPage }))
 );
@@ -81,7 +89,12 @@ function StorefrontApp() {
     CUSTOMER_FAVORITE_PRODUCTS
   );
 
-  const [activeTab, setActiveTab] = useState<'HOME' | 'PRODUK AKUN' | 'MENU' | 'FLASH SALE' | 'ABOUT'>('HOME');
+  const [activeTab, setActiveTab] = useState<'HOME' | 'PRODUK AKUN' | 'MENU' | 'FLASH SALE' | 'RESELLER' | 'ABOUT'>(() => {
+    if (typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '') === '/reseller') {
+      return 'RESELLER';
+    }
+    return 'HOME';
+  });
   const [cartItems, setCartItems] = useState<CartItem[]>(() => {
     const saved = localStorage.getItem('aistore_cart');
     if (saved) {
@@ -180,15 +193,28 @@ function StorefrontApp() {
     }
   }, []);
 
+  const refreshCustomerSession = useCallback(async () => {
+    const serverUser = await fetchCurrentCustomerSession();
+    setCurrentUser(serverUser);
+  }, []);
+
+  const handleLogout = useCallback(async () => {
+    await logoutCustomerSession();
+    setCurrentUser(null);
+    clearPendingCheckoutDraft();
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
     fetchLiveProducts(controller.signal);
     refreshCustomerNotifications();
+    refreshCustomerSession();
 
     const handleRefreshOnFocus = () => {
       if (document.visibilityState === 'visible') {
         fetchLiveProducts();
         refreshCustomerNotifications();
+        refreshCustomerSession();
       }
     };
     const notifTimer = window.setInterval(() => {
@@ -204,7 +230,7 @@ function StorefrontApp() {
       window.removeEventListener('focus', handleRefreshOnFocus);
       document.removeEventListener('visibilitychange', handleRefreshOnFocus);
     };
-  }, [fetchLiveProducts, refreshCustomerNotifications]);
+  }, [fetchLiveProducts, refreshCustomerNotifications, refreshCustomerSession]);
 
   // Record unique storefront visitor click persistently for Admin Dashboard counter
   useEffect(() => {
@@ -252,6 +278,7 @@ function StorefrontApp() {
       void import('./components/CheckoutPage');
       void import('./components/MenuView');
       void import('./components/AboutView');
+      void import('./components/ResellerPage');
     }, 600);
     return () => window.clearTimeout(preloadTimer);
   }, []);
@@ -348,9 +375,31 @@ function StorefrontApp() {
     }
   }, []);
 
+  const navigateTab = useCallback(
+    (tab: 'HOME' | 'PRODUK AKUN' | 'MENU' | 'FLASH SALE' | 'RESELLER' | 'ABOUT') => {
+      closeProductDetail();
+      setActiveTab(tab);
+      if (typeof window !== 'undefined') {
+        const cleanPath = window.location.pathname.replace(/\/+$/, '') || '/';
+        if (tab === 'RESELLER' && cleanPath !== '/reseller') {
+          window.history.pushState({ tab: 'RESELLER' }, '', '/reseller');
+        } else if (tab !== 'RESELLER' && cleanPath === '/reseller') {
+          window.history.pushState({ tab }, '', '/');
+        }
+      }
+    },
+    [closeProductDetail]
+  );
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handlePopState = () => {
+      const cleanPath = window.location.pathname.replace(/\/+$/, '') || '/';
+      if (cleanPath === '/reseller') {
+        setSelectedQuickViewProduct(null);
+        setActiveTab('RESELLER');
+        return;
+      }
       const match = window.location.pathname.match(/^\/product\/([^/]+)\/?$/);
       if (match) {
         const slug = decodeURIComponent(match[1]);
@@ -363,6 +412,7 @@ function StorefrontApp() {
         setSelectedQuickViewProduct(found);
       } else {
         setSelectedQuickViewProduct(null);
+        setActiveTab((prev) => (prev === 'RESELLER' ? 'HOME' : prev));
       }
     };
     window.addEventListener('popstate', handlePopState);
@@ -523,6 +573,7 @@ function StorefrontApp() {
     () => customerFavoriteProducts.filter((p) => p.isActive !== false),
     [customerFavoriteProducts]
   );
+  const isApprovedReseller = isApprovedResellerAccount(currentUser);
 
   return (
     <>
@@ -571,15 +622,12 @@ function StorefrontApp() {
       {/* Persistent Storefront Header (never flickers on tab switches or product detail transitions) */}
       <Header
         activeTab={activeTab}
-        onSelectTab={(tab) => {
-          closeProductDetail();
-          setActiveTab(tab);
-        }}
+        onSelectTab={navigateTab}
         cartCount={totalCartCount}
         onOpenCart={() => setIsCartOpen(true)}
         currentUser={currentUser}
         onOpenAuthModal={() => setIsAuthModalOpen(true)}
-        onLogout={() => setCurrentUser(null)}
+        onLogout={handleLogout}
         searchQuery={searchQuery}
         onSearchChange={(q) => {
           setSearchQuery(q);
@@ -666,10 +714,11 @@ function StorefrontApp() {
               onBuyNow={handleBuyNow}
               onAddToCart={handleAddToCart}
               onViewAllFlashSale={() => {
-                setActiveTab('FLASH SALE');
+                navigateTab('FLASH SALE');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               currencyMode={currencyMode}
+              isApprovedReseller={isApprovedReseller}
               compactMode={true}
             />
 
@@ -712,6 +761,7 @@ function StorefrontApp() {
                         onBuyNow={handleBuyNow}
                         onAddToCart={handleAddToCart}
                         currencyMode={currencyMode}
+                        isApprovedReseller={isApprovedReseller}
                       />
                     </Reveal>
                   ))}
@@ -739,6 +789,7 @@ function StorefrontApp() {
               onBuyNow={handleBuyNow}
               onAddToCart={handleAddToCart}
               currencyMode={currencyMode}
+              isApprovedReseller={isApprovedReseller}
             />
           </Suspense>
         )}
@@ -760,6 +811,7 @@ function StorefrontApp() {
               currencyMode={currencyMode}
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
+              isApprovedReseller={isApprovedReseller}
             />
           </Suspense>
         )}
@@ -772,8 +824,30 @@ function StorefrontApp() {
             onBuyNow={handleBuyNow}
             onAddToCart={handleAddToCart}
             currencyMode={currencyMode}
+            isApprovedReseller={isApprovedReseller}
             compactMode={false}
           />
+        )}
+
+        {/* 4.5. RESELLER REGISTRATION & STATUS PAGE (/reseller) */}
+        {activeTab === 'RESELLER' && (
+          <Suspense
+            fallback={
+              <div className="min-h-[60vh] flex items-center justify-center font-space text-xs font-black uppercase text-neutral-500">
+                Memuat halaman reseller...
+              </div>
+            }
+          >
+            <ResellerPage
+              currentUser={currentUser}
+              onOpenAuthModal={() => setIsAuthModalOpen(true)}
+              onUserUpdated={(updatedUser) => setCurrentUser(updatedUser)}
+              onExploreCatalog={() => {
+                navigateTab('MENU');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          </Suspense>
         )}
 
         {/* 5. ABOUT VIEW */}
@@ -831,10 +905,7 @@ function StorefrontApp() {
               <ul className="space-y-2.5 text-xs text-white/70 font-medium">
                 <li>
                   <button
-                    onClick={() => {
-                      closeProductDetail();
-                      setActiveTab('HOME');
-                    }}
+                    onClick={() => navigateTab('HOME')}
                     className="hover:text-[#F29A45] transition-colors cursor-pointer"
                   >
                     {t('nav.home')}
@@ -853,10 +924,7 @@ function StorefrontApp() {
                 </li>
                 <li>
                   <button
-                    onClick={() => {
-                      closeProductDetail();
-                      setActiveTab('MENU');
-                    }}
+                    onClick={() => navigateTab('MENU')}
                     className="hover:text-[#F29A45] transition-colors cursor-pointer"
                   >
                     {t('nav.store')}
@@ -864,10 +932,7 @@ function StorefrontApp() {
                 </li>
                 <li>
                   <button
-                    onClick={() => {
-                      closeProductDetail();
-                      setActiveTab('FLASH SALE');
-                    }}
+                    onClick={() => navigateTab('FLASH SALE')}
                     className="hover:text-[#F29A45] transition-colors cursor-pointer"
                   >
                     {t('nav.flash_sale')}
@@ -875,9 +940,16 @@ function StorefrontApp() {
                 </li>
                 <li>
                   <button
+                    onClick={() => navigateTab('RESELLER')}
+                    className="hover:text-[#F29A45] transition-colors cursor-pointer text-emerald-400 font-semibold"
+                  >
+                    Program Reseller (-20%)
+                  </button>
+                </li>
+                <li>
+                  <button
                     onClick={() => {
-                      closeProductDetail();
-                      setActiveTab('ABOUT');
+                      navigateTab('ABOUT');
                     }}
                     className="hover:text-[#F29A45] transition-colors cursor-pointer"
                   >
@@ -965,6 +1037,7 @@ function StorefrontApp() {
               setIsCheckoutOpen(true);
             }}
             currencyMode={currencyMode}
+            isApprovedReseller={isApprovedReseller}
           />
         </Suspense>
       )}

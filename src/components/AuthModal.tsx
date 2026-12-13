@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { X, ShieldCheck, Mail, Lock, User as UserIcon, Phone, Sparkles } from 'lucide-react';
+import { X, ShieldCheck, Mail, Lock, User as UserIcon, Phone, Sparkles, AlertCircle } from 'lucide-react';
 import { User } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { ModalPortal } from './ModalPortal';
+import { loginCustomerAccount, registerCustomerAccount } from '../services/authService';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -22,12 +23,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
+    setAuthError(null);
 
     if (!isRegister) {
       try {
@@ -54,20 +57,28 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
     }
 
-    setTimeout(() => {
-      const newUser: User = {
-        id: `user-${Date.now()}`,
-        name: name.trim() || (isRegister ? 'Pelanggan Baru' : email.split('@')[0] || 'Member AI Store'),
-        email: email.trim() || 'user@aistore.id',
-        phone: phone.trim() || '081234567890',
-        avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(name || email || 'random')}`,
-        isVerifiedBuyer: true,
-      };
+    try {
+      const result = isRegister
+        ? await registerCustomerAccount({
+            name: name.trim(),
+            email: email.trim().toLowerCase(),
+            phone: phone.trim() || undefined,
+            password,
+          })
+        : await loginCustomerAccount({
+            email: email.trim().toLowerCase(),
+            password,
+          });
 
-      onLoginSuccess(newUser);
-      setIsLoading(false);
+      onLoginSuccess(result.user);
+      setPassword('');
+      setAuthError(null);
       onClose();
-    }, 600);
+    } catch (err: any) {
+      setAuthError(err?.message || 'Autentikasi gagal. Silakan periksa kembali data Anda.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -167,6 +178,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
           </div>
 
+          {authError && (
+            <div className="p-2.5 rounded-xl bg-red-50 border-2 border-[#D9252A] text-[#991B1B] text-[11px] font-bold flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#D9252A]" />
+              <span>{authError}</span>
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={isLoading}
@@ -188,7 +206,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {isRegister ? (
             <button
               type="button"
-              onClick={() => setIsRegister(false)}
+              onClick={() => {
+                setAuthError(null);
+                setIsRegister(false);
+              }}
               className="font-black text-[#D9252A] hover:underline cursor-pointer uppercase font-space"
             >
               {t('auth.have_account')}
@@ -196,7 +217,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           ) : (
             <button
               type="button"
-              onClick={() => setIsRegister(true)}
+              onClick={() => {
+                setAuthError(null);
+                setIsRegister(true);
+              }}
               className="font-black text-[#D9252A] hover:underline cursor-pointer uppercase font-space"
             >
               {t('auth.no_account')}

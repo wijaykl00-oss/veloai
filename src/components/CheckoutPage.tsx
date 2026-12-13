@@ -55,6 +55,7 @@ import { PageTransition } from './ui/PageTransition';
 import { useLanguage } from '../context/LanguageContext';
 import { Language } from '../i18n/translations';
 import { localizeProduct } from '../i18n/productTranslations';
+import { calculateResellerPriceIdr, isApprovedResellerAccount } from '../utils/resellerPricing';
 
 interface CheckoutPageProps {
   items: CartItem[];
@@ -353,15 +354,24 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
     );
   }
 
-  const baseTotalIdr = items.reduce(
-    (sum, item) =>
-      sum +
-      (item.product.selectedTier?.price ??
-        item.product.priceIdr ??
-        convertUsdToIdr(item.finalPriceUsd)) *
-      item.quantity,
-    0
-  );
+  const isApprovedReseller = isApprovedResellerAccount(currentUser);
+  let normalSubtotalIdr = 0;
+  let resellerDiscountTotalIdr = 0;
+  const baseTotalIdr = items.reduce((sum, item) => {
+    const catalogProduct =
+      FLASH_SALE_PRODUCTS.find((p) => p.id === item.product.id) ||
+      ALL_PRODUCTS.find((p) => p.id === item.product.id) ||
+      item.product;
+    const normalUnitIdr =
+      item.product.selectedTier?.price ??
+      catalogProduct.priceIdr ??
+      item.product.priceIdr ??
+      convertUsdToIdr(item.finalPriceUsd);
+    const pricing = calculateResellerPriceIdr(normalUnitIdr, isApprovedReseller);
+    normalSubtotalIdr += normalUnitIdr * item.quantity;
+    resellerDiscountTotalIdr += pricing.discountAmountIdr * item.quantity;
+    return sum + pricing.finalPriceIdr * item.quantity;
+  }, 0);
   const isUsdtSelected = paymentMethod === 'USDT_BEP20';
   const baseThousands = Math.floor(baseTotalIdr / 1000) * 1000;
   const previewFinalTotalIdr = isUsdtSelected
@@ -414,6 +424,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
         items,
         uniqueCode,
         paymentMethodCode: paymentMethod,
+        isApprovedReseller,
+        skipBackgroundSync: true,
       });
 
       const syncedOrder = await syncOrderToServer(result.order);
@@ -1279,12 +1291,16 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                         ALL_PRODUCTS.find((p) => p.id === item.product.id) ||
                         item.product;
                       const locProd = localizeProduct(catalogProduct, language);
-                      const itemBaseIdr =
+                      const itemNormalUnitIdr =
                         item.product.selectedTier?.price ??
-                        item.finalPriceIdr ??
                         catalogProduct.priceIdr ??
                         item.product.priceIdr ??
                         convertUsdToIdr(item.finalPriceUsd);
+                      const itemPricing = calculateResellerPriceIdr(
+                        itemNormalUnitIdr,
+                        isApprovedReseller
+                      );
+                      const itemBaseIdr = itemPricing.finalPriceIdr;
 
                       return (
                         <div
@@ -1299,9 +1315,16 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                               alt={locProd.name}
                             />
                             <div className="min-w-0">
-                              <h3 className="font-black text-black text-xs sm:text-sm uppercase font-display truncate">
-                                {locProd.name}
-                              </h3>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <h3 className="font-black text-black text-xs sm:text-sm uppercase font-display truncate">
+                                  {locProd.name}
+                                </h3>
+                                {itemPricing.isResellerDiscountApplied && (
+                                  <span className="text-[9px] font-black bg-emerald-600 text-white px-1.5 py-0.5 rounded-md border border-black">
+                                    Reseller -20%
+                                  </span>
+                                )}
+                              </div>
                               <span className="text-[11px] text-neutral-600 font-bold block">
                                 Qty: {item.quantity} •{' '}
                                 {item.product.selectedTier?.label || locProd.durationBadge}
@@ -1312,6 +1335,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             <span className="font-black text-[#DC2626] text-xs sm:text-sm font-mono block">
                               {formatPriceByLanguage(itemBaseIdr * item.quantity, language)}
                             </span>
+                            {itemPricing.isResellerDiscountApplied && (
+                              <span className="text-[10px] text-neutral-400 line-through block font-mono">
+                                {formatPriceByLanguage(itemNormalUnitIdr * item.quantity, language)}
+                              </span>
+                            )}
                             {item.quantity > 1 && (
                               <span className="text-[10px] text-neutral-500 block font-mono">
                                 ({formatPriceByLanguage(itemBaseIdr, language)} / item)
@@ -1336,10 +1364,29 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       </span>
                       <span className="font-black text-black font-mono">
                         {isUsdtSelected
-                          ? formatUsdt(previewTotalUsdt)
-                          : formatPriceByLanguage(baseTotalIdr, language)}
+                          ? formatUsdt(
+                              resellerDiscountTotalIdr > 0
+                                ? convertIdrToUsdt(normalSubtotalIdr)
+                                : previewTotalUsdt
+                            )
+                          : formatPriceByLanguage(
+                              resellerDiscountTotalIdr > 0 ? normalSubtotalIdr : baseTotalIdr,
+                              language
+                            )}
                       </span>
                     </div>
+
+                    {resellerDiscountTotalIdr > 0 && (
+                      <div className="flex items-center justify-between text-emerald-700 font-black">
+                        <span>Diskon Reseller (-20%):</span>
+                        <span className="font-mono">
+                          -
+                          {isUsdtSelected
+                            ? formatUsdt(convertIdrToUsdt(resellerDiscountTotalIdr))
+                            : formatPriceByLanguage(resellerDiscountTotalIdr, language)}
+                        </span>
+                      </div>
+                    )}
 
                     {isUsdtSelected ? (
                       <div className="flex items-center justify-between text-neutral-700 font-bold">

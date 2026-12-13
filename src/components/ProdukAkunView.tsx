@@ -21,6 +21,7 @@ import { convertUsdToIdr, formatPriceByLanguage } from '../data/products';
 import { useLanguage } from '../context/LanguageContext';
 import { Language } from '../i18n/translations';
 import { localizeProduct } from '../i18n/productTranslations';
+import { calculateResellerPriceIdr } from '../utils/resellerPricing';
 
 interface ProdukAkunViewProps {
   products: Product[];
@@ -28,6 +29,7 @@ interface ProdukAkunViewProps {
   onBuyNow: (product: Product) => void;
   onAddToCart: (product: Product) => void;
   currencyMode: 'USD' | 'IDR';
+  isApprovedReseller?: boolean;
 }
 
 interface SubCategoryGroup {
@@ -43,6 +45,7 @@ export const ProdukAkunView: React.FC<ProdukAkunViewProps> = React.memo(({
   onBuyNow,
   onAddToCart,
   currencyMode,
+  isApprovedReseller = false,
 }) => {
   const { language, t } = useLanguage();
   const pick = <T,>(map: Record<Language, T>): T => map[language] ?? map.id;
@@ -256,7 +259,11 @@ export const ProdukAkunView: React.FC<ProdukAkunViewProps> = React.memo(({
                   {group.items.map((product, idx) => {
                     const isSoldOut = false;
                     const baseIdr = product.priceIdr || convertUsdToIdr(product.priceUsd);
-                    const displayPrice = formatPriceByLanguage(baseIdr, language);
+                    const resellerPricing = calculateResellerPriceIdr(baseIdr, isApprovedReseller);
+                    const displayPrice = formatPriceByLanguage(resellerPricing.finalPriceIdr, language);
+                    const normalDisplayPrice = resellerPricing.isResellerDiscountApplied
+                      ? formatPriceByLanguage(baseIdr, language)
+                      : null;
 
                     const soldOutLabel = {
                       id: 'SOLD OUT',
@@ -331,7 +338,7 @@ export const ProdukAkunView: React.FC<ProdukAkunViewProps> = React.memo(({
                               e.stopPropagation();
                               onQuickView(product);
                             }}
-                            className="mt-2.5 flex flex-wrap items-baseline gap-x-2 cursor-pointer"
+                            className="mt-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 cursor-pointer"
                           >
                             <span
                               className={`text-lg sm:text-xl font-extrabold tracking-tight font-space ${
@@ -340,6 +347,16 @@ export const ProdukAkunView: React.FC<ProdukAkunViewProps> = React.memo(({
                             >
                               {displayPrice}
                             </span>
+                            {normalDisplayPrice && (
+                              <span className="text-xs text-[#737987]/80 line-through font-space">
+                                {normalDisplayPrice}
+                              </span>
+                            )}
+                            {resellerPricing.isResellerDiscountApplied && (
+                              <span className="bg-emerald-600 text-white border border-[#171C2B] text-[10px] font-extrabold px-2 py-0.5 rounded-full font-space">
+                                Reseller -20%
+                              </span>
+                            )}
                           </div>
 
                           {/* Minimal Purchase Alert Box */}

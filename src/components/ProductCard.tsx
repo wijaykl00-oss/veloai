@@ -6,6 +6,7 @@ import { convertUsdToIdr, formatIdr, formatUsd } from '../data/products';
 import { useLanguage } from '../context/LanguageContext';
 import { localizeProduct } from '../i18n/productTranslations';
 import { formatPriceByLanguage } from '../services/currencyService';
+import { calculateResellerPriceIdr } from '../utils/resellerPricing';
 
 interface ProductCardProps {
   product: Product;
@@ -14,6 +15,7 @@ interface ProductCardProps {
   onBuyNow: (product: Product) => void;
   onAddToCart: (product: Product) => void;
   currencyMode?: 'USD' | 'IDR';
+  isApprovedReseller?: boolean;
 }
 
 export const ProductCard: React.FC<ProductCardProps> = React.memo(({
@@ -23,6 +25,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   onBuyNow,
   onAddToCart,
   currencyMode = 'USD',
+  isApprovedReseller = false,
 }) => {
   const { language, t } = useLanguage();
   const localized = localizeProduct(product, language);
@@ -30,14 +33,18 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   const isSoldOut = false;
   const isFlashSaleEligible = !isSoldOut && (isFlashSaleActive || product.inFlashSaleBatch === 1);
 
-  // IDR Base Price
+  // IDR Base Price (compute reseller 20% discount in IDR first before currency conversion)
   const baseIdr = product.priceIdr || convertUsdToIdr(product.priceUsd);
   const originalIdr = product.originalPriceIdr || (product.originalPriceUsd ? convertUsdToIdr(product.originalPriceUsd) : 0);
+  const resellerPricing = calculateResellerPriceIdr(baseIdr, isApprovedReseller);
+  const effectiveIdr = resellerPricing.finalPriceIdr;
 
   // Dynamic price display based on active language (Single Source of Truth)
-  const displayPrice = formatPriceByLanguage(baseIdr, language);
+  const displayPrice = formatPriceByLanguage(effectiveIdr, language);
 
-  const originalDisplayPrice = originalIdr > baseIdr
+  const originalDisplayPrice = resellerPricing.isResellerDiscountApplied
+    ? formatPriceByLanguage(baseIdr, language)
+    : originalIdr > baseIdr
     ? formatPriceByLanguage(originalIdr, language)
     : null;
 
@@ -79,6 +86,10 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
             {isSoldOut ? (
               <span className="bg-[#111827] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider font-space">
                 {soldOutLabel}
+              </span>
+            ) : resellerPricing.isResellerDiscountApplied ? (
+              <span className="bg-emerald-600 text-white border border-[#171C2B] text-[10px] font-extrabold px-2.5 py-0.5 rounded-full tracking-tight font-space">
+                Reseller -20%
               </span>
             ) : hasDiscount && discountLabel ? (
               <span className="bg-[#DC4545] text-white border border-[#171C2B] text-[11px] font-extrabold px-2.5 py-0.5 rounded-full tracking-tight font-space">
@@ -156,7 +167,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
             {product.priceUnit || '/bln'}
           </span>
 
-          {hasDiscount && originalDisplayPrice && (
+          {(resellerPricing.isResellerDiscountApplied || hasDiscount) && originalDisplayPrice && (
             <span className="text-xs text-[#737987]/75 line-through font-space">
               {originalDisplayPrice}
             </span>

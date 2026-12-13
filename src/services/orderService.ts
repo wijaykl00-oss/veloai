@@ -10,6 +10,8 @@ import {
 import { findCatalogProduct, convertUsdToIdr, convertIdrToUsd, getFlashSaleCycleInfo } from '../data/products';
 import { getActiveExchangeRate, convertIdrToUsdt } from './currencyService';
 import { generateDynamicQRIS } from './qrisEngine';
+import { calculateResellerPriceIdr } from '../utils/resellerPricing';
+import { getUserAuthHeaders } from './authService';
 
 const STORAGE_KEY_ORDERS = 'buybits_orders_v1';
 const STORAGE_KEY_CHECKOUT_DRAFT = 'buybits_active_checkout_v1';
@@ -141,6 +143,8 @@ export function createCheckoutOrder(params: {
   uniqueCode?: number;
   paymentMethodCode?: PaymentMethodCode;
   customerCode?: string;
+  isApprovedReseller?: boolean;
+  skipBackgroundSync?: boolean;
 }): { order: Order; qrisPayload: string; finalTotalIdr: number; totalUsdt?: number } {
   const {
     customerName,
@@ -150,11 +154,15 @@ export function createCheckoutOrder(params: {
     uniqueCode: customUniqueCode,
     paymentMethodCode = 'QRIS',
     customerCode,
+    isApprovedReseller = false,
+    skipBackgroundSync = false,
   } = params;
 
   // Calculate prices strictly from catalog with IDR as single source of truth
   const cycle = getFlashSaleCycleInfo();
   let baseTotalIdr = 0;
+  let resellerDiscountTotalIdr = 0;
+  let anyResellerApplied = false;
   const validatedItems: CartItem[] = [];
 
   for (const item of items) {
@@ -162,8 +170,15 @@ export function createCheckoutOrder(params: {
     const isFlashSale = prod.inFlashSaleBatch === cycle.currentBatch;
     const activeTier = item.product.selectedTier || item.selectedTier;
     const tierPrice = activeTier?.price;
-    const finalPriceIdr = tierPrice ?? prod.priceIdr ?? convertUsdToIdr(item.finalPriceUsd);
+    const normalPriceIdr = tierPrice ?? prod.priceIdr ?? convertUsdToIdr(item.finalPriceUsd);
+    const pricing = calculateResellerPriceIdr(normalPriceIdr, isApprovedReseller);
+    const finalPriceIdr = pricing.finalPriceIdr;
     const finalPriceUsd = convertIdrToUsd(finalPriceIdr);
+
+    if (pricing.isResellerDiscountApplied) {
+      anyResellerApplied = true;
+      resellerDiscountTotalIdr += pricing.discountAmountIdr * item.quantity;
+    }
 
     baseTotalIdr += finalPriceIdr * item.quantity;
     validatedItems.push({
@@ -172,6 +187,9 @@ export function createCheckoutOrder(params: {
       isFlashSale,
       finalPriceUsd,
       finalPriceIdr,
+      originalUnitIdr: normalPriceIdr,
+      resellerDiscountApplied: pricing.isResellerDiscountApplied,
+      resellerDiscountPercent: pricing.discountPercent,
       selectedTier: activeTier,
     });
   }
@@ -220,6 +238,8 @@ export function createCheckoutOrder(params: {
     customerEmail: customerEmail.trim().toLowerCase(),
     customerWhatsApp: customerWhatsApp?.trim(),
     customerCode: customerCode?.trim() || undefined,
+    resellerApplied: anyResellerApplied,
+    resellerDiscountTotalIdr: anyResellerApplied ? resellerDiscountTotalIdr : 0,
     items: validatedItems,
     totalUsd: calculatedTotalUsd,
     totalIdr: baseTotalIdr,
@@ -241,8 +261,10 @@ export function createCheckoutOrder(params: {
   existing.unshift(newOrder);
   saveStoredOrders(existing);
 
-  // Sync to server immediately and persist returned customerAccessToken if available
-  void syncOrderToServer(newOrder).catch(() => {});
+  // Sync to server immediately unless caller awaits syncOrderToServer explicitly
+  if (!skipBackgroundSync) {
+    void syncOrderToServer(newOrder).catch(() => {});
+  }
 
   return { order: newOrder, qrisPayload, finalTotalIdr, totalUsdt };
 }
@@ -251,7 +273,11 @@ export async function syncOrderToServer(order: Order): Promise<Order> {
   try {
     const res = await fetch('/api/orders/checkout', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...getUserAuthHeaders(),
+      },
+      credentials: 'include',
       body: JSON.stringify({
         orderId: order.id,
         orderNumber: order.orderNumber,
@@ -523,8 +549,10 @@ export async function submitPaymentProof(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        ...getUserAuthHeaders(),
         ...(order?.customerAccessToken ? { 'X-Order-Token': order.customerAccessToken } : {}),
       },
+      credentials: 'include',
       body: JSON.stringify({
         orderId: idToPost,
         customerEmail: order?.customerEmail,
@@ -547,7 +575,11 @@ export async function submitPaymentProof(
     if (response.status === 404 && order) {
       const syncRes = await fetch('/api/orders/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...getUserAuthHeaders(),
+        },
+        credentials: 'include',
         body: JSON.stringify({
           orderId: order.id,
           orderNumber: order.orderNumber,

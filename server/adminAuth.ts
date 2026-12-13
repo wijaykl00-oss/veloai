@@ -200,3 +200,131 @@ export function verifyCustomerOrderAccessToken(
   const b = Buffer.from(expectedToken, 'utf-8');
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+
+// ==========================================
+// CUSTOMER / RESELLER SESSION AUTH (HMAC-SHA256)
+// ==========================================
+
+export const CUSTOMER_COOKIE_NAME = 'buybits_user_token';
+const CUSTOMER_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+export interface CustomerTokenPayload {
+  sub: string; // userId
+  email: string;
+  typ: 'CUSTOMER';
+  iat: number;
+  exp: number;
+}
+
+export function createCustomerSessionToken(user: { id: string; email: string }): string {
+  const now = Date.now();
+  const payload: CustomerTokenPayload = {
+    sub: user.id,
+    email: user.email.trim().toLowerCase(),
+    typ: 'CUSTOMER',
+    iat: now,
+    exp: now + CUSTOMER_TOKEN_TTL_MS,
+  };
+  const encodedPayload = Buffer.from(JSON.stringify(payload), 'utf-8').toString('base64url');
+  const signature = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(`customer-session:${encodedPayload}`)
+    .digest('base64url');
+  return `${encodedPayload}.${signature}`;
+}
+
+export function verifyCustomerSessionToken(
+  token: string | undefined | null
+): CustomerTokenPayload | null {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+
+  const [encodedPayload, providedSig] = parts;
+  if (!encodedPayload || !providedSig) return null;
+
+  const expectedSig = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(`customer-session:${encodedPayload}`)
+    .digest('base64url');
+
+  const a = Buffer.from(providedSig, 'utf-8');
+  const b = Buffer.from(expectedSig, 'utf-8');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return null;
+  }
+
+  try {
+    const payload = JSON.parse(
+      Buffer.from(encodedPayload, 'base64url').toString('utf-8')
+    ) as CustomerTokenPayload;
+
+    if (
+      !payload ||
+      payload.typ !== 'CUSTOMER' ||
+      !payload.sub ||
+      !payload.email ||
+      typeof payload.exp !== 'number' ||
+      Date.now() > payload.exp
+    ) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+export function extractCustomerTokenFromRequest(req: express.Request): string | null {
+  const customHeader = req.headers['x-user-token'];
+  if (typeof customHeader === 'string' && customHeader.trim()) {
+    return customHeader.trim();
+  }
+
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const bearer = authHeader.slice(7).trim();
+    // Only use Bearer if it is a valid customer token (do not confuse with admin token)
+    if (verifyCustomerSessionToken(bearer)) {
+      return bearer;
+    }
+  }
+
+  const cookieHeader = req.headers.cookie;
+  if (cookieHeader) {
+    const cookies = cookieHeader.split(';');
+    for (const c of cookies) {
+      const eqIdx = c.indexOf('=');
+      if (eqIdx === -1) continue;
+      const key = c.slice(0, eqIdx).trim();
+      const val = c.slice(eqIdx + 1).trim();
+      if (key === CUSTOMER_COOKIE_NAME) {
+        return decodeURIComponent(val);
+      }
+    }
+  }
+  return null;
+}
+
+export interface AuthenticatedCustomerRequest extends express.Request {
+  customerSession?: CustomerTokenPayload;
+}
+
+export function requireCustomerAuth(
+  req: AuthenticatedCustomerRequest,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  const token = extractCustomerTokenFromRequest(req);
+  const payload = verifyCustomerSessionToken(token);
+
+  if (!payload) {
+    return res.status(401).json({
+      success: false,
+      error: 'Silakan login terlebih dahulu untuk mengakses fitur ini.',
+    });
+  }
+
+  req.customerSession = payload;
+  next();
+}

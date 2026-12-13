@@ -14,6 +14,7 @@ interface FlashSaleSectionProps {
   onAddToCart: (product: Product) => void;
   onViewAllFlashSale?: () => void;
   currencyMode: 'USD' | 'IDR';
+  isApprovedReseller?: boolean;
   /**
    * compactMode=true  → homepage: hanya tampilkan max 6 produk berdasarkan rotasi 6 jam
    * compactMode=false → menu Flash Sale: tampilkan seluruh produk tanpa batasan
@@ -100,6 +101,7 @@ export const FlashSaleSection: React.FC<FlashSaleSectionProps> = React.memo(({
   onBuyNow,
   onAddToCart,
   currencyMode,
+  isApprovedReseller = false,
   compactMode = false,
 }) => {
   const { language, t } = useLanguage();
@@ -230,6 +232,7 @@ export const FlashSaleSection: React.FC<FlashSaleSectionProps> = React.memo(({
                 onBuyNow={onBuyNow}
                 onAddToCart={onAddToCart}
                 currencyMode={currencyMode}
+                isApprovedReseller={isApprovedReseller}
               />
             </Reveal>
           ))}

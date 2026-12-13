@@ -8,6 +8,8 @@ import {
   ProductOverride,
   AdminAuditLog,
   CustomerNotification,
+  ResellerApplication,
+  UserRole,
 } from '../src/types.js';
 import {
   ALL_PRODUCTS,
@@ -37,6 +39,22 @@ const DB_FILE = path.join(DATA_DIR, 'db.json');
 export const LEGACY_COMPROMISED_DEFAULT_HASH =
   'scrypt$e02fcebf1467a7fd6ee847e0be76afe6$6d1718c023e20c88fa16e2bf797778037296dfb82b28227c45337d59a74e09e6d1d4d8e5df6e416a8b6d6716058e72b50ce69f9f951c0ccc730a3fd806d9d3ff';
 
+export interface CustomerAccountRecord {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  avatar: string;
+  passwordHash: string;
+  isVerifiedBuyer: boolean;
+  role: UserRole;
+  is_reseller_approved: boolean;
+  reseller_approved_at?: string;
+  reseller_revoked_at?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface DatabaseSchema {
   orders: Order[];
   inventory: InventoryItem[];
@@ -46,6 +64,8 @@ export interface DatabaseSchema {
     receivedAt: string;
     amount: number;
   }[];
+  users?: CustomerAccountRecord[];
+  reseller_applications?: ResellerApplication[];
   admins?: AdminAccountRecord[];
   adminAuditLogs?: AdminAuditLog[];
   productOverrides?: Record<string, ProductOverride>;
@@ -190,6 +210,12 @@ export class Database {
         if (!this.data.adminAuditLogs) {
           this.data.adminAuditLogs = [];
         }
+        if (!Array.isArray(this.data.users)) {
+          this.data.users = [];
+        }
+        if (!Array.isArray(this.data.reseller_applications)) {
+          this.data.reseller_applications = [];
+        }
         // Fitur Edit Produk sudah dinonaktifkan permanen: bersihkan productOverrides agar tidak ada sisa data manipulasi
         if (this.data.productOverrides && Object.keys(this.data.productOverrides).length > 0) {
           this.data.productOverrides = {};
@@ -208,6 +234,8 @@ export class Database {
           orders: [],
           inventory: generateInitialInventory(),
           processedWebhooks: [],
+          users: [],
+          reseller_applications: [],
           admins: this.createInitialAdmins(),
           adminAuditLogs: [],
           productOverrides: {},
@@ -223,6 +251,8 @@ export class Database {
         orders: [],
         inventory: generateInitialInventory(),
         processedWebhooks: [],
+        users: [],
+        reseller_applications: [],
         admins: this.createInitialAdmins(),
         adminAuditLogs: [],
         productOverrides: {},
@@ -398,6 +428,10 @@ export class Database {
             : generateInitialInventory(),
         processedWebhooks: Array.isArray(remoteState.processedWebhooks)
           ? remoteState.processedWebhooks
+          : [],
+        users: Array.isArray(remoteState.users) ? remoteState.users : [],
+        reseller_applications: Array.isArray(remoteState.reseller_applications)
+          ? remoteState.reseller_applications
           : [],
         admins:
           Array.isArray(remoteState.admins) && remoteState.admins.length > 0
@@ -639,6 +673,102 @@ export class Database {
     return this.data.adminAuditLogs || [];
   }
 
+  // --- Customer Accounts & Reseller Roles ---
+  getUsers(): CustomerAccountRecord[] {
+    if (!Array.isArray(this.data.users)) {
+      this.data.users = [];
+    }
+    return this.data.users;
+  }
+
+  getUserById(userId: string): CustomerAccountRecord | undefined {
+    const cleanId = (userId || '').trim();
+    if (!cleanId) return undefined;
+    return this.getUsers().find((u) => u.id === cleanId);
+  }
+
+  getUserByEmail(email: string): CustomerAccountRecord | undefined {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail) return undefined;
+    return this.getUsers().find((u) => u.email.toLowerCase() === cleanEmail);
+  }
+
+  saveUser(user: CustomerAccountRecord): CustomerAccountRecord {
+    const users = this.getUsers();
+    const idx = users.findIndex((u) => u.id === user.id);
+    if (idx !== -1) {
+      users[idx] = user;
+    } else {
+      users.unshift(user);
+    }
+    this.saveSync();
+    return user;
+  }
+
+  setUserResellerStatus(userId: string, approved: boolean): CustomerAccountRecord | undefined {
+    const user = this.getUserById(userId);
+    if (!user) return undefined;
+    const now = new Date().toISOString();
+    user.role = approved ? 'reseller' : 'customer';
+    user.is_reseller_approved = approved;
+    if (approved) {
+      user.reseller_approved_at = now;
+      user.reseller_revoked_at = undefined;
+    } else {
+      user.reseller_revoked_at = now;
+    }
+    user.updatedAt = now;
+    this.saveSync();
+    return user;
+  }
+
+  // --- Reseller Applications ---
+  getResellerApplications(): ResellerApplication[] {
+    if (!Array.isArray(this.data.reseller_applications)) {
+      this.data.reseller_applications = [];
+    }
+    return this.data.reseller_applications;
+  }
+
+  getResellerApplicationById(id: string): ResellerApplication | undefined {
+    const clean = (id || '').trim().toLowerCase();
+    if (!clean) return undefined;
+    return this.getResellerApplications().find(
+      (a) => a.id.toLowerCase() === clean || a.ticket_code.toLowerCase() === clean
+    );
+  }
+
+  getResellerApplicationsByUserId(userId: string): ResellerApplication[] {
+    const cleanId = (userId || '').trim();
+    if (!cleanId) return [];
+    return this.getResellerApplications().filter((a) => a.user_id === cleanId);
+  }
+
+  generateUniqueResellerTicketCode(): string {
+    const existing = new Set(
+      this.getResellerApplications().map((a) => (a.ticket_code || '').toUpperCase())
+    );
+    for (let i = 0; i < 25; i++) {
+      const candidate = `RSL-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+      if (!existing.has(candidate)) {
+        return candidate;
+      }
+    }
+    return `RSL-${Date.now().toString(36).slice(-6).toUpperCase()}`;
+  }
+
+  saveResellerApplication(app: ResellerApplication): ResellerApplication {
+    const list = this.getResellerApplications();
+    const idx = list.findIndex((a) => a.id === app.id);
+    if (idx !== -1) {
+      list[idx] = app;
+    } else {
+      list.unshift(app);
+    }
+    this.saveSync();
+    return app;
+  }
+
   // --- Website Visitor Analytics ---
   getVisitorCount(): number {
     return this.data.visitorStats?.totalUniqueUsers || 0;
@@ -740,6 +870,8 @@ export class Database {
       orders: [],
       inventory: generateInitialInventory(),
       processedWebhooks: [],
+      users: [],
+      reseller_applications: [],
       admins: this.createInitialAdmins(),
       adminAuditLogs: [],
       productOverrides: {},

@@ -16,6 +16,7 @@ interface MenuViewProps {
   currencyMode: 'USD' | 'IDR';
   searchQuery: string;
   onSearchChange: (q: string) => void;
+  isApprovedReseller?: boolean;
 }
 
 export const MenuView: React.FC<MenuViewProps> = React.memo(({
@@ -26,6 +27,7 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
   currencyMode,
   searchQuery,
   onSearchChange,
+  isApprovedReseller = false,
 }) => {
   const { language, t } = useLanguage();
   const pick = <T,>(map: Record<Language, T>): T => map[language] ?? map.id;
@@ -293,6 +295,7 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
                 onBuyNow={onBuyNow}
                 onAddToCart={onAddToCart}
                 currencyMode={currencyMode}
+                isApprovedReseller={isApprovedReseller}
               />
             </Reveal>
           ))}

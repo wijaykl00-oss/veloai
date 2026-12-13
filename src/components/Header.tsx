@@ -21,8 +21,8 @@ import { useLanguage } from '../context/LanguageContext';
 import { Language } from '../i18n/translations';
 
 interface HeaderProps {
-  activeTab: 'HOME' | 'PRODUK AKUN' | 'MENU' | 'FLASH SALE' | 'ABOUT';
-  onSelectTab: (tab: 'HOME' | 'PRODUK AKUN' | 'MENU' | 'FLASH SALE' | 'ABOUT') => void;
+  activeTab: 'HOME' | 'PRODUK AKUN' | 'MENU' | 'FLASH SALE' | 'RESELLER' | 'ABOUT';
+  onSelectTab: (tab: 'HOME' | 'PRODUK AKUN' | 'MENU' | 'FLASH SALE' | 'RESELLER' | 'ABOUT') => void;
   cartCount: number;
   onOpenCart: () => void;
   currentUser: User | null;
@@ -198,6 +198,23 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="bg-[#DC4545]/12 text-[#DC4545] border border-[#DC4545]/25 text-[9px] font-bold px-1.5 py-0.5 rounded-full leading-none">
                 HOT
               </span>
+            </button>
+
+            <button
+              onClick={() => onSelectTab('RESELLER')}
+              id="nav-reseller-btn"
+              className={`relative py-1.5 transition-colors flex items-center gap-1.5 cursor-pointer ${
+                activeTab === 'RESELLER'
+                  ? 'text-[#DC4545] font-bold border-b-2 border-[#DC4545]'
+                  : 'text-[#171C2B]/80 hover:text-[#171C2B]'
+              }`}
+            >
+              <span>{t('nav.reseller')}</span>
+              {currentUser?.is_reseller_approved && (
+                <span className="bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 text-[9px] font-bold px-1.5 py-0.5 rounded-full leading-none">
+                  -20%
+                </span>
+              )}
             </button>
 
             <button
@@ -411,9 +428,28 @@ export const Header: React.FC<HeaderProps> = ({
                 {userDropdownOpen && (
                   <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-[0_14px_32px_-12px_rgba(17,24,39,0.2)] border border-[#D8DCE5] p-2 z-50 animate-in fade-in duration-100 font-space">
                     <div className="p-3 border-b border-[#D8DCE5]">
-                      <p className="text-xs font-bold text-[#171C2B]">{currentUser.name}</p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-bold text-[#171C2B] truncate">{currentUser.name}</p>
+                        {currentUser.is_reseller_approved && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[9px] font-extrabold shrink-0">
+                            RESELLER -20%
+                          </span>
+                        )}
+                      </div>
                       <p className="text-[11px] text-[#737987] truncate">{currentUser.email}</p>
                     </div>
+                    <button
+                      onClick={() => {
+                        setUserDropdownOpen(false);
+                        onSelectTab('RESELLER');
+                      }}
+                      className="w-full text-left px-3 py-2 text-xs font-bold text-[#171C2B] hover:bg-[#F5F4F0] rounded-lg transition-colors mt-1 cursor-pointer flex items-center justify-between"
+                    >
+                      <span>{currentUser.is_reseller_approved ? 'Portal Reseller Aktif' : 'Daftar Reseller (-20%)'}</span>
+                      {currentUser.is_reseller_approved && (
+                        <span className="text-[10px] text-emerald-600 font-extrabold">AKTIF</span>
+                      )}
+                    </button>
                     <button
                       onClick={() => {
                         setUserDropdownOpen(false);
@@ -546,10 +582,26 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
               <button
                 onClick={() => {
+                  onSelectTab('RESELLER');
+                  setMobileMenuOpen(false);
+                }}
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold text-left border flex items-center justify-between ${
+                  activeTab === 'RESELLER'
+                    ? 'bg-[#DC4545] text-white border-[#DC4545]'
+                    : 'bg-white text-[#171C2B] border-[#D8DCE5]'
+                }`}
+              >
+                <span>{t('nav.reseller')}</span>
+                <span className="bg-emerald-500/15 text-emerald-700 text-[9px] font-bold px-1.5 py-0.5 rounded-full">
+                  -20%
+                </span>
+              </button>
+              <button
+                onClick={() => {
                   onSelectTab('ABOUT');
                   setMobileMenuOpen(false);
                 }}
-                className={`col-span-2 px-4 py-2.5 rounded-xl text-xs font-bold text-left border ${
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold text-left border ${
                   activeTab === 'ABOUT'
                     ? 'bg-[#111827] text-white border-[#111827]'
                     : 'bg-white text-[#171C2B] border-[#D8DCE5]'

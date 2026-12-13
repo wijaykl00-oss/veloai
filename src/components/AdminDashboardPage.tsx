@@ -10,9 +10,11 @@ import {
   X,
   AlertTriangle,
   Users,
+  Award,
 } from 'lucide-react';
-import { Order } from '../types';
+import { Order, ResellerApplication } from '../types';
 import { AdminTransactionMonitor, AdminTransactionStats } from './admin/AdminTransactionMonitor';
+import { AdminResellerManager, AdminResellerStats } from './admin/AdminResellerManager';
 
 const ADMIN_TOKEN_STORAGE_KEY = 'buybits_admin_session_token';
 
@@ -30,6 +32,14 @@ const DEFAULT_STATS: AdminTransactionStats = {
   failedTransactions: 0,
 };
 
+const DEFAULT_RESELLER_STATS: AdminResellerStats = {
+  total: 0,
+  pending: 0,
+  approved: 0,
+  rejected: 0,
+  activeResellers: 0,
+};
+
 export const AdminDashboardPage: React.FC = () => {
   const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
@@ -39,9 +49,13 @@ export const AdminDashboardPage: React.FC = () => {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [activeAdminTab, setActiveAdminTab] = useState<'ORDERS' | 'RESELLERS'>('ORDERS');
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [stats, setStats] = useState<AdminTransactionStats>(DEFAULT_STATS);
+  const [resellerApplications, setResellerApplications] = useState<ResellerApplication[]>([]);
+  const [resellerStats, setResellerStats] = useState<AdminResellerStats>(DEFAULT_RESELLER_STATS);
+  const [resellersLoading, setResellersLoading] = useState(false);
   const [visitorCount, setVisitorCount] = useState<number>(0);
   const [storageMode, setStorageMode] = useState<'REMOTE_KV' | 'LOCAL_DISK' | 'EPHEMERAL_TMP' | null>(null);
   const [ordersLoading, setOrdersLoading] = useState(false);
@@ -67,6 +81,8 @@ export const AdminDashboardPage: React.FC = () => {
     setAdminUser(null);
     setOrders([]);
     setStats(DEFAULT_STATS);
+    setResellerApplications([]);
+    setResellerStats(DEFAULT_RESELLER_STATS);
     setVisitorCount(0);
   }, []);
 
@@ -154,6 +170,32 @@ export const AdminDashboardPage: React.FC = () => {
     }
   }, [adminUser, requestAdminJson]);
 
+  const fetchResellers = useCallback(async () => {
+    if (!adminUser) return;
+    setResellersLoading(true);
+    try {
+      const data = await requestAdminJson<{
+        applications?: ResellerApplication[];
+        stats?: Partial<AdminResellerStats>;
+      }>('/api/admin/resellers');
+      if (!data) return;
+      setResellerApplications(Array.isArray(data.applications) ? data.applications : []);
+      if (data.stats) {
+        setResellerStats({
+          total: data.stats.total ?? 0,
+          pending: data.stats.pending ?? 0,
+          approved: data.stats.approved ?? 0,
+          rejected: data.stats.rejected ?? 0,
+          activeResellers: data.stats.activeResellers ?? 0,
+        });
+      }
+    } catch (err: any) {
+      setDataError(err?.message || 'Gagal memuat data pengajuan reseller.');
+    } finally {
+      setResellersLoading(false);
+    }
+  }, [adminUser, requestAdminJson]);
+
   useEffect(() => {
     verifySession();
   }, [verifySession]);
@@ -161,16 +203,19 @@ export const AdminDashboardPage: React.FC = () => {
   useEffect(() => {
     if (!adminUser) return;
     fetchOrders();
+    fetchResellers();
 
     const timer = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
         fetchOrders();
+        fetchResellers();
       }
     }, 5000);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         fetchOrders();
+        fetchResellers();
       }
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -179,7 +224,7 @@ export const AdminDashboardPage: React.FC = () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [adminUser, fetchOrders]);
+  }, [adminUser, fetchOrders, fetchResellers]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -292,6 +337,62 @@ export const AdminDashboardPage: React.FC = () => {
         message: err?.message || 'Gagal membersihkan riwayat transaksi.',
       });
       await fetchOrders();
+    }
+  };
+
+  const handleApproveReseller = async (applicationId: string) => {
+    setFeedback(null);
+    try {
+      const data = await requestAdminJson<{ message?: string }>(
+        `/api/admin/resellers/${encodeURIComponent(applicationId)}/approve`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) }
+      );
+      if (!data) return;
+      setFeedback({ type: 'success', message: data.message || 'Pengajuan reseller disetujui.' });
+      await fetchResellers();
+    } catch (err: any) {
+      setFeedback({ type: 'error', message: err?.message || 'Gagal menyetujui pengajuan reseller.' });
+      await fetchResellers();
+    }
+  };
+
+  const handleRejectReseller = async (applicationId: string, reason?: string) => {
+    setFeedback(null);
+    try {
+      const data = await requestAdminJson<{ message?: string }>(
+        `/api/admin/resellers/${encodeURIComponent(applicationId)}/reject`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reason }),
+        }
+      );
+      if (!data) return;
+      setFeedback({ type: 'success', message: data.message || 'Pengajuan reseller ditolak.' });
+      await fetchResellers();
+    } catch (err: any) {
+      setFeedback({ type: 'error', message: err?.message || 'Gagal menolak pengajuan reseller.' });
+      await fetchResellers();
+    }
+  };
+
+  const handleRevokeReseller = async (applicationId: string, reason?: string) => {
+    setFeedback(null);
+    try {
+      const data = await requestAdminJson<{ message?: string }>(
+        `/api/admin/resellers/${encodeURIComponent(applicationId)}/revoke`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reason }),
+        }
+      );
+      if (!data) return;
+      setFeedback({ type: 'success', message: data.message || 'Status reseller berhasil dicabut.' });
+      await fetchResellers();
+    } catch (err: any) {
+      setFeedback({ type: 'error', message: err?.message || 'Gagal mencabut status reseller.' });
+      await fetchResellers();
     }
   };
 
@@ -427,11 +528,43 @@ export const AdminDashboardPage: React.FC = () => {
           <nav className="space-y-1.5">
             <button
               type="button"
-              onClick={() => setMobileSidebarOpen(false)}
-              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer bg-slate-900 text-white shadow-xs"
+              onClick={() => {
+                setActiveAdminTab('ORDERS');
+                setMobileSidebarOpen(false);
+              }}
+              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+                activeAdminTab === 'ORDERS'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
             >
               <Activity className="w-4 h-4 shrink-0" />
               <span>Kelola &amp; Accept Order</span>
+            </button>
+
+            <button
+              type="button"
+              id="admin-tab-resellers"
+              onClick={() => {
+                setActiveAdminTab('RESELLERS');
+                setMobileSidebarOpen(false);
+                fetchResellers();
+              }}
+              className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+                activeAdminTab === 'RESELLERS'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <Award className="w-4 h-4 shrink-0" />
+                <span>Manajemen Reseller</span>
+              </span>
+              {resellerStats.pending > 0 && (
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-400 text-slate-950">
+                  {resellerStats.pending}
+                </span>
+              )}
             </button>
           </nav>
         </div>
@@ -488,15 +621,27 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         )}
 
-        <AdminTransactionMonitor
-          orders={orders}
-          stats={stats}
-          isLoading={ordersLoading}
-          onRefresh={fetchOrders}
-          onUpdateOrderStatus={handleUpdateOrderStatus}
-          onDeleteOrder={handleDeleteOrder}
-          onPurgeAllOrders={handlePurgeOrders}
-        />
+        {activeAdminTab === 'ORDERS' ? (
+          <AdminTransactionMonitor
+            orders={orders}
+            stats={stats}
+            isLoading={ordersLoading}
+            onRefresh={fetchOrders}
+            onUpdateOrderStatus={handleUpdateOrderStatus}
+            onDeleteOrder={handleDeleteOrder}
+            onPurgeAllOrders={handlePurgeOrders}
+          />
+        ) : (
+          <AdminResellerManager
+            applications={resellerApplications}
+            stats={resellerStats}
+            isLoading={resellersLoading}
+            onRefresh={fetchResellers}
+            onApprove={handleApproveReseller}
+            onReject={handleRejectReseller}
+            onRevoke={handleRevokeReseller}
+          />
+        )}
       </main>
 
       {/* Bottom-Right Minimal Visitor Counter Badge (User Icon + Count Only) */}

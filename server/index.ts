@@ -5,18 +5,25 @@ import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
 import { fileURLToPath, pathToFileURL } from 'url';
-import { db, dbMutex } from './db.js';
+import { db, dbMutex, CustomerAccountRecord } from './db.js';
 import { generateDynamicQRIS } from './qris.js';
 import { validateStockForCheckout, checkStockAvailabilitySync, fulfillOrderAtomically } from './inventory.js';
 import { validateAndStorePaymentProof } from './proofValidator.js';
 import {
   requireAdminAuth,
+  requireCustomerAuth,
+  hashPasswordScrypt,
   verifyPasswordScrypt,
   createAdminSessionToken,
+  createCustomerSessionToken,
+  verifyCustomerSessionToken,
+  extractCustomerTokenFromRequest,
   createCustomerOrderAccessToken,
   verifyCustomerOrderAccessToken,
   ADMIN_COOKIE_NAME,
+  CUSTOMER_COOKIE_NAME,
   AuthenticatedAdminRequest,
+  AuthenticatedCustomerRequest,
 } from './adminAuth.js';
 import { ALL_PRODUCTS, findCatalogProduct, convertUsdToIdr, USD_TO_IDR_RATE, getFlashSaleCycleInfo } from '../src/data/products.js';
 import {
@@ -25,9 +32,15 @@ import {
   InventoryItem,
   Product,
   PaymentMethodCode,
+  ResellerApplication,
+  User,
   USDT_BEP20_WALLET_ADDRESS,
   USDT_BEP20_NETWORK,
 } from '../src/types.js';
+import {
+  calculateResellerPriceIdr,
+  isApprovedResellerAccount,
+} from '../src/utils/resellerPricing.js';
 import { initExchangeRateSystem, getExchangeRate, getExchangeRateDetails } from './exchangeRate.js';
 
 const app = express();
@@ -70,7 +83,7 @@ app.use((req, res, next) => {
     res.header('Access-Control-Allow-Credentials', 'true');
   }
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Webhook-Signature, X-Order-Token');
+  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Webhook-Signature, X-Order-Token, X-User-Token');
   if (req.method === 'OPTIONS') {
     return res.sendStatus(200);
   }
@@ -266,13 +279,39 @@ interface ValidatedOrderOutcome {
   error?: string;
 }
 
+function toPublicCustomerUser(record: CustomerAccountRecord): User {
+  return {
+    id: record.id,
+    name: record.name,
+    email: record.email,
+    phone: record.phone,
+    avatar: record.avatar,
+    isVerifiedBuyer: record.isVerifiedBuyer,
+    role: record.role || 'customer',
+    is_reseller_approved: Boolean(record.is_reseller_approved === true),
+    reseller_approved_at: record.reseller_approved_at,
+  };
+}
+
+function getAuthenticatedCustomerFromRequest(req: express.Request): CustomerAccountRecord | null {
+  const token = extractCustomerTokenFromRequest(req);
+  const payload = verifyCustomerSessionToken(token);
+  if (!payload) return null;
+  const user = db.getUserById(payload.sub);
+  return user || null;
+}
+
 /**
  * Shared server-side order creation & price/stock validation.
  * Used by both `/api/orders/checkout` and cold-start `/api/orders/:id/payment-proof` sync.
+ * Strictly validates Reseller 20% discount against server-verified session & live DB status (anti-bypass).
  */
 async function createAndSaveValidatedOrder(
   body: any,
-  options: { lockAlreadyHeld?: boolean } = {}
+  options: {
+    lockAlreadyHeld?: boolean;
+    authenticatedUser?: CustomerAccountRecord | null;
+  } = {}
 ): Promise<ValidatedOrderOutcome> {
   const { customerName, customerEmail, customerWhatsApp, items } = body || {};
 
@@ -321,10 +360,14 @@ async function createAndSaveValidatedOrder(
     };
   }
 
-  // Server-Side Price Calculation (Do NOT trust client prices)
+  // Server-Side Price Calculation (Do NOT trust client prices or client reseller flags)
   const cycle = getFlashSaleCycleInfo();
   const currentRate = getExchangeRate();
+  const verifiedUser = options.authenticatedUser || null;
+  const isApprovedReseller = isApprovedResellerAccount(verifiedUser);
   let baseTotalIdr = 0;
+  let resellerDiscountTotalIdr = 0;
+  let anyResellerDiscountApplied = false;
   const validatedCartItems: CartItem[] = [];
 
   for (const item of items) {
@@ -356,11 +399,20 @@ async function createAndSaveValidatedOrder(
         ? Number((serverProduct.priceUsd * 0.2).toFixed(2))
         : serverProduct.priceUsd);
 
-    const itemUnitIdr =
+    const normalUnitIdr =
       matchedTier?.price ??
       serverProduct.priceIdr ??
       Math.round(serverFinalPriceUsd * currentRate);
+
+    // Strictly evaluate 20% reseller discount ONLY when session is an approved reseller AND normalUnitIdr > 50000
+    const pricing = calculateResellerPriceIdr(normalUnitIdr, isApprovedReseller);
+    const itemUnitIdr = pricing.finalPriceIdr;
     const itemUnitUsd = Math.round((itemUnitIdr / currentRate) * 100) / 100;
+
+    if (pricing.isResellerDiscountApplied) {
+      anyResellerDiscountApplied = true;
+      resellerDiscountTotalIdr += pricing.discountAmountIdr * quantity;
+    }
 
     baseTotalIdr += itemUnitIdr * quantity;
 
@@ -370,6 +422,9 @@ async function createAndSaveValidatedOrder(
       isFlashSale,
       finalPriceUsd: itemUnitUsd,
       finalPriceIdr: itemUnitIdr,
+      originalUnitIdr: normalUnitIdr,
+      resellerDiscountApplied: pricing.isResellerDiscountApplied,
+      resellerDiscountPercent: pricing.discountPercent,
       selectedTier: matchedTier,
     });
   }
@@ -450,6 +505,9 @@ async function createAndSaveValidatedOrder(
     customerWhatsApp: sanitizePlainText(customerWhatsApp, 32) || undefined,
     customerCode: sanitizePlainText(customerCode, 80) || undefined,
     customerAccessToken,
+    resellerApplied: anyResellerDiscountApplied,
+    resellerDiscountTotalIdr: anyResellerDiscountApplied ? resellerDiscountTotalIdr : 0,
+    resellerUserId: anyResellerDiscountApplied && verifiedUser ? verifiedUser.id : undefined,
     items: validatedCartItems,
     totalUsd: calculatedTotalUsd,
     totalIdr: baseTotalIdr,
@@ -485,7 +543,8 @@ async function createAndSaveValidatedOrder(
 // ==========================================
 app.post('/api/orders/checkout', async (req, res) => {
   try {
-    const outcome = await createAndSaveValidatedOrder(req.body);
+    const authenticatedUser = getAuthenticatedCustomerFromRequest(req);
+    const outcome = await createAndSaveValidatedOrder(req.body, { authenticatedUser });
     if (!outcome.ok) {
       return res.status(outcome.httpStatus).json({ success: false, error: outcome.error });
     }
@@ -683,12 +742,13 @@ app.post('/api/orders/:id/payment-proof', async (req, res) => {
 
     let order = db.getOrderById(id);
     if (!order && orderSnapshot && typeof orderSnapshot === 'object') {
+      const authenticatedUser = getAuthenticatedCustomerFromRequest(req);
       const created = await createAndSaveValidatedOrder(
         {
           ...orderSnapshot,
           orderId: orderSnapshot.orderId || orderSnapshot.id || id,
         },
-        { lockAlreadyHeld: true }
+        { lockAlreadyHeld: true, authenticatedUser }
       );
       if (!created.ok) {
         return res.status(created.httpStatus).json({
@@ -1541,6 +1601,442 @@ app.post('/api/admin/inventory/add', requireAdminAuth, async (req, res) => {
     release();
   }
 });
+
+// ==========================================
+// 6. CUSTOMER AUTH & RESELLER SYSTEM APIS
+// ==========================================
+
+// POST /api/auth/register
+app.post('/api/auth/register', apiRateLimiter(15), async (req, res) => {
+  const release = await dbMutex.acquire();
+  try {
+    const rawName = sanitizePlainText(req.body?.name, 80);
+    const rawEmail = sanitizePlainText(req.body?.email, 120).toLowerCase();
+    const rawPhone = sanitizePlainText(req.body?.phone, 32);
+    const rawPassword = typeof req.body?.password === 'string' ? req.body.password : '';
+
+    if (!rawName || rawName.length < 2) {
+      return res.status(400).json({ success: false, error: 'Nama lengkap minimal 2 karakter.' });
+    }
+    if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+      return res.status(400).json({ success: false, error: 'Alamat email tidak valid.' });
+    }
+    if (rawPassword.length < 6) {
+      return res.status(400).json({ success: false, error: 'Password minimal 6 karakter.' });
+    }
+
+    const existing = db.getUserByEmail(rawEmail);
+    if (existing) {
+      return res.status(409).json({
+        success: false,
+        error: 'Email ini sudah terdaftar. Silakan masuk menggunakan akun Anda.',
+      });
+    }
+
+    const now = new Date().toISOString();
+    const userRecord: CustomerAccountRecord = {
+      id: `usr-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+      name: rawName,
+      email: rawEmail,
+      phone: rawPhone || undefined,
+      avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(rawName || rawEmail)}`,
+      passwordHash: hashPasswordScrypt(rawPassword),
+      isVerifiedBuyer: true,
+      role: 'customer',
+      is_reseller_approved: false,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    db.saveUser(userRecord);
+    await db.flushPersistence();
+
+    const token = createCustomerSessionToken({ id: userRecord.id, email: userRecord.email });
+    res.cookie(CUSTOMER_COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 30 * 24 * 60 * 60 * 1000,
+      secure: IS_PROD_RUNTIME,
+    });
+
+    return res.status(201).json({
+      success: true,
+      token,
+      user: toPublicCustomerUser(userRecord),
+    });
+  } finally {
+    release();
+  }
+});
+
+// POST /api/auth/login
+app.post('/api/auth/login', apiRateLimiter(20), async (req, res) => {
+  const rawEmail = sanitizePlainText(req.body?.email, 120).toLowerCase();
+  const rawPassword = typeof req.body?.password === 'string' ? req.body.password : '';
+
+  if (!rawEmail || !rawPassword) {
+    return res.status(400).json({
+      success: false,
+      error: 'Email dan password wajib diisi.',
+    });
+  }
+
+  const userRecord = db.getUserByEmail(rawEmail);
+  if (!userRecord || !verifyPasswordScrypt(rawPassword, userRecord.passwordHash)) {
+    return res.status(401).json({
+      success: false,
+      error: 'Email atau password tidak sesuai. Jika belum punya akun, silakan daftar terlebih dahulu.',
+    });
+  }
+
+  const token = createCustomerSessionToken({ id: userRecord.id, email: userRecord.email });
+  res.cookie(CUSTOMER_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 30 * 24 * 60 * 60 * 1000,
+    secure: IS_PROD_RUNTIME,
+  });
+
+  return res.json({
+    success: true,
+    token,
+    user: toPublicCustomerUser(userRecord),
+  });
+});
+
+// GET /api/auth/me (Always reads live user role & is_reseller_approved from server DB)
+app.get('/api/auth/me', (req, res) => {
+  const userRecord = getAuthenticatedCustomerFromRequest(req);
+  if (!userRecord) {
+    return res.status(401).json({
+      success: false,
+      error: 'Sesi pengguna tidak aktif.',
+    });
+  }
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  return res.json({
+    success: true,
+    user: toPublicCustomerUser(userRecord),
+  });
+});
+
+// POST /api/auth/logout
+app.post('/api/auth/logout', (_req, res) => {
+  res.clearCookie(CUSTOMER_COOKIE_NAME, { path: '/' });
+  return res.json({ success: true });
+});
+
+// GET /api/reseller/applications/me (Requires authenticated user)
+app.get('/api/reseller/applications/me', requireCustomerAuth, (req: AuthenticatedCustomerRequest, res) => {
+  const userRecord = db.getUserById(req.customerSession!.sub);
+  if (!userRecord) {
+    return res.status(401).json({
+      success: false,
+      error: 'Akun tidak ditemukan. Silakan login kembali.',
+    });
+  }
+
+  const applications = db
+    .getResellerApplicationsByUserId(userRecord.id)
+    .map((appItem) => ({
+      ...appItem,
+      user_is_reseller_approved: Boolean(userRecord.is_reseller_approved),
+      user_role: userRecord.role,
+    }));
+
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  return res.json({
+    success: true,
+    user: toPublicCustomerUser(userRecord),
+    applications,
+  });
+});
+
+// POST /api/reseller/applications (Requires authenticated user; email & user_id bound strictly to session)
+app.post(
+  '/api/reseller/applications',
+  apiRateLimiter(12),
+  requireCustomerAuth,
+  async (req: AuthenticatedCustomerRequest, res) => {
+    const release = await dbMutex.acquire();
+    try {
+      const userRecord = db.getUserById(req.customerSession!.sub);
+      if (!userRecord) {
+        return res.status(401).json({
+          success: false,
+          error: 'Sesi akun tidak valid. Silakan login ulang.',
+        });
+      }
+
+      if (userRecord.is_reseller_approved) {
+        return res.status(409).json({
+          success: false,
+          error: 'Akun Anda sudah terdaftar dan aktif sebagai Reseller resmi BuyBits.',
+        });
+      }
+
+      const existingApps = db.getResellerApplicationsByUserId(userRecord.id);
+      const activePending = existingApps.find((a) => a.status === 'pending');
+      if (activePending) {
+        return res.status(409).json({
+          success: false,
+          error: `Anda sudah memiliki pengajuan aktif (${activePending.ticket_code}) yang sedang menunggu ACC Admin.`,
+          existingApplication: activePending,
+        });
+      }
+
+      const nama = sanitizePlainText(req.body?.nama, 100);
+      const nama_bank_ewallet = sanitizePlainText(req.body?.nama_bank_ewallet, 80);
+      const nama_rekening = sanitizePlainText(req.body?.nama_rekening, 100);
+      const alamat_usdt_bep20 = sanitizePlainText(req.body?.alamat_usdt_bep20, 120);
+      const url_sosmed = sanitizePlainText(req.body?.url_sosmed, 240);
+
+      if (!nama || nama.length < 2) {
+        return res.status(400).json({ success: false, error: 'Nama lengkap wajib diisi (minimal 2 karakter).' });
+      }
+      if (!nama_bank_ewallet || nama_bank_ewallet.length < 2) {
+        return res.status(400).json({ success: false, error: 'Nama Bank / E-Wallet wajib diisi.' });
+      }
+      if (!nama_rekening || nama_rekening.length < 2) {
+        return res.status(400).json({ success: false, error: 'Nama Pemilik Rekening wajib diisi.' });
+      }
+      if (!url_sosmed || url_sosmed.length < 4) {
+        return res.status(400).json({ success: false, error: 'URL Sosial Media / Toko wajib diisi.' });
+      }
+
+      const now = new Date().toISOString();
+      const application: ResellerApplication = {
+        id: `rsl-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+        ticket_code: db.generateUniqueResellerTicketCode(),
+        user_id: userRecord.id,
+        nama,
+        email: userRecord.email,
+        nama_bank_ewallet,
+        nama_rekening,
+        alamat_usdt_bep20: alamat_usdt_bep20 || undefined,
+        url_sosmed,
+        status: 'pending',
+        created_at: now,
+      };
+
+      db.saveResellerApplication(application);
+      await db.flushPersistence();
+
+      return res.status(201).json({
+        success: true,
+        message: 'Pendaftaran reseller berhasil dikirim dan sedang menunggu ACC Admin.',
+        application,
+      });
+    } finally {
+      release();
+    }
+  }
+);
+
+// ==========================================
+// 7. ADMIN RESELLER MANAGEMENT APIS (Protected)
+// ==========================================
+
+function buildAdminResellerPayload() {
+  const usersById = new Map(db.getUsers().map((u) => [u.id, u]));
+  const applications = db.getResellerApplications().map((appItem) => {
+    const linkedUser = usersById.get(appItem.user_id);
+    return {
+      ...appItem,
+      user_is_reseller_approved: Boolean(linkedUser?.is_reseller_approved),
+      user_role: linkedUser?.role || 'customer',
+    };
+  });
+
+  const stats = {
+    total: applications.length,
+    pending: applications.filter((a) => a.status === 'pending').length,
+    approved: applications.filter((a) => a.status === 'approved').length,
+    rejected: applications.filter((a) => a.status === 'rejected').length,
+    activeResellers: db.getUsers().filter((u) => u.is_reseller_approved === true).length,
+  };
+
+  return { applications, stats };
+}
+
+// GET /api/admin/resellers
+app.get('/api/admin/resellers', requireAdminAuth, (_req, res) => {
+  const payload = buildAdminResellerPayload();
+  return res.json({
+    success: true,
+    ...payload,
+  });
+});
+
+// POST /api/admin/resellers/:id/approve
+app.post(
+  '/api/admin/resellers/:id/approve',
+  requireAdminAuth,
+  async (req: AuthenticatedAdminRequest, res) => {
+    const release = await dbMutex.acquire();
+    try {
+      const application = db.getResellerApplicationById(req.params.id);
+      if (!application) {
+        return res.status(404).json({ success: false, error: 'Pengajuan reseller tidak ditemukan.' });
+      }
+
+      const linkedUser = db.getUserById(application.user_id);
+      if (!linkedUser) {
+        return res.status(404).json({
+          success: false,
+          error: 'Akun user terkait pengajuan ini tidak ditemukan di database.',
+        });
+      }
+
+      const now = new Date().toISOString();
+      application.status = 'approved';
+      application.reviewed_by = req.admin!.username;
+      application.reviewed_at = now;
+      application.revoked_at = undefined;
+      application.admin_note = sanitizePlainText(req.body?.note, 200) || 'Disetujui oleh admin.';
+
+      db.saveResellerApplication(application);
+      db.setUserResellerStatus(linkedUser.id, true);
+      db.addAuditLog({
+        id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        orderId: application.id,
+        orderNumber: application.ticket_code,
+        action: 'RESELLER_APPROVE',
+        adminId: req.admin!.sub,
+        adminUsername: req.admin!.username,
+        reason: `ACC Reseller ${application.ticket_code} (${linkedUser.email})`,
+        timestamp: now,
+      });
+      await db.flushPersistence();
+
+      return res.json({
+        success: true,
+        message: `Pengajuan ${application.ticket_code} disetujui! Akun ${linkedUser.email} kini aktif sebagai Reseller (-20%).`,
+        application: {
+          ...application,
+          user_is_reseller_approved: true,
+          user_role: 'reseller',
+        },
+        ...buildAdminResellerPayload(),
+      });
+    } finally {
+      release();
+    }
+  }
+);
+
+// POST /api/admin/resellers/:id/reject
+app.post(
+  '/api/admin/resellers/:id/reject',
+  requireAdminAuth,
+  async (req: AuthenticatedAdminRequest, res) => {
+    const release = await dbMutex.acquire();
+    try {
+      const application = db.getResellerApplicationById(req.params.id);
+      if (!application) {
+        return res.status(404).json({ success: false, error: 'Pengajuan reseller tidak ditemukan.' });
+      }
+
+      const now = new Date().toISOString();
+      const note =
+        sanitizePlainText(req.body?.reason || req.body?.note, 200) ||
+        'Pengajuan ditolak oleh admin.';
+
+      application.status = 'rejected';
+      application.reviewed_by = req.admin!.username;
+      application.reviewed_at = now;
+      application.admin_note = note;
+
+      db.saveResellerApplication(application);
+      // Ensure user does not stay approved if rejecting an approved application
+      if (db.getUserById(application.user_id)?.is_reseller_approved) {
+        db.setUserResellerStatus(application.user_id, false);
+      }
+
+      db.addAuditLog({
+        id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        orderId: application.id,
+        orderNumber: application.ticket_code,
+        action: 'RESELLER_REJECT',
+        adminId: req.admin!.sub,
+        adminUsername: req.admin!.username,
+        reason: `Tolak Reseller ${application.ticket_code}: ${note}`,
+        timestamp: now,
+      });
+      await db.flushPersistence();
+
+      return res.json({
+        success: true,
+        message: `Pengajuan ${application.ticket_code} telah ditolak.`,
+        application,
+        ...buildAdminResellerPayload(),
+      });
+    } finally {
+      release();
+    }
+  }
+);
+
+// POST /api/admin/resellers/:id/revoke (Revoke active reseller status from user)
+app.post(
+  '/api/admin/resellers/:id/revoke',
+  requireAdminAuth,
+  async (req: AuthenticatedAdminRequest, res) => {
+    const release = await dbMutex.acquire();
+    try {
+      const targetId = req.params.id;
+      const application = db.getResellerApplicationById(targetId);
+      const targetUserId = application ? application.user_id : targetId;
+      const linkedUser = db.getUserById(targetUserId);
+
+      if (!linkedUser) {
+        return res.status(404).json({ success: false, error: 'Akun reseller tidak ditemukan.' });
+      }
+
+      const now = new Date().toISOString();
+      const note =
+        sanitizePlainText(req.body?.reason || req.body?.note, 200) ||
+        'Status reseller dicabut oleh admin.';
+
+      db.setUserResellerStatus(linkedUser.id, false);
+
+      // Mark approved application(s) of this user as revoked/rejected so UI stays consistent
+      const userApps = db.getResellerApplicationsByUserId(linkedUser.id);
+      for (const appItem of userApps) {
+        if (appItem.status === 'approved' || (application && appItem.id === application.id)) {
+          appItem.status = 'rejected';
+          appItem.revoked_at = now;
+          appItem.reviewed_by = req.admin!.username;
+          appItem.reviewed_at = now;
+          appItem.admin_note = note;
+          db.saveResellerApplication(appItem);
+        }
+      }
+
+      db.addAuditLog({
+        id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        orderId: application?.id || linkedUser.id,
+        orderNumber: application?.ticket_code || linkedUser.email,
+        action: 'RESELLER_REVOKE',
+        adminId: req.admin!.sub,
+        adminUsername: req.admin!.username,
+        reason: `Cabut status reseller ${linkedUser.email}: ${note}`,
+        timestamp: now,
+      });
+      await db.flushPersistence();
+
+      return res.json({
+        success: true,
+        message: `Status reseller untuk ${linkedUser.email} berhasil dicabut. Harga akun kembali normal.`,
+        ...buildAdminResellerPayload(),
+      });
+    } finally {
+      release();
+    }
+  }
+);
 
 // Ensure unknown /api/* routes always return JSON 404 (never HTML or plain text)
 app.use('/api/*', (_req, res) => {
