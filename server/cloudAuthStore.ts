@@ -11,7 +11,10 @@
 import { ResellerApplication, UserRole } from '../src/types.js';
 import { CustomerAccountRecord, db } from './db.js';
 import {
-  getFirebaseAdminServices,
+  firestoreAdminGetDoc,
+  firestoreAdminListCollection,
+  firestoreAdminQueryEquals,
+  firestoreAdminSetDoc,
   getFirebaseProjectId,
   isFirebaseAdminConfigured,
   getFirebaseAdminInitError,
@@ -70,9 +73,8 @@ export class CloudStorageError extends Error {
   }
 }
 
-function requireFirestoreAdmin() {
-  const services = getFirebaseAdminServices();
-  if (!services) {
+function ensureFirestoreAdminConfigured() {
+  if (!isFirebaseAdminConfigured()) {
     const projectId = getFirebaseProjectId() || 'buybits-xyz-app';
     const detail = getFirebaseAdminInitError();
     throw new CloudStorageError(
@@ -82,7 +84,6 @@ function requireFirestoreAdmin() {
       503
     );
   }
-  return services;
 }
 
 // ==========================================
@@ -350,8 +351,8 @@ export const cloudAuthStore = {
         };
       }
       try {
-        const { db: fsDb } = requireFirestoreAdmin();
-        await fsDb.collection('users').limit(1).get();
+        ensureFirestoreAdminConfigured();
+        await firestoreAdminListCollection('users', 1);
         return { provider, healthy: true, adminSdkReady: true, projectId };
       } catch (err: any) {
         return {
@@ -386,9 +387,9 @@ export const cloudAuthStore = {
   async listUsers(): Promise<CustomerAccountRecord[]> {
     const provider = getActiveCloudAuthProvider();
     if (provider === 'FIREBASE_FIRESTORE') {
-      const { db: fsDb } = requireFirestoreAdmin();
-      const snap = await fsDb.collection('users').get();
-      const list = snap.docs.map((d) => firestoreDocToUser(d.id, d.data()));
+      ensureFirestoreAdminConfigured();
+      const docs = await firestoreAdminListCollection('users');
+      const list = docs.map((d) => firestoreDocToUser(d.id, d.data));
       return list.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
     }
     if (provider === 'SUPABASE') {
@@ -416,9 +417,9 @@ export const cloudAuthStore = {
 
     const provider = getActiveCloudAuthProvider();
     if (provider === 'FIREBASE_FIRESTORE') {
-      const { db: fsDb } = requireFirestoreAdmin();
-      const snap = await fsDb.collection('users').doc(cleanId).get();
-      return snap.exists ? firestoreDocToUser(snap.id, snap.data() || {}) : null;
+      ensureFirestoreAdminConfigured();
+      const snap = await firestoreAdminGetDoc('users', cleanId);
+      return snap ? firestoreDocToUser(snap.id, snap.data) : null;
     }
     if (provider === 'SUPABASE') {
       const rows = await supabaseRequest<any[]>(
@@ -451,15 +452,10 @@ export const cloudAuthStore = {
 
     const provider = getActiveCloudAuthProvider();
     if (provider === 'FIREBASE_FIRESTORE') {
-      const { db: fsDb } = requireFirestoreAdmin();
-      const snap = await fsDb
-        .collection('users')
-        .where('email', '==', cleanEmail)
-        .limit(1)
-        .get();
-      if (snap.empty) return null;
-      const docSnap = snap.docs[0];
-      return firestoreDocToUser(docSnap.id, docSnap.data());
+      ensureFirestoreAdminConfigured();
+      const rows = await firestoreAdminQueryEquals('users', 'email', cleanEmail, 1);
+      if (rows.length === 0) return null;
+      return firestoreDocToUser(rows[0].id, rows[0].data);
     }
     if (provider === 'SUPABASE') {
       const rows = await supabaseRequest<any[]>(
@@ -498,11 +494,8 @@ export const cloudAuthStore = {
     const provider = getActiveCloudAuthProvider();
 
     if (provider === 'FIREBASE_FIRESTORE') {
-      const { db: fsDb } = requireFirestoreAdmin();
-      await fsDb
-        .collection('users')
-        .doc(normalized.id)
-        .set(userToFirestoreDoc(normalized), { merge: true });
+      ensureFirestoreAdminConfigured();
+      await firestoreAdminSetDoc('users', normalized.id, userToFirestoreDoc(normalized));
       return normalized;
     }
 
@@ -568,9 +561,9 @@ export const cloudAuthStore = {
   async listResellerApplications(): Promise<ResellerApplication[]> {
     const provider = getActiveCloudAuthProvider();
     if (provider === 'FIREBASE_FIRESTORE') {
-      const { db: fsDb } = requireFirestoreAdmin();
-      const snap = await fsDb.collection('reseller_applications').get();
-      const list = snap.docs.map((d) => firestoreDocToResellerApp(d.id, d.data()));
+      ensureFirestoreAdminConfigured();
+      const docs = await firestoreAdminListCollection('reseller_applications');
+      const list = docs.map((d) => firestoreDocToResellerApp(d.id, d.data));
       return list.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
     }
     if (provider === 'SUPABASE') {
@@ -602,12 +595,9 @@ export const cloudAuthStore = {
 
     const provider = getActiveCloudAuthProvider();
     if (provider === 'FIREBASE_FIRESTORE') {
-      const { db: fsDb } = requireFirestoreAdmin();
-      const snap = await fsDb
-        .collection('reseller_applications')
-        .where('user_id', '==', cleanId)
-        .get();
-      const list = snap.docs.map((d) => firestoreDocToResellerApp(d.id, d.data()));
+      ensureFirestoreAdminConfigured();
+      const rows = await firestoreAdminQueryEquals('reseller_applications', 'user_id', cleanId, 100);
+      const list = rows.map((d) => firestoreDocToResellerApp(d.id, d.data));
       return list.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
     }
     if (provider === 'SUPABASE') {
@@ -626,19 +616,19 @@ export const cloudAuthStore = {
 
     const provider = getActiveCloudAuthProvider();
     if (provider === 'FIREBASE_FIRESTORE') {
-      const { db: fsDb } = requireFirestoreAdmin();
-      const direct = await fsDb.collection('reseller_applications').doc(clean).get();
-      if (direct.exists) {
-        return firestoreDocToResellerApp(direct.id, direct.data() || {});
+      ensureFirestoreAdminConfigured();
+      const direct = await firestoreAdminGetDoc('reseller_applications', clean);
+      if (direct) {
+        return firestoreDocToResellerApp(direct.id, direct.data);
       }
-      const byTicket = await fsDb
-        .collection('reseller_applications')
-        .where('ticket_code', '==', clean.toUpperCase())
-        .limit(1)
-        .get();
-      if (!byTicket.empty) {
-        const d = byTicket.docs[0];
-        return firestoreDocToResellerApp(d.id, d.data());
+      const byTicket = await firestoreAdminQueryEquals(
+        'reseller_applications',
+        'ticket_code',
+        clean.toUpperCase(),
+        1
+      );
+      if (byTicket.length > 0) {
+        return firestoreDocToResellerApp(byTicket[0].id, byTicket[0].data);
       }
       return null;
     }
@@ -666,11 +656,12 @@ export const cloudAuthStore = {
   async saveResellerApplication(app: ResellerApplication): Promise<ResellerApplication> {
     const provider = getActiveCloudAuthProvider();
     if (provider === 'FIREBASE_FIRESTORE') {
-      const { db: fsDb } = requireFirestoreAdmin();
-      await fsDb
-        .collection('reseller_applications')
-        .doc(app.id)
-        .set(resellerAppToFirestoreDoc(app), { merge: true });
+      ensureFirestoreAdminConfigured();
+      await firestoreAdminSetDoc(
+        'reseller_applications',
+        app.id,
+        resellerAppToFirestoreDoc(app)
+      );
       return app;
     }
     if (provider === 'SUPABASE') {

@@ -3076,14 +3076,12 @@ var db = new Database();
 
 // server/firebaseAdmin.ts
 import crypto3 from "crypto";
-import { initializeApp, getApps, cert } from "firebase-admin/app";
-import { getFirestore as getAdminFirestore } from "firebase-admin/firestore";
-import { getAuth as getAdminAuth } from "firebase-admin/auth";
 var GOOGLE_SECURETOKEN_CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
+var GOOGLE_OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
+var FIRESTORE_SCOPE = "https://www.googleapis.com/auth/datastore";
 var cachedCerts = null;
-var adminAppInstance = null;
+var cachedAccessToken = null;
 var adminInitError = null;
-var adminInitAttempted = false;
 function getFirebaseProjectId() {
   return process.env.FIREBASE_PROJECT_ID?.trim() || process.env.VITE_FIREBASE_PROJECT_ID?.trim() || "";
 }
@@ -3094,12 +3092,14 @@ function parseServiceAccountFromEnv() {
       const decoded = rawJson.startsWith("{") ? rawJson : Buffer.from(rawJson, "base64").toString("utf-8");
       const parsed = JSON.parse(decoded);
       if (parsed.project_id && parsed.client_email && parsed.private_key) {
+        adminInitError = null;
         return {
           projectId: String(parsed.project_id),
           clientEmail: String(parsed.client_email),
           privateKey: String(parsed.private_key).replace(/\\n/g, "\n")
         };
       }
+      adminInitError = "FIREBASE_SERVICE_ACCOUNT_JSON tidak lengkap (harus memiliki project_id, client_email, private_key).";
     } catch (err) {
       adminInitError = `FIREBASE_SERVICE_ACCOUNT_JSON tidak valid: ${err?.message || "parse error"}`;
       console.error("[FirebaseAdmin]", adminInitError);
@@ -3109,6 +3109,7 @@ function parseServiceAccountFromEnv() {
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim() || "";
   const privateKey = (process.env.FIREBASE_PRIVATE_KEY || "").replace(/\\n/g, "\n").trim();
   if (projectId && clientEmail && privateKey) {
+    adminInitError = null;
     return { projectId, clientEmail, privateKey };
   }
   return null;
@@ -3119,42 +3120,241 @@ function isFirebaseAdminConfigured() {
 function getFirebaseAdminInitError() {
   return adminInitError;
 }
-function getFirebaseAdminServices() {
-  if (adminAppInstance) {
-    return {
-      app: adminAppInstance,
-      db: getAdminFirestore(adminAppInstance),
-      auth: getAdminAuth(adminAppInstance)
-    };
-  }
-  if (adminInitAttempted && !adminAppInstance) {
-    return null;
-  }
-  adminInitAttempted = true;
+async function getFirestoreAdminAccessToken() {
   const sa = parseServiceAccountFromEnv();
   if (!sa) {
-    return null;
+    const projectId = getFirebaseProjectId() || "buybits-xyz-app";
+    throw new Error(
+      adminInitError || `Firebase Admin Service Account belum ditambahkan di Environment Variables server (FIREBASE_SERVICE_ACCOUNT_JSON). Buat kunci di Firebase Console -> Project Settings (${projectId}) -> Service Accounts -> Generate new private key, lalu simpan di Vercel Environment Variables.`
+    );
   }
-  try {
-    const existing = getApps();
-    adminAppInstance = existing.length > 0 ? existing[0] : initializeApp({
-      credential: cert({
-        projectId: sa.projectId,
-        clientEmail: sa.clientEmail,
-        privateKey: sa.privateKey
-      }),
-      projectId: sa.projectId
+  if (cachedAccessToken && Date.now() < cachedAccessToken.expiresAt) {
+    return { accessToken: cachedAccessToken.accessToken, projectId: sa.projectId };
+  }
+  const nowSec = Math.floor(Date.now() / 1e3);
+  const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT" })).toString("base64url");
+  const claimSet = Buffer.from(
+    JSON.stringify({
+      iss: sa.clientEmail,
+      scope: FIRESTORE_SCOPE,
+      aud: GOOGLE_OAUTH_TOKEN_URL,
+      iat: nowSec,
+      exp: nowSec + 3600
+    })
+  ).toString("base64url");
+  const unsignedJwt = `${header}.${claimSet}`;
+  const signer = crypto3.createSign("RSA-SHA256");
+  signer.update(unsignedJwt);
+  signer.end();
+  const signature = signer.sign(sa.privateKey).toString("base64url");
+  const assertion = `${unsignedJwt}.${signature}`;
+  const tokenRes = await fetch(GOOGLE_OAUTH_TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion
+    }),
+    cache: "no-store"
+  });
+  if (!tokenRes.ok) {
+    const errText = await tokenRes.text().catch(() => "");
+    throw new Error(
+      `Gagal mendapatkan token Google Service Account (HTTP ${tokenRes.status}): ${errText.slice(0, 180)}`
+    );
+  }
+  const tokenJson = await tokenRes.json();
+  if (!tokenJson.access_token) {
+    throw new Error("Respons OAuth Google tidak menyertakan access_token.");
+  }
+  const ttlMs = Math.max(60, (Number(tokenJson.expires_in) || 3600) - 120) * 1e3;
+  cachedAccessToken = {
+    accessToken: tokenJson.access_token,
+    expiresAt: Date.now() + ttlMs
+  };
+  return { accessToken: tokenJson.access_token, projectId: sa.projectId };
+}
+function encodeFirestoreValue(value) {
+  if (value === null || value === void 0) return { nullValue: null };
+  if (typeof value === "boolean") return { booleanValue: value };
+  if (typeof value === "number") {
+    return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
+  }
+  if (typeof value === "string") return { stringValue: value };
+  if (Array.isArray(value)) {
+    return { arrayValue: { values: value.map(encodeFirestoreValue) } };
+  }
+  if (typeof value === "object") {
+    const fields = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (v !== void 0) {
+        fields[k] = encodeFirestoreValue(v);
+      }
+    }
+    return { mapValue: { fields } };
+  }
+  return { stringValue: String(value) };
+}
+function encodeFirestoreFields(obj) {
+  const fields = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== void 0) {
+      fields[k] = encodeFirestoreValue(v);
+    }
+  }
+  return fields;
+}
+function decodeFirestoreValue(field) {
+  if (!field || typeof field !== "object") return void 0;
+  if ("stringValue" in field) return field.stringValue;
+  if ("booleanValue" in field) return field.booleanValue;
+  if ("integerValue" in field) return Number(field.integerValue);
+  if ("doubleValue" in field) return Number(field.doubleValue);
+  if ("nullValue" in field) return void 0;
+  if ("timestampValue" in field) return field.timestampValue;
+  if ("arrayValue" in field) {
+    const vals = field.arrayValue?.values;
+    return Array.isArray(vals) ? vals.map(decodeFirestoreValue) : [];
+  }
+  if ("mapValue" in field) {
+    return decodeFirestoreDocumentFields(field.mapValue?.fields);
+  }
+  return void 0;
+}
+function decodeFirestoreDocumentFields(fields) {
+  const out = {};
+  if (!fields || typeof fields !== "object") return out;
+  for (const [k, v] of Object.entries(fields)) {
+    out[k] = decodeFirestoreValue(v);
+  }
+  return out;
+}
+function extractDocIdFromFirestoreName(name) {
+  if (!name) return "";
+  const parts = name.split("/");
+  return parts[parts.length - 1] || "";
+}
+function firestoreBaseUrl(projectId) {
+  return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    projectId
+  )}/databases/(default)/documents`;
+}
+async function firestoreAdminGetDoc(collectionName, docId) {
+  const { accessToken, projectId } = await getFirestoreAdminAccessToken();
+  const url = `${firestoreBaseUrl(projectId)}/${encodeURIComponent(
+    collectionName
+  )}/${encodeURIComponent(docId)}`;
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store"
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Firestore GET ${collectionName}/${docId} gagal (HTTP ${res.status}): ${errText.slice(0, 180)}`);
+  }
+  const json = await res.json();
+  return {
+    id: extractDocIdFromFirestoreName(json.name) || docId,
+    data: decodeFirestoreDocumentFields(json.fields)
+  };
+}
+async function firestoreAdminListCollection(collectionName, pageSize = 300) {
+  const { accessToken, projectId } = await getFirestoreAdminAccessToken();
+  const results = [];
+  let pageToken;
+  do {
+    const params = new URLSearchParams({ pageSize: String(pageSize) });
+    if (pageToken) params.set("pageToken", pageToken);
+    const url = `${firestoreBaseUrl(projectId)}/${encodeURIComponent(
+      collectionName
+    )}?${params.toString()}`;
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store"
     });
-    adminInitError = null;
-    return {
-      app: adminAppInstance,
-      db: getAdminFirestore(adminAppInstance),
-      auth: getAdminAuth(adminAppInstance)
-    };
-  } catch (err) {
-    adminInitError = err?.message || "Gagal menginisialisasi Firebase Admin SDK";
-    console.error("[FirebaseAdmin] Init failed:", adminInitError);
-    return null;
+    if (res.status === 404) return [];
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`Firestore LIST ${collectionName} gagal (HTTP ${res.status}): ${errText.slice(0, 180)}`);
+    }
+    const json = await res.json();
+    if (Array.isArray(json.documents)) {
+      for (const d of json.documents) {
+        results.push({
+          id: extractDocIdFromFirestoreName(d.name),
+          data: decodeFirestoreDocumentFields(d.fields)
+        });
+      }
+    }
+    pageToken = json.nextPageToken;
+  } while (pageToken && results.length < 1e3);
+  return results;
+}
+async function firestoreAdminQueryEquals(collectionName, fieldPath, value, limitCount = 50) {
+  const { accessToken, projectId } = await getFirestoreAdminAccessToken();
+  const url = `${firestoreBaseUrl(projectId)}:runQuery`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: collectionName }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath },
+            op: "EQUAL",
+            value: { stringValue: value }
+          }
+        },
+        limit: limitCount
+      }
+    }),
+    cache: "no-store"
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Firestore QUERY ${collectionName} gagal (HTTP ${res.status}): ${errText.slice(0, 180)}`);
+  }
+  const rows = await res.json();
+  if (!Array.isArray(rows)) return [];
+  const results = [];
+  for (const row of rows) {
+    if (row.document) {
+      results.push({
+        id: extractDocIdFromFirestoreName(row.document.name),
+        data: decodeFirestoreDocumentFields(row.document.fields)
+      });
+    }
+  }
+  return results;
+}
+async function firestoreAdminSetDoc(collectionName, docId, data) {
+  const { accessToken, projectId } = await getFirestoreAdminAccessToken();
+  const fields = encodeFirestoreFields(data);
+  const fieldPaths = Object.keys(fields);
+  const params = new URLSearchParams();
+  for (const fp of fieldPaths) {
+    params.append("updateMask.fieldPaths", fp);
+  }
+  const url = `${firestoreBaseUrl(projectId)}/${encodeURIComponent(
+    collectionName
+  )}/${encodeURIComponent(docId)}?${params.toString()}`;
+  const res = await fetch(url, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ fields }),
+    cache: "no-store"
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Firestore SET ${collectionName}/${docId} gagal (HTTP ${res.status}): ${errText.slice(0, 180)}`);
   }
 }
 async function getGoogleSecureTokenCerts() {
@@ -3175,25 +3375,12 @@ async function getGoogleSecureTokenCerts() {
 async function verifyFirebaseIdToken(idToken) {
   if (!idToken || typeof idToken !== "string") return null;
   const trimmed = idToken.trim();
-  if (!trimmed || trimmed.split(".").length !== 3) return null;
-  const adminSvc = getFirebaseAdminServices();
-  if (adminSvc) {
-    try {
-      const decoded = await adminSvc.auth.verifyIdToken(trimmed);
-      if (!decoded?.uid) return null;
-      return {
-        uid: decoded.uid,
-        email: (decoded.email || "").toLowerCase(),
-        name: typeof decoded.name === "string" ? decoded.name : void 0
-      };
-    } catch {
-      return null;
-    }
-  }
+  const parts = trimmed.split(".");
+  if (parts.length !== 3) return null;
   const projectId = getFirebaseProjectId();
   if (!projectId) return null;
   try {
-    const [encodedHeader, encodedPayload, encodedSig] = trimmed.split(".");
+    const [encodedHeader, encodedPayload, encodedSig] = parts;
     const header = JSON.parse(Buffer.from(encodedHeader, "base64url").toString("utf-8"));
     const payload = JSON.parse(Buffer.from(encodedPayload, "base64url").toString("utf-8"));
     if (header.alg !== "RS256" || typeof header.kid !== "string") return null;
@@ -3220,24 +3407,13 @@ async function verifyFirebaseIdToken(idToken) {
     return null;
   }
 }
-function decodeFirestoreRestField(field) {
-  if (!field || typeof field !== "object") return void 0;
-  if ("stringValue" in field) return field.stringValue;
-  if ("booleanValue" in field) return field.booleanValue;
-  if ("integerValue" in field) return Number(field.integerValue);
-  if ("doubleValue" in field) return Number(field.doubleValue);
-  if ("nullValue" in field) return void 0;
-  if ("timestampValue" in field) return field.timestampValue;
-  return void 0;
-}
 async function verifyFirebaseTokenAndFetchUser(idToken) {
   const verified = await verifyFirebaseIdToken(idToken);
   if (!verified) return null;
-  const adminSvc = getFirebaseAdminServices();
-  if (adminSvc) {
+  if (isFirebaseAdminConfigured()) {
     try {
-      const snap = await adminSvc.db.collection("users").doc(verified.uid).get();
-      if (!snap.exists) {
+      const docSnap = await firestoreAdminGetDoc("users", verified.uid);
+      if (!docSnap) {
         return {
           id: verified.uid,
           name: verified.name || verified.email.split("@")[0] || "Member",
@@ -3251,7 +3427,7 @@ async function verifyFirebaseTokenAndFetchUser(idToken) {
           updatedAt: (/* @__PURE__ */ new Date()).toISOString()
         };
       }
-      const d = snap.data() || {};
+      const d = docSnap.data;
       return {
         id: String(d.id || verified.uid),
         name: String(d.name || verified.name || ""),
@@ -3269,15 +3445,12 @@ async function verifyFirebaseTokenAndFetchUser(idToken) {
       };
     } catch (err) {
       console.error("[FirebaseAdmin] Failed reading user profile:", err);
-      return null;
     }
   }
   const projectId = getFirebaseProjectId();
   if (!projectId) return null;
   try {
-    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
-      projectId
-    )}/databases/(default)/documents/users/${encodeURIComponent(verified.uid)}`;
+    const url = `${firestoreBaseUrl(projectId)}/users/${encodeURIComponent(verified.uid)}`;
     const res = await fetch(url, {
       headers: { Authorization: `Bearer ${idToken.trim()}` },
       cache: "no-store"
@@ -3298,23 +3471,21 @@ async function verifyFirebaseTokenAndFetchUser(idToken) {
     }
     if (!res.ok) return null;
     const json = await res.json();
-    const f = json.fields || {};
-    const roleVal = decodeFirestoreRestField(f.role);
-    const approvedVal = decodeFirestoreRestField(f.is_reseller_approved);
+    const d = decodeFirestoreDocumentFields(json.fields);
     return {
-      id: String(decodeFirestoreRestField(f.id) || verified.uid),
-      name: String(decodeFirestoreRestField(f.name) || verified.name || ""),
-      email: String(decodeFirestoreRestField(f.email) || verified.email).toLowerCase(),
-      phone: decodeFirestoreRestField(f.phone),
-      avatar: String(decodeFirestoreRestField(f.avatar) || ""),
+      id: String(d.id || verified.uid),
+      name: String(d.name || verified.name || ""),
+      email: String(d.email || verified.email).toLowerCase(),
+      phone: d.phone || void 0,
+      avatar: String(d.avatar || ""),
       passwordHash: "",
-      isVerifiedBuyer: decodeFirestoreRestField(f.isVerifiedBuyer) !== false,
-      role: roleVal === "reseller" ? "reseller" : "customer",
-      is_reseller_approved: Boolean(approvedVal === true),
-      reseller_approved_at: decodeFirestoreRestField(f.reseller_approved_at),
-      reseller_revoked_at: decodeFirestoreRestField(f.reseller_revoked_at),
-      createdAt: String(decodeFirestoreRestField(f.createdAt) || (/* @__PURE__ */ new Date()).toISOString()),
-      updatedAt: String(decodeFirestoreRestField(f.updatedAt) || (/* @__PURE__ */ new Date()).toISOString())
+      isVerifiedBuyer: d.isVerifiedBuyer !== false,
+      role: d.role === "reseller" ? "reseller" : "customer",
+      is_reseller_approved: Boolean(d.is_reseller_approved === true),
+      reseller_approved_at: d.reseller_approved_at || void 0,
+      reseller_revoked_at: d.reseller_revoked_at || void 0,
+      createdAt: String(d.createdAt || (/* @__PURE__ */ new Date()).toISOString()),
+      updatedAt: String(d.updatedAt || (/* @__PURE__ */ new Date()).toISOString())
     };
   } catch (err) {
     console.error("[FirebaseRest] Failed reading user profile:", err);
@@ -3349,9 +3520,8 @@ var CloudStorageError = class extends Error {
     this.httpStatus = httpStatus;
   }
 };
-function requireFirestoreAdmin() {
-  const services = getFirebaseAdminServices();
-  if (!services) {
+function ensureFirestoreAdminConfigured() {
+  if (!isFirebaseAdminConfigured()) {
     const projectId = getFirebaseProjectId() || "buybits-xyz-app";
     const detail = getFirebaseAdminInitError();
     throw new CloudStorageError(
@@ -3360,7 +3530,6 @@ function requireFirestoreAdmin() {
       503
     );
   }
-  return services;
 }
 function firestoreDocToUser(docId, data) {
   return {
@@ -3576,8 +3745,8 @@ var cloudAuthStore = {
         };
       }
       try {
-        const { db: fsDb } = requireFirestoreAdmin();
-        await fsDb.collection("users").limit(1).get();
+        ensureFirestoreAdminConfigured();
+        await firestoreAdminListCollection("users", 1);
         return { provider, healthy: true, adminSdkReady: true, projectId };
       } catch (err) {
         return {
@@ -3610,9 +3779,9 @@ var cloudAuthStore = {
   async listUsers() {
     const provider = getActiveCloudAuthProvider();
     if (provider === "FIREBASE_FIRESTORE") {
-      const { db: fsDb } = requireFirestoreAdmin();
-      const snap = await fsDb.collection("users").get();
-      const list = snap.docs.map((d) => firestoreDocToUser(d.id, d.data()));
+      ensureFirestoreAdminConfigured();
+      const docs = await firestoreAdminListCollection("users");
+      const list = docs.map((d) => firestoreDocToUser(d.id, d.data));
       return list.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
     }
     if (provider === "SUPABASE") {
@@ -3638,9 +3807,9 @@ var cloudAuthStore = {
     if (!cleanId) return null;
     const provider = getActiveCloudAuthProvider();
     if (provider === "FIREBASE_FIRESTORE") {
-      const { db: fsDb } = requireFirestoreAdmin();
-      const snap = await fsDb.collection("users").doc(cleanId).get();
-      return snap.exists ? firestoreDocToUser(snap.id, snap.data() || {}) : null;
+      ensureFirestoreAdminConfigured();
+      const snap = await firestoreAdminGetDoc("users", cleanId);
+      return snap ? firestoreDocToUser(snap.id, snap.data) : null;
     }
     if (provider === "SUPABASE") {
       const rows = await supabaseRequest(
@@ -3669,11 +3838,10 @@ var cloudAuthStore = {
     if (!cleanEmail) return null;
     const provider = getActiveCloudAuthProvider();
     if (provider === "FIREBASE_FIRESTORE") {
-      const { db: fsDb } = requireFirestoreAdmin();
-      const snap = await fsDb.collection("users").where("email", "==", cleanEmail).limit(1).get();
-      if (snap.empty) return null;
-      const docSnap = snap.docs[0];
-      return firestoreDocToUser(docSnap.id, docSnap.data());
+      ensureFirestoreAdminConfigured();
+      const rows = await firestoreAdminQueryEquals("users", "email", cleanEmail, 1);
+      if (rows.length === 0) return null;
+      return firestoreDocToUser(rows[0].id, rows[0].data);
     }
     if (provider === "SUPABASE") {
       const rows = await supabaseRequest(
@@ -3710,8 +3878,8 @@ var cloudAuthStore = {
     };
     const provider = getActiveCloudAuthProvider();
     if (provider === "FIREBASE_FIRESTORE") {
-      const { db: fsDb } = requireFirestoreAdmin();
-      await fsDb.collection("users").doc(normalized.id).set(userToFirestoreDoc(normalized), { merge: true });
+      ensureFirestoreAdminConfigured();
+      await firestoreAdminSetDoc("users", normalized.id, userToFirestoreDoc(normalized));
       return normalized;
     }
     if (provider === "SUPABASE") {
@@ -3768,9 +3936,9 @@ var cloudAuthStore = {
   async listResellerApplications() {
     const provider = getActiveCloudAuthProvider();
     if (provider === "FIREBASE_FIRESTORE") {
-      const { db: fsDb } = requireFirestoreAdmin();
-      const snap = await fsDb.collection("reseller_applications").get();
-      const list = snap.docs.map((d) => firestoreDocToResellerApp(d.id, d.data()));
+      ensureFirestoreAdminConfigured();
+      const docs = await firestoreAdminListCollection("reseller_applications");
+      const list = docs.map((d) => firestoreDocToResellerApp(d.id, d.data));
       return list.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
     }
     if (provider === "SUPABASE") {
@@ -3800,9 +3968,9 @@ var cloudAuthStore = {
     if (!cleanId) return [];
     const provider = getActiveCloudAuthProvider();
     if (provider === "FIREBASE_FIRESTORE") {
-      const { db: fsDb } = requireFirestoreAdmin();
-      const snap = await fsDb.collection("reseller_applications").where("user_id", "==", cleanId).get();
-      const list = snap.docs.map((d) => firestoreDocToResellerApp(d.id, d.data()));
+      ensureFirestoreAdminConfigured();
+      const rows = await firestoreAdminQueryEquals("reseller_applications", "user_id", cleanId, 100);
+      const list = rows.map((d) => firestoreDocToResellerApp(d.id, d.data));
       return list.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
     }
     if (provider === "SUPABASE") {
@@ -3819,15 +3987,19 @@ var cloudAuthStore = {
     if (!clean) return null;
     const provider = getActiveCloudAuthProvider();
     if (provider === "FIREBASE_FIRESTORE") {
-      const { db: fsDb } = requireFirestoreAdmin();
-      const direct = await fsDb.collection("reseller_applications").doc(clean).get();
-      if (direct.exists) {
-        return firestoreDocToResellerApp(direct.id, direct.data() || {});
+      ensureFirestoreAdminConfigured();
+      const direct = await firestoreAdminGetDoc("reseller_applications", clean);
+      if (direct) {
+        return firestoreDocToResellerApp(direct.id, direct.data);
       }
-      const byTicket = await fsDb.collection("reseller_applications").where("ticket_code", "==", clean.toUpperCase()).limit(1).get();
-      if (!byTicket.empty) {
-        const d = byTicket.docs[0];
-        return firestoreDocToResellerApp(d.id, d.data());
+      const byTicket = await firestoreAdminQueryEquals(
+        "reseller_applications",
+        "ticket_code",
+        clean.toUpperCase(),
+        1
+      );
+      if (byTicket.length > 0) {
+        return firestoreDocToResellerApp(byTicket[0].id, byTicket[0].data);
       }
       return null;
     }
@@ -3850,8 +4022,12 @@ var cloudAuthStore = {
   async saveResellerApplication(app2) {
     const provider = getActiveCloudAuthProvider();
     if (provider === "FIREBASE_FIRESTORE") {
-      const { db: fsDb } = requireFirestoreAdmin();
-      await fsDb.collection("reseller_applications").doc(app2.id).set(resellerAppToFirestoreDoc(app2), { merge: true });
+      ensureFirestoreAdminConfigured();
+      await firestoreAdminSetDoc(
+        "reseller_applications",
+        app2.id,
+        resellerAppToFirestoreDoc(app2)
+      );
       return app2;
     }
     if (provider === "SUPABASE") {
