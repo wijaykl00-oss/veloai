@@ -56,17 +56,17 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
     <div
       id={`product-card-${product.id}`}
       onClick={() => onQuickView(product)}
-      className={`h-full rounded-2xl p-5 border flex flex-col justify-between relative group overflow-hidden cursor-pointer select-none ${
+      className={`h-full p-5 flex flex-col justify-between group cursor-pointer select-none ${
         isSoldOut
-          ? 'bg-[#ECEAE4] border-[#D8DCE5] opacity-80'
-          : 'bg-white border-[#D8DCE5] shadow-[0_2px_10px_-3px_rgba(17,24,39,0.06)] hover:border-[#111827]/25 card-hover-smooth'
+          ? 'bg-[#ECEAE4] border-2 border-neutral-400 rounded-[14px] shadow-[5px_5px_0px_#6b7280] opacity-80'
+          : 'neo-product-card'
       }`}
     >
       <div>
         {/* Top Row: Brand Logo + Minimalist Discount Pill + Quick-View Arrow */}
         <div className="flex items-center justify-between gap-2 mb-3.5">
           <div
-            className="cursor-pointer"
+            className="cursor-pointer neo-product-card-logo"
             onClick={(e) => {
               e.stopPropagation();
               onQuickView(product);
@@ -81,7 +81,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
                 {soldOutLabel}
               </span>
             ) : hasDiscount && discountLabel ? (
-              <span className="bg-[#DC4545]/10 text-[#DC4545] border border-[#DC4545]/20 text-[11px] font-bold px-2.5 py-0.5 rounded-full tracking-tight font-space">
+              <span className="bg-[#DC4545] text-white border border-[#171C2B] text-[11px] font-extrabold px-2.5 py-0.5 rounded-full tracking-tight font-space">
                 {discountLabel}
               </span>
             ) : null}
@@ -93,10 +93,10 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
                 e.stopPropagation();
                 onQuickView(product);
               }}
-              className="w-8 h-8 rounded-full bg-[#F5F4F0] hover:bg-[#F29A45] text-[#171C2B] hover:text-white border border-[#D8DCE5] hover:border-[#F29A45] flex items-center justify-center cursor-pointer flex-shrink-0"
+              className="w-8 h-8 rounded-full bg-[#F5F4F0] hover:bg-[#F29A45] text-[#171C2B] hover:text-white border-2 border-[#171C2B] flex items-center justify-center cursor-pointer flex-shrink-0"
               title={t('product.view_details')}
             >
-              <ArrowUpRight className="w-4 h-4 stroke-[2.25]" />
+              <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
             </button>
           </div>
         </div>
@@ -189,27 +189,27 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
           </>
         ) : (
           <>
-            {/* BUY NOW — Midnight Navy with Orange Accent */}
+            {/* BUY NOW — Midnight Navy with Smooth Hover & Orange Accent */}
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onBuyNow(product);
               }}
-              className="flex-1 py-2.5 px-4 rounded-xl bg-[#111827] hover:bg-[#252D40] text-white text-xs sm:text-[13px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 border border-[#111827] hover:border-[#F29A45]/60 cursor-pointer font-space"
+              className="flex-1 py-2.5 px-4 rounded-xl bg-[#111827] hover:bg-[#DC4545] text-white text-xs sm:text-[13px] font-extrabold uppercase tracking-wider flex items-center justify-center gap-1.5 border-2 border-[#171C2B] cursor-pointer font-space transition-colors duration-250"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-[#F29A45]" />
               <span>{isFlashSaleEligible ? t('product.buy_discount') : t('product.buy')}</span>
             </button>
 
-            {/* Cart Button — Subtle Surface with Orange Accent */}
+            {/* Cart Button — Crisp Neo-Brutalist Surface with Orange Hover */}
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onAddToCart(product);
               }}
-              className="w-10 h-10 rounded-xl bg-[#F5F4F0] hover:bg-[#F29A45] text-[#171C2B] hover:text-white border border-[#D8DCE5] hover:border-[#F29A45] cursor-pointer flex-shrink-0 flex items-center justify-center"
+              className="w-10 h-10 rounded-xl bg-[#F5F4F0] hover:bg-[#F29A45] text-[#171C2B] hover:text-white border-2 border-[#171C2B] cursor-pointer flex-shrink-0 flex items-center justify-center transition-colors duration-250"
               title={t('product.add_cart')}
             >
               <ShoppingCart className="w-4 h-4" />

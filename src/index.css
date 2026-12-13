@@ -201,6 +201,57 @@
 }
 
 /* ========================================================
+   NEO-BRUTALIST PRODUCT CARD & INTERACTIVE HOVER SYSTEM
+   ======================================================== */
+.neo-product-card-slot {
+  position: relative;
+  z-index: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .neo-product-card-slot:hover {
+    z-index: 30;
+  }
+}
+
+.neo-product-card {
+  position: relative;
+  z-index: 1;
+  background-color: #FFFFFF;
+  border: 2px solid #171C2B;
+  border-radius: 14px;
+  box-shadow: 5px 5px 0px #000000;
+  will-change: transform, box-shadow;
+  transition:
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 260ms ease;
+}
+
+.neo-product-card-logo {
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .neo-product-card:hover {
+    z-index: 30;
+    transform: translateY(-6px) scale(1.03);
+    box-shadow: 8px 8px 0px #000000;
+    border-color: #171C2B;
+  }
+
+  .neo-product-card:hover .neo-product-card-logo {
+    transform: scale(1.07);
+  }
+}
+
+.neo-product-card:active {
+  transform: translateY(-2px) scale(1.01);
+  box-shadow: 3px 3px 0px #000000;
+  transition-duration: 150ms;
+}
+
+/* ========================================================
    CHECKOUT NEOBRUTALISM & SLOW TACTILE SHADOW SYSTEM
    ======================================================== */
 .checkout-neobrutal-bg {
@@ -669,6 +720,8 @@
   .modal-overlay,
   .modal-content,
   .card-hover-smooth,
+  .neo-product-card,
+  .neo-product-card-logo,
   .neo-card,
   .neo-card-sm,
   .neo-btn,
@@ -690,6 +743,9 @@
 
   .card-hover-smooth:hover,
   .card-hover-smooth:active,
+  .neo-product-card:hover,
+  .neo-product-card:active,
+  .neo-product-card:hover .neo-product-card-logo,
   .neo-card-interactive:hover,
   .neo-btn:hover,
   .neo-btn:active,

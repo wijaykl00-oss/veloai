@@ -268,17 +268,17 @@ export const ProdukAkunView: React.FC<ProdukAkunViewProps> = React.memo(({
                     return (
                       <Reveal
                         key={product.id}
-                        delayMs={(idx % 4) * 70}
-                        durationMs={700}
-                        className="h-full"
+                        delayMs={(idx % 4) * 60}
+                        durationMs={550}
+                        className="h-full neo-product-card-slot"
                       >
                       <div
                         id={`produk-akun-card-${product.id}`}
                         onClick={() => onQuickView(product)}
-                        className={`h-full rounded-2xl p-5 border-2 flex flex-col justify-between group relative overflow-hidden cursor-pointer select-none ${
+                        className={`h-full p-5 flex flex-col justify-between group cursor-pointer select-none ${
                           isSoldOut
-                            ? 'bg-[#EAE4D7] border-neutral-400 shadow-[4px_4px_0px_#6b7280]'
-                            : 'bg-[#FFFDF8] border-[#171717] shadow-[4px_4px_0px_#171717] card-hover-smooth'
+                            ? 'bg-[#ECEAE4] border-2 border-neutral-400 rounded-[14px] shadow-[5px_5px_0px_#6b7280]'
+                            : 'neo-product-card'
                         }`}
                       >
                         {/* Sold Out Tag on Top Right */}
@@ -292,7 +292,7 @@ export const ProdukAkunView: React.FC<ProdukAkunViewProps> = React.memo(({
                         <div>
                           <div className="flex items-center justify-between gap-2 mb-3">
                             <div
-                              className="cursor-pointer"
+                              className="cursor-pointer neo-product-card-logo"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 onQuickView(product);
@@ -306,11 +306,7 @@ export const ProdukAkunView: React.FC<ProdukAkunViewProps> = React.memo(({
                                 e.stopPropagation();
                                 onQuickView(product);
                               }}
-                              className={`w-8 h-8 rounded-lg border-2 flex items-center justify-center transition-colors cursor-pointer ${
-                                isSoldOut
-                                  ? 'bg-neutral-200 text-neutral-600 border-neutral-400 shadow-[2px_2px_0px_#9ca3af]'
-                                  : 'bg-[#F5F0E6] text-[#171717] border-[#171717] shadow-[2px_2px_0px_#171717] hover:bg-[#F28C28] hover:text-white'
-                              }`}
+                              className="w-8 h-8 rounded-full bg-[#F5F4F0] text-[#171C2B] border-2 border-[#171C2B] hover:bg-[#F29A45] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                               title={t('product.view_details')}
                             >
                               <Info className="w-4 h-4 stroke-[2.5]" />
@@ -338,8 +334,8 @@ export const ProdukAkunView: React.FC<ProdukAkunViewProps> = React.memo(({
                             className="mt-2.5 flex flex-wrap items-baseline gap-x-2 cursor-pointer"
                           >
                             <span
-                              className={`text-lg sm:text-xl font-black tracking-tight font-space ${
-                                isSoldOut ? 'text-neutral-500' : 'text-[#D9252A]'
+                              className={`text-lg sm:text-xl font-extrabold tracking-tight font-space ${
+                                isSoldOut ? 'text-neutral-500' : 'text-[#DC4545]'
                               }`}
                             >
                               {displayPrice}
@@ -355,7 +351,7 @@ export const ProdukAkunView: React.FC<ProdukAkunViewProps> = React.memo(({
                         </div>
 
                         {/* Bottom Actions */}
-                        <div className="pt-4 mt-3 border-t-2 border-[#171717] flex items-center gap-2">
+                        <div className="pt-3.5 mt-3.5 border-t border-[#D8DCE5]/80 flex items-center gap-2">
                           {isSoldOut ? (
                             <button
                               type="button"
@@ -363,7 +359,7 @@ export const ProdukAkunView: React.FC<ProdukAkunViewProps> = React.memo(({
                               onClick={(e) => {
                                 e.stopPropagation();
                               }}
-                              className="w-full py-2.5 rounded-lg bg-neutral-300 text-neutral-600 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 font-space cursor-not-allowed border-2 border-neutral-400"
+                              className="w-full py-2.5 rounded-xl bg-neutral-300 text-neutral-600 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 font-space cursor-not-allowed border-2 border-neutral-400"
                             >
                               <span>{soldOutLabel}</span>
                             </button>
@@ -375,9 +371,9 @@ export const ProdukAkunView: React.FC<ProdukAkunViewProps> = React.memo(({
                                   e.stopPropagation();
                                   onBuyNow(product);
                                 }}
-                                className="flex-1 py-2.5 rounded-lg bg-[#101321] hover:bg-[#D9252A] text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 border-2 border-[#171717] shadow-[3px_3px_0px_#171717] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-colors duration-150 cursor-pointer font-space"
+                                className="flex-1 py-2.5 rounded-xl bg-[#111827] hover:bg-[#DC4545] text-white text-xs font-extrabold uppercase tracking-wider flex items-center justify-center gap-2 border-2 border-[#171C2B] transition-colors duration-250 cursor-pointer font-space"
                               >
-                                <ShoppingCart className="w-3.5 h-3.5" />
+                                <ShoppingCart className="w-3.5 h-3.5 text-[#F29A45]" />
                                 <span>{t('product.buy')}</span>
                               </button>
 
@@ -387,7 +383,7 @@ export const ProdukAkunView: React.FC<ProdukAkunViewProps> = React.memo(({
                                   e.stopPropagation();
                                   onAddToCart(product);
                                 }}
-                                className="p-2.5 rounded-lg bg-[#F28C28] hover:bg-[#DF7918] border-2 border-[#171717] text-white shadow-[3px_3px_0px_#171717] transition-colors cursor-pointer flex items-center justify-center"
+                                className="w-10 h-10 rounded-xl bg-[#F5F4F0] hover:bg-[#F29A45] border-2 border-[#171C2B] text-[#171C2B] hover:text-white transition-colors duration-250 cursor-pointer flex items-center justify-center flex-shrink-0"
                                 title={t('product.add_cart')}
                               >
                                 <ShoppingCart className="w-4 h-4" />

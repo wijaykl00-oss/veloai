@@ -704,7 +704,7 @@ function StorefrontApp() {
                       key={`favorite-${product.id}`}
                       delayMs={(idx % 4) * 60}
                       durationMs={550}
-                      className="h-full"
+                      className="h-full neo-product-card-slot"
                     >
                       <FlashSaleProductCard
                         product={product}

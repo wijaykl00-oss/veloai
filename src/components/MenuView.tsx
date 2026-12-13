@@ -282,9 +282,9 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
           {filteredProducts.map((product, idx) => (
             <Reveal
               key={product.id}
-              delayMs={(idx % 4) * 70}
-              durationMs={700}
-              className="h-full"
+              delayMs={(idx % 4) * 60}
+              durationMs={550}
+              className="h-full neo-product-card-slot"
             >
               <ProductCard
                 product={product}
