@@ -2,25 +2,23 @@ import React, { useEffect, useRef, useState } from 'react';
 
 type TransitionPhase = 'idle' | 'exiting' | 'gap' | 'entering';
 
-const EXIT_DURATION_MS = 280;
-const GAP_DURATION_MS = 55;
-const ENTER_DURATION_MS = 560;
+const EXIT_DURATION_MS = 340;
+const GAP_DURATION_MS = 60;
+const ENTER_DURATION_MS = 720;
 
 interface PageTransitionProps {
-  /** Unique key identifying the current page, tab, product, or checkout step */
   transitionKey: string;
   children: React.ReactNode;
   className?: string;
-  /** Scroll cleanly to top during the blank pause between exit and enter */
   scrollToTop?: boolean;
 }
 
 /**
- * Deterministic 4-phase Fade + Blur Page Transition for Desktop & Mobile:
- * 1. exiting (280ms): old content fades + blurs out (opacity 1->0, blur 0->10px, y 0->-8px)
- * 2. gap (55ms): clean background pause + window.scrollTo(0, 0)
- * 3. entering (550ms): new content fades + sharpens in (opacity 0->1, blur 12px->0, y 18px->0)
- * 4. idle: clears transform/filter/will-change so position:sticky and form state stay 100% native
+ * Smooth 4-phase Fade + Blur Full-Screen Page Transition:
+ * 1. exiting (340ms): outgoing view fades & blurs out smoothly
+ * 2. gap (60ms): clean obsidian pause + scrollTo(0, 0)
+ * 3. entering (720ms): incoming view fades & sharpens in
+ * 4. idle: clears transform/filter/will-change so sticky elements & QR codes stay crisp
  */
 export const PageTransition: React.FC<PageTransitionProps> = ({
   transitionKey,
@@ -35,7 +33,6 @@ export const PageTransition: React.FC<PageTransitionProps> = ({
   const displayKeyRef = useRef<string>(transitionKey);
   const timersRef = useRef<number[]>([]);
 
-  // Keep latest live children for the currently active displayKey so exit freezes the exact outgoing view
   const latestActiveChildrenRef = useRef<React.ReactNode>(children);
   if (transitionKey === displayKey && phase !== 'exiting' && phase !== 'gap') {
     latestActiveChildrenRef.current = children;

@@ -52,6 +52,7 @@ import {
 } from '../services/orderService';
 import { BrandLogo } from './BrandLogo';
 import { PageTransition } from './ui/PageTransition';
+import { Reveal } from './ui/Reveal';
 import { useLanguage } from '../context/LanguageContext';
 import { Language } from '../i18n/translations';
 import { localizeProduct } from '../i18n/productTranslations';
@@ -826,55 +827,70 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
 
   const currentStepNumber = step === 'form' ? 1 : step === 'payment' ? 2 : 3;
 
+  // Highlight trailing 3 unique digits in Electric Lime (#C8FF00) for instant visual recognition
+  const renderHighlightedIdr = (amountIdr: number) => {
+    const formatted = formatIdr(amountIdr);
+    if (formatted.length <= 3) {
+      return <span className="text-[#C8FF00]">{formatted}</span>;
+    }
+    const prefix = formatted.slice(0, -3);
+    const trailing = formatted.slice(-3);
+    return (
+      <>
+        <span className="text-[#FAFAFA]">{prefix}</span>
+        <span className="text-[#C8FF00] bg-[#C8FF00]/15 px-1 rounded-[2px] border-b-2 border-[#C8FF00]">
+          {trailing}
+        </span>
+      </>
+    );
+  };
+
   return (
-    <div className="min-h-screen checkout-neobrutal-bg text-black font-space flex flex-col">
+    <div className="min-h-screen checkout-neobrutal-bg text-[#FAFAFA] font-space flex flex-col">
       {/* ==========================================================
-          MINIMALIST STICKY CHECKOUT HEADER (ALL 3 STEPS)
+          DARK NEO-BRUTALIST STICKY CHECKOUT HEADER (ALL 3 STEPS)
          ========================================================== */}
-      <header className="sticky top-0 z-40 bg-white border-b-2 border-black shadow-[0_3px_0px_#000]">
+      <Reveal immediate delayMs={0} durationMs={950} as="header" className="sticky top-0 z-40 bg-[#0B0D12]/95 backdrop-blur-md border-b-[3px] border-[#FAFAFA]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            {/* LEFT: Back button + Divider + Store Name */}
+            {/* LEFT: Back button + VeloAI Logo */}
             <div className="flex items-center gap-3 sm:gap-4 min-w-0">
               {step === 'payment' ? (
                 <button
                   type="button"
                   onClick={() => setStep('form')}
-                  className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-black hover:text-[#DC2626] cursor-pointer px-2 py-1.5 rounded-lg"
+                  className="neo-btn-sm bg-[#141822] hover:bg-[#C8FF00] text-[#FAFAFA] hover:text-[#0B0D12] inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wide cursor-pointer px-3 py-1.5"
                 >
-                  <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
+                  <ArrowLeft className="w-4 h-4 stroke-[2.75]" />
                   <span>
-                    {pick({
-                      id: 'UBAH DATA',
-                      en: 'EDIT INFO',
-                      zh: '修改信息',
-                      ms: 'UBAH DATA',
-                    })}
+                    {pick({ id: 'UBAH DATA', en: 'EDIT INFO', zh: '修改信息', ms: 'UBAH DATA' })}
                   </span>
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={onBackToCatalog}
-                  className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-black hover:text-[#DC2626] cursor-pointer px-2 py-1.5 rounded-lg"
+                  className="neo-btn-sm bg-[#141822] hover:bg-[#C8FF00] text-[#FAFAFA] hover:text-[#0B0D12] inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wide cursor-pointer px-3 py-1.5"
                 >
-                  <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
+                  <ArrowLeft className="w-4 h-4 stroke-[2.75]" />
                   <span>
-                    {pick({
-                      id: 'KEMBALI KE KATALOG',
-                      en: 'BACK TO CATALOG',
-                      zh: '返回商品目录',
-                      ms: 'KEMBALI KE KATALOG',
-                    })}
+                    {pick({ id: 'KEMBALI', en: 'BACK', zh: '返回目录', ms: 'KEMBALI' })}
                   </span>
                 </button>
               )}
 
-              <span className="h-5 w-[2px] bg-black hidden sm:inline-block" />
+              <span className="h-5 w-[2px] bg-[#FAFAFA]/25 hidden sm:inline-block" />
 
-              <span className="text-sm sm:text-base font-black uppercase tracking-tight text-black font-display truncate hidden sm:inline-block">
-                TOKO KELONTONG
-              </span>
+              <div className="hidden sm:flex items-center gap-2 min-w-0">
+                <img
+                  src="/veloai-logo.png"
+                  alt="VeloAI"
+                  className="w-7 h-7 rounded-[2px] border-[2px] border-[#C8FF00] object-cover shrink-0"
+                />
+                <span className="text-sm sm:text-base font-black uppercase tracking-tight text-[#FAFAFA] font-display truncate">
+                  VELO<span className="text-[#C8FF00]">AI</span> CHECKOUT
+                </span>
+              </div>
             </div>
 
             {/* CENTER: 3-Step Progress Stepper (Desktop inline) */}
@@ -882,108 +898,76 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
               aria-label="Checkout Steps"
               className="hidden lg:flex items-center gap-2 text-[11px] font-black uppercase tracking-wider"
             >
-              {/* Step 1 */}
-              <div
-                className={`px-3.5 py-1.5 rounded-lg border-2 border-black flex items-center gap-1.5 transition-all duration-500 ${currentStepNumber === 1
-                  ? 'bg-[#DC2626] text-white shadow-[3px_3px_0px_#000]'
-                  : 'bg-white text-black shadow-[2px_2px_0px_#000]'
-                  }`}
-              >
-                {currentStepNumber > 1 && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                <span>1. DETAIL PESANAN</span>
-              </div>
-
-              <ArrowRight className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-
-              {/* Step 2 */}
-              <div
-                className={`px-3.5 py-1.5 rounded-lg border-2 border-black flex items-center gap-1.5 transition-all duration-500 ${currentStepNumber === 2
-                  ? 'bg-[#DC2626] text-white shadow-[3px_3px_0px_#000]'
-                  : currentStepNumber > 2
-                    ? 'bg-white text-black shadow-[2px_2px_0px_#000]'
-                    : 'bg-white text-neutral-600'
-                  }`}
-              >
-                {currentStepNumber > 2 && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                <span>2. PEMBAYARAN</span>
-              </div>
-
-              <ArrowRight className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-
-              {/* Step 3 */}
-              <div
-                className={`px-3.5 py-1.5 rounded-lg border-2 border-black flex items-center gap-1.5 transition-all duration-500 ${currentStepNumber === 3
-                  ? 'bg-[#DC2626] text-white shadow-[3px_3px_0px_#000]'
-                  : 'bg-white text-neutral-600'
-                  }`}
-              >
-                {currentStepNumber === 3 && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                <span>3. SELESAI</span>
-              </div>
+              {[
+                { num: 1, label: '1. DETAIL' },
+                { num: 2, label: '2. DYNAMIC QRIS' },
+                { num: 3, label: '3. SELESAI' },
+              ].map((s, idx) => (
+                <React.Fragment key={s.num}>
+                  <div
+                    className={`px-3.5 py-1.5 rounded-[2px] border-[2px] flex items-center gap-1.5 ${
+                      currentStepNumber === s.num
+                        ? 'bg-[#C8FF00] text-[#0B0D12] border-[#0B0D12] shadow-[3px_3px_0px_#000000]'
+                        : currentStepNumber > s.num
+                          ? 'bg-[#141822] text-[#00E5FF] border-[#00E5FF]'
+                          : 'bg-[#141822] text-[#9CA3AF] border-[#FAFAFA]/25'
+                    }`}
+                  >
+                    {currentStepNumber > s.num && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                    <span>{s.label}</span>
+                  </div>
+                  {idx < 2 && <ArrowRight className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" />}
+                </React.Fragment>
+              ))}
             </nav>
 
-            {/* RIGHT: Order ID Pill (Step 1 & 3) OR Countdown Timer Pill (Step 2) */}
+            {/* RIGHT: Order ID or Countdown Timer */}
             <div>
               {step === 'payment' ? (
-                <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border-2 border-[#DC2626] text-[#DC2626] shadow-[2px_2px_0px_#DC2626] text-xs font-black font-mono whitespace-nowrap">
-                  <Clock className="w-3.5 h-3.5 stroke-[2.5]" />
+                <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[2px] bg-[#141822] border-[2.5px] border-[#C8FF00] text-[#C8FF00] shadow-[3px_3px_0px_#C8FF00] text-xs font-black font-mono whitespace-nowrap">
+                  <Clock className="w-3.5 h-3.5 stroke-[2.75]" />
                   <span>
-                    {pick({
-                      id: 'Sisa Waktu:',
-                      en: 'Time Left:',
-                      zh: '剩余时间:',
-                      ms: 'Baki Masa:',
-                    })}{' '}
+                    {pick({ id: 'SISA WAKTU:', en: 'TIME LEFT:', zh: '剩余时间:', ms: 'BAKI MASA:' })}{' '}
                     {formatTime}
                   </span>
                 </div>
               ) : (
-                <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border-2 border-black text-black shadow-[2px_2px_0px_#000] text-xs font-black font-mono whitespace-nowrap">
-                  <span>ID PESANAN: {headerOrderNumber}</span>
+                <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[2px] bg-[#141822] border-[2px] border-[#FAFAFA] text-[#FAFAFA] shadow-[3px_3px_0px_#000000] text-xs font-black font-mono whitespace-nowrap">
+                  <span>ID: {headerOrderNumber}</span>
                 </div>
               )}
             </div>
           </div>
 
-          {/* Mobile / Tablet 3-Step Progress Stepper Row */}
+          {/* Mobile Stepper */}
           <nav
             aria-label="Checkout Steps Mobile"
-            className="flex lg:hidden items-center justify-center gap-1.5 mt-3 pt-2.5 border-t border-neutral-200 text-[10px] font-black uppercase tracking-wide flex-wrap"
+            className="flex lg:hidden items-center justify-center gap-1.5 mt-3 pt-2.5 border-t border-[#FAFAFA]/15 text-[10px] font-black uppercase tracking-wide flex-wrap"
           >
-            <div
-              className={`px-2.5 py-1 rounded-md border-2 border-black flex items-center gap-1 ${currentStepNumber === 1
-                ? 'bg-[#DC2626] text-white shadow-[2px_2px_0px_#000]'
-                : 'bg-white text-black'
-                }`}
-            >
-              {currentStepNumber > 1 && <Check className="w-3 h-3 stroke-[3]" />}
-              <span>1. DETAIL</span>
-            </div>
-            <ArrowRight className="w-3 h-3 text-neutral-400 shrink-0" />
-            <div
-              className={`px-2.5 py-1 rounded-md border-2 border-black flex items-center gap-1 ${currentStepNumber === 2
-                ? 'bg-[#DC2626] text-white shadow-[2px_2px_0px_#000]'
-                : currentStepNumber > 2
-                  ? 'bg-white text-black'
-                  : 'bg-white text-neutral-500'
-                }`}
-            >
-              {currentStepNumber > 2 && <Check className="w-3 h-3 stroke-[3]" />}
-              <span>2. BAYAR</span>
-            </div>
-            <ArrowRight className="w-3 h-3 text-neutral-400 shrink-0" />
-            <div
-              className={`px-2.5 py-1 rounded-md border-2 border-black flex items-center gap-1 ${currentStepNumber === 3
-                ? 'bg-[#DC2626] text-white shadow-[2px_2px_0px_#000]'
-                : 'bg-white text-neutral-500'
-                }`}
-            >
-              {currentStepNumber === 3 && <Check className="w-3 h-3 stroke-[3]" />}
-              <span>3. SELESAI</span>
-            </div>
+            {[
+              { num: 1, label: '1. DETAIL' },
+              { num: 2, label: '2. QRIS' },
+              { num: 3, label: '3. SELESAI' },
+            ].map((s, idx) => (
+              <React.Fragment key={s.num}>
+                <div
+                  className={`px-2.5 py-1 rounded-[2px] border-[2px] flex items-center gap-1 ${
+                    currentStepNumber === s.num
+                      ? 'bg-[#C8FF00] text-[#0B0D12] border-[#0B0D12]'
+                      : currentStepNumber > s.num
+                        ? 'bg-[#141822] text-[#00E5FF] border-[#00E5FF]'
+                        : 'bg-[#141822] text-[#9CA3AF] border-[#FAFAFA]/20'
+                  }`}
+                >
+                  {currentStepNumber > s.num && <Check className="w-3 h-3 stroke-[3]" />}
+                  <span>{s.label}</span>
+                </div>
+                {idx < 2 && <ArrowRight className="w-3 h-3 text-[#9CA3AF] shrink-0" />}
+              </React.Fragment>
+            ))}
           </nav>
         </div>
-      </header>
+      </Reveal>
 
       {/* ==========================================================
           MAIN STEP CONTENT AREA
@@ -994,747 +978,643 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             HALAMAN 1: DETAIL PESANAN & METODE PEMBAYARAN
            ======================================================== */}
         {step === 'form' && (
-          <div
-            className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10"
-          >
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
             <form
               onSubmit={handleProceedToPayment}
               className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start"
             >
-              {/* LEFT COLUMN (~60%): DATA PENERIMA + PILIH METODE PEMBAYARAN */}
+              {/* LEFT COLUMN: DATA PENERIMA + METODE PEMBAYARAN */}
               <div className="lg:col-span-7 space-y-6">
-                {/* Card 1: DATA PENERIMA */}
-                <section className="neo-card rounded-2xl p-5 sm:p-7 neo-scroll-reveal">
-                  <div className="mb-4">
-                    <span className="inline-block text-[10px] font-black text-[#DC2626] bg-white border-2 border-black shadow-[2px_2px_0px_#000] px-3 py-0.5 rounded-full uppercase tracking-wider">
-                      {pick({
-                        id: 'LANGKAH 1 DARI 2',
-                        en: 'STEP 1 OF 2',
-                        zh: '第 1 步 / 共 2 步',
-                        ms: 'LANGKAH 1 DARIPADA 2',
-                      })}
-                    </span>
-                    <h1 className="text-lg sm:text-xl font-black uppercase tracking-tight text-black font-display mt-3">
-                      {pick({
-                        id: 'DATA PENERIMA',
-                        en: 'RECIPIENT DETAILS',
-                        zh: '收件人信息',
-                        ms: 'MAKLUMAT PENERIMA',
-                      })}
-                    </h1>
-                  </div>
-
-                  {checkoutError && (
-                    <div className="mb-4 p-3.5 bg-rose-100 border-2 border-[#DC2626] rounded-xl flex items-center gap-2.5 text-xs text-rose-950 font-bold shadow-[3px_3px_0px_#DC2626]">
-                      <AlertCircle className="w-4 h-4 shrink-0 text-[#DC2626]" />
-                      <span>{checkoutError}</span>
-                    </div>
-                  )}
-
-                  <div className="space-y-4">
-                    {/* Nama Lengkap */}
-                    <div>
-                      <label className="block text-[11px] font-black text-black uppercase mb-1.5 tracking-wide">
-                        {t('checkout.full_name')}
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder={pick({
-                          id: 'Nama Lengkap Anda',
-                          en: 'Your Full Name',
-                          zh: '您的姓名',
-                          ms: 'Nama Penuh Anda',
-                        })}
-                        value={customerName}
-                        onChange={(e) => setCustomerName(e.target.value)}
-                        className="neo-input w-full px-4 py-3 text-sm rounded-xl text-black font-bold placeholder-neutral-400"
-                      />
+                <Reveal immediate delayMs={100} durationMs={1000}>
+                  <section className="neo-card p-5 sm:p-7">
+                    <div className="mb-5">
+                      <span className="inline-block text-[10px] font-black text-[#0B0D12] bg-[#C8FF00] border-[2px] border-[#0B0D12] shadow-[2px_2px_0px_#000000] px-3 py-0.5 rounded-[2px] uppercase tracking-wider">
+                        {pick({ id: 'LANGKAH 1 DARI 2', en: 'STEP 1 OF 2', zh: '第 1 步 / 共 2 步', ms: 'LANGKAH 1 DARIPADA 2' })}
+                      </span>
+                      <h1 className="text-xl sm:text-2xl font-extrabold uppercase tracking-tight text-[#FAFAFA] font-display mt-3">
+                        {pick({ id: 'DATA PENERIMA', en: 'RECIPIENT DETAILS', zh: '收件人信息', ms: 'MAKLUMAT PENERIMA' })}
+                      </h1>
                     </div>
 
-                    {/* Alamat Email + Toggle */}
-                    <div>
-                      <label className="block text-[11px] font-black text-black uppercase mb-2 tracking-wide">
-                        {pick({
-                          id: 'ALAMAT EMAIL (PENERIMA AKUN / KREDENSIAL) *',
-                          en: 'EMAIL ADDRESS (TO RECEIVE CREDENTIALS) *',
-                          zh: '电子邮箱（用于接收账号凭据）*',
-                          ms: 'ALAMAT E-MEL (PENERIMA AKAUN / KREDENSIAL) *',
-                        })}
-                      </label>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEmailMode('use_mine');
-                            setCheckoutError(null);
-                          }}
-                          className={`py-2.5 px-4 rounded-xl text-xs font-black uppercase tracking-wide cursor-pointer flex items-center justify-center gap-1.5 ${emailMode === 'use_mine'
-                            ? 'bg-[#090D16] text-white border-2 border-black shadow-[3px_3px_0px_#DC2626] hover:-translate-x-0.5 hover:-translate-y-0.5'
-                            : 'neo-btn-sm bg-white text-black hover:bg-neutral-50'
-                            }`}
-                        >
-                          {pick({
-                            id: 'PAKAI AKUN SAYA',
-                            en: 'USE MY ACCOUNT',
-                            zh: '使用我的邮箱',
-                            ms: 'GUNA AKAUN SAYA',
-                          })}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEmailMode('create_new');
-                            setCheckoutError(null);
-                          }}
-                          className={`py-2.5 px-4 rounded-xl text-xs font-black uppercase tracking-wide cursor-pointer flex items-center justify-center gap-1.5 ${emailMode === 'create_new'
-                            ? 'neo-btn-sm bg-[#DC2626] text-white'
-                            : 'neo-btn-sm bg-white text-black hover:bg-neutral-50'
-                            }`}
-                        >
-                          <Sparkles className="w-3.5 h-3.5" />
-                          <span>
-                            {pick({
-                              id: 'BUAT AKUN BARU',
-                              en: 'CREATE NEW ACCOUNT',
-                              zh: '创建新账号',
-                              ms: 'BUAT AKAUN BARU',
-                            })}
-                          </span>
-                        </button>
+                    {checkoutError && (
+                      <div className="mb-4 p-3.5 bg-rose-950/80 border-[2.5px] border-rose-500 rounded-[2px] flex items-center gap-2.5 text-xs text-rose-200 font-bold">
+                        <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                        <span>{checkoutError}</span>
                       </div>
+                    )}
 
-                      {emailMode === 'use_mine' ? (
+                    <div className="space-y-4">
+                      <div>
+                        <label className="block text-[11px] font-black text-[#9CA3AF] uppercase mb-1.5 tracking-wider">
+                          {t('checkout.full_name')}
+                        </label>
                         <input
-                          type="email"
+                          type="text"
                           required
-                          placeholder="email@anda.com"
-                          value={customerEmail}
-                          onChange={(e) => setCustomerEmail(e.target.value)}
-                          className="neo-input w-full px-4 py-3 text-sm rounded-xl text-black font-bold placeholder-neutral-400"
+                          placeholder={pick({ id: 'Nama Lengkap Anda', en: 'Your Full Name', zh: '您的姓名', ms: 'Nama Penuh Anda' })}
+                          value={customerName}
+                          onChange={(e) => setCustomerName(e.target.value)}
+                          className="neo-input w-full px-4 py-3 text-sm font-bold"
                         />
-                      ) : (
-                        <div className="p-4 bg-[#FDF8EE] border-2 border-black rounded-xl shadow-[3px_3px_0px_#000] space-y-3">
-                          <div className="flex items-center gap-1.5">
-                            <Lock className="w-3.5 h-3.5 text-[#DC2626] shrink-0" />
-                            <span className="text-[11px] font-black uppercase text-black tracking-wide">
-                              {(() => {
-                                const productNames = items
-                                  .map((item) => localizeProduct(item.product, language).name)
-                                  .join(', ');
-                                return pick({
-                                  id: `Akun untuk ${productNames}`,
-                                  en: `Account for ${productNames}`,
-                                  zh: `${productNames} 专属账号`,
-                                  ms: `Akaun untuk ${productNames}`,
-                                });
-                              })()}
-                            </span>
-                          </div>
-
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between gap-2 bg-white px-3.5 py-2.5 rounded-lg border-2 border-black">
-                              <div className="min-w-0">
-                                <span className="text-[9px] font-black uppercase text-neutral-500 block">
-                                  Email
-                                </span>
-                                <span className="text-xs font-black text-black font-mono truncate block">
-                                  {generatedAccount.email}
-                                </span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => handleCopyField('email', generatedAccount.email)}
-                                className="neo-btn-sm px-2.5 py-1 rounded-md bg-neutral-100 hover:bg-amber-100 text-[10px] font-black text-black flex items-center gap-1 shrink-0 cursor-pointer"
-                              >
-                                {copiedField === 'email' ? (
-                                  <>
-                                    <Check className="w-3 h-3 text-emerald-600" />
-                                    <span>Disalin</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="w-3 h-3" />
-                                    <span>Salin</span>
-                                  </>
-                                )}
-                              </button>
-                            </div>
-
-                            <div className="flex items-center justify-between gap-2 bg-white px-3.5 py-2.5 rounded-lg border-2 border-black">
-                              <div className="min-w-0">
-                                <span className="text-[9px] font-black uppercase text-neutral-500 block">
-                                  Password
-                                </span>
-                                <span className="text-xs font-black text-[#DC2626] font-mono truncate block">
-                                  {generatedAccount.password}
-                                </span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleCopyField('password', generatedAccount.password)
-                                }
-                                className="neo-btn-sm px-2.5 py-1 rounded-md bg-neutral-100 hover:bg-amber-100 text-[10px] font-black text-black flex items-center gap-1 shrink-0 cursor-pointer"
-                              >
-                                {copiedField === 'password' ? (
-                                  <>
-                                    <Check className="w-3 h-3 text-emerald-600" />
-                                    <span>Disalin</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="w-3 h-3" />
-                                    <span>Salin</span>
-                                  </>
-                                )}
-                              </button>
-                            </div>
-                          </div>
-
-                          <p className="text-[11px] font-bold text-amber-900">
-                            {pick({
-                              id: 'Simpan email & password di atas untuk login ke akun Anda.',
-                              en: 'Save the email & password above to log into your account.',
-                              zh: '请保存上方随机生成的邮箱与密码以便登录。',
-                              ms: 'Simpan e-mel & kata laluan di atas untuk log masuk ke akaun anda.',
-                            })}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Nomor WhatsApp */}
-                    <div>
-                      <label className="block text-[11px] font-black text-black uppercase mb-1.5 tracking-wide">
-                        {pick({
-                          id: 'NOMOR WHATSAPP (OPSIONAL UNTUK NOTIFIKASI)',
-                          en: 'WHATSAPP NUMBER (OPTIONAL FOR ALERTS)',
-                          zh: 'WHATSAPP 号码（选填，用于即时通知）',
-                          ms: 'NOMBOR WHATSAPP (PILIHAN UNTUK NOTIFIKASI)',
-                        })}
-                      </label>
-                      <input
-                        type="tel"
-                        placeholder="08123456789"
-                        value={customerWhatsApp}
-                        onChange={(e) => setCustomerWhatsApp(e.target.value)}
-                        className="neo-input w-full px-4 py-3 text-sm rounded-xl text-black font-bold placeholder-neutral-400"
-                      />
-                    </div>
-                  </div>
-                </section>
-
-                {/* Card 2: PILIH METODE PEMBAYARAN */}
-                <section className="neo-card rounded-2xl p-5 sm:p-7 neo-scroll-reveal-delay-1">
-                  <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-black font-display mb-4">
-                    {pick({
-                      id: 'PILIH METODE PEMBAYARAN',
-                      en: 'SELECT PAYMENT METHOD',
-                      zh: '选择付款方式',
-                      ms: 'PILIH KAEDAH PEMBAYARAN',
-                    })}
-                  </h2>
-
-                  <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('QRIS')}
-                      className={`py-4 px-4 rounded-xl flex items-center justify-center cursor-pointer ${!isUsdtSelected
-                        ? 'neo-btn-red-shadow bg-[#FEF2F2] text-black'
-                        : 'neo-btn bg-white text-black hover:bg-neutral-50'
-                        }`}
-                    >
-                      <span className="text-sm font-black uppercase tracking-wide">QRIS</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('USDT_BEP20')}
-                      className={`py-4 px-4 rounded-xl flex items-center justify-center cursor-pointer ${isUsdtSelected
-                        ? 'bg-emerald-50 border-2 border-emerald-700 shadow-[4px_4px_0px_#047857] text-black hover:-translate-x-0.5 hover:-translate-y-0.5'
-                        : 'neo-btn bg-white text-black hover:bg-neutral-50'
-                        }`}
-                    >
-                      <span className="text-sm font-black uppercase tracking-wide">
-                        USDT (BEP20)
-                      </span>
-                    </button>
-                  </div>
-                </section>
-              </div>
-
-              {/* RIGHT COLUMN (~40%, STICKY): RINGKASAN PESANAN */}
-              <aside className="lg:col-span-5 lg:sticky lg:top-24 neo-sticky-card">
-                <section className="neo-card rounded-2xl p-5 sm:p-7 neo-scroll-reveal-delay-2">
-                  <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight text-black font-display mb-4">
-                    {pick({
-                      id: 'RINGKASAN PESANAN',
-                      en: 'ORDER SUMMARY',
-                      zh: '订单摘要',
-                      ms: 'RINGKASAN PESANAN',
-                    })}
-                  </h2>
-
-                  <span className="text-[10px] font-black uppercase tracking-wider text-neutral-600 block mb-2.5">
-                    {pick({
-                      id: `PRODUK YANG DIPILIH (${items.length} ITEM):`,
-                      en: `SELECTED PRODUCTS (${items.length} ITEMS):`,
-                      zh: `已选商品 (${items.length} 件):`,
-                      ms: `PRODUK YANG DIPILIH (${items.length} ITEM):`,
-                    })}
-                  </span>
-
-                  {/* Product Items List */}
-                  <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1 mb-5">
-                    {items.map((item, idx) => {
-                      const catalogProduct =
-                        FLASH_SALE_PRODUCTS.find((p) => p.id === item.product.id) ||
-                        ALL_PRODUCTS.find((p) => p.id === item.product.id) ||
-                        item.product;
-                      const locProd = localizeProduct(catalogProduct, language);
-                      const itemNormalUnitIdr =
-                        item.product.selectedTier?.price ??
-                        catalogProduct.priceIdr ??
-                        item.product.priceIdr ??
-                        convertUsdToIdr(item.finalPriceUsd);
-                      const itemStoreOriginalUnitIdr = !item.product.selectedTier
-                        ? catalogProduct.originalPriceIdr ||
-                          item.product.originalPriceIdr ||
-                          (catalogProduct.originalPriceUsd
-                            ? convertUsdToIdr(catalogProduct.originalPriceUsd)
-                            : 0)
-                        : 0;
-                      const itemPricing = resolveResellerDisplayPricing({
-                        sellingPriceIdr: itemNormalUnitIdr,
-                        originalPriceIdr: itemStoreOriginalUnitIdr,
-                        isApprovedReseller,
-                      });
-                      const itemBaseIdr = itemPricing.finalPriceIdr;
-
-                      return (
-                        <div
-                          key={idx}
-                          className="neo-card-sm rounded-xl p-3 flex items-center justify-between gap-3"
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <BrandLogo
-                              brand={item.product.brand}
-                              size="sm"
-                              imageUrl={catalogProduct.imageUrl}
-                              alt={locProd.name}
-                            />
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <h3 className="font-black text-black text-xs sm:text-sm uppercase font-display truncate">
-                                  {locProd.name}
-                                </h3>
-                                {itemPricing.isResellerDiscountApplied && (
-                                  <span className="text-[9px] font-black bg-emerald-600 text-white px-1.5 py-0.5 rounded-md border border-black">
-                                    Reseller -20%
-                                  </span>
-                                )}
-                              </div>
-                              <span className="text-[11px] text-neutral-600 font-bold block">
-                                Qty: {item.quantity} •{' '}
-                                {item.product.selectedTier?.label || locProd.durationBadge}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <span className="font-black text-[#DC2626] text-xs sm:text-sm font-mono block">
-                              {formatPriceByLanguage(itemBaseIdr * item.quantity, language)}
-                            </span>
-                            {itemPricing.strikethroughPriceIdr && (
-                              <span className="text-[10px] text-neutral-400 line-through block font-mono">
-                                {formatPriceByLanguage(
-                                  itemPricing.strikethroughPriceIdr * item.quantity,
-                                  language
-                                )}
-                              </span>
-                            )}
-                            {item.quantity > 1 && (
-                              <span className="text-[10px] text-neutral-500 block font-mono">
-                                ({formatPriceByLanguage(itemBaseIdr, language)} / item)
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Price Breakdown */}
-                  <div className="space-y-2.5 text-xs sm:text-sm pt-3 border-t border-neutral-200">
-                    <div className="flex items-center justify-between text-neutral-700 font-bold">
-                      <span>
-                        {pick({
-                          id: `Subtotal (${items.length} item):`,
-                          en: `Subtotal (${items.length} items):`,
-                          zh: `商品小计 (${items.length} 件):`,
-                          ms: `Subjumlah (${items.length} item):`,
-                        })}
-                      </span>
-                      <span className="font-black text-black font-mono">
-                        {isUsdtSelected
-                          ? formatUsdt(
-                              resellerDiscountTotalIdr > 0
-                                ? convertIdrToUsdt(normalSubtotalIdr)
-                                : previewTotalUsdt
-                            )
-                          : formatPriceByLanguage(
-                              resellerDiscountTotalIdr > 0 ? normalSubtotalIdr : baseTotalIdr,
-                              language
-                            )}
-                      </span>
-                    </div>
-
-                    {resellerDiscountTotalIdr > 0 && (
-                      <div className="flex items-center justify-between text-emerald-700 font-black">
-                        <span>Diskon Reseller (-20%):</span>
-                        <span className="font-mono">
-                          -
-                          {isUsdtSelected
-                            ? formatUsdt(convertIdrToUsdt(resellerDiscountTotalIdr))
-                            : formatPriceByLanguage(resellerDiscountTotalIdr, language)}
-                        </span>
                       </div>
-                    )}
 
-                    {isUsdtSelected ? (
-                      <div className="flex items-center justify-between text-neutral-700 font-bold">
-                        <span>
+                      <div>
+                        <label className="block text-[11px] font-black text-[#9CA3AF] uppercase mb-2 tracking-wider">
                           {pick({
-                            id: 'Jaringan & Biaya Layanan:',
-                            en: 'Network & Service Fee:',
-                            zh: '网络与服务费:',
-                            ms: 'Rangkaian & Caj:',
+                            id: 'ALAMAT EMAIL (PENERIMA AKUN / KREDENSIAL) *',
+                            en: 'EMAIL ADDRESS (TO RECEIVE CREDENTIALS) *',
+                            zh: '电子邮箱（用于接收账号凭据）*',
+                            ms: 'ALAMAT E-MEL (PENERIMA AKAUN / KREDENSIAL) *',
                           })}
-                        </span>
-                        <span className="font-black text-emerald-700 font-mono text-xs">
-                          BEP20 • Gratis (0 USDT)
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-between text-neutral-700 font-bold">
-                        <span className="flex items-center gap-1.5">
-                          <span>
-                            {pick({
-                              id: 'Biaya Layanan:',
-                              en: 'Service Fee:',
-                              zh: '服务费:',
-                              ms: 'Caj Perkhidmatan:',
-                            })}
-                          </span>
-                          <span className="text-[10px] bg-amber-100 text-amber-900 border border-amber-600 px-1.5 py-0.5 rounded font-mono font-black">
-                            +{uniqueCode}
-                          </span>
-                        </span>
-                        <span className="font-black text-amber-900 font-mono">
-                          +{formatPriceByLanguage(uniqueCode, language)}
-                        </span>
-                      </div>
-                    )}
+                        </label>
 
-                    {!isUsdtSelected && language !== 'id' && (
-                      <div className="flex items-center justify-between text-neutral-700 font-bold">
-                        <span>Total dalam Rupiah (QRIS):</span>
-                        <span className="font-black text-black font-mono">
-                          {formatIdr(previewFinalTotalIdr)}
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Total Row */}
-                    <div className="flex items-baseline justify-between pt-3.5 mt-2 border-t-2 border-black">
-                      <span className="text-sm sm:text-base font-black text-black">
-                        {pick({
-                          id: 'Total Pembayaran:',
-                          en: 'Total Payment:',
-                          zh: '应付总金额:',
-                          ms: 'Jumlah Bayaran:',
-                        })}
-                      </span>
-                      <div className="text-right">
-                        <span
-                          className={`text-xl sm:text-2xl font-black font-mono block ${isUsdtSelected ? 'text-emerald-700' : 'text-[#DC2626]'
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEmailMode('use_mine');
+                              setCheckoutError(null);
+                            }}
+                            className={`py-2.5 px-4 rounded-[2px] text-xs font-black uppercase tracking-wide cursor-pointer flex items-center justify-center gap-1.5 border-[2.5px] ${
+                              emailMode === 'use_mine'
+                                ? 'bg-[#C8FF00] text-[#0B0D12] border-[#0B0D12] shadow-[3px_3px_0px_#000000]'
+                                : 'bg-[#0B0D12] text-[#FAFAFA] border-[#FAFAFA]/40 hover:border-[#C8FF00]'
                             }`}
-                        >
-                          {isUsdtSelected
-                            ? formatUsdt(previewTotalUsdt)
-                            : formatPriceByLanguage(previewFinalTotalIdr, language)}
-                        </span>
-                        {(isUsdtSelected || language !== 'id') && (
-                          <span className="text-[11px] text-neutral-500 font-bold font-mono block">
-                            ≈ {formatIdr(previewFinalTotalIdr)}
-                          </span>
+                          >
+                            {pick({ id: 'PAKAI AKUN SAYA', en: 'USE MY ACCOUNT', zh: '使用我的邮箱', ms: 'GUNA AKAUN SAYA' })}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEmailMode('create_new');
+                              setCheckoutError(null);
+                            }}
+                            className={`py-2.5 px-4 rounded-[2px] text-xs font-black uppercase tracking-wide cursor-pointer flex items-center justify-center gap-1.5 border-[2.5px] ${
+                              emailMode === 'create_new'
+                                ? 'bg-[#00E5FF] text-[#0B0D12] border-[#0B0D12] shadow-[3px_3px_0px_#000000]'
+                                : 'bg-[#0B0D12] text-[#FAFAFA] border-[#FAFAFA]/40 hover:border-[#00E5FF]'
+                            }`}
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            <span>
+                              {pick({ id: 'BUAT AKUN BARU', en: 'CREATE NEW ACCOUNT', zh: '创建新账号', ms: 'BUAT AKAUN BARU' })}
+                            </span>
+                          </button>
+                        </div>
+
+                        {emailMode === 'use_mine' ? (
+                          <input
+                            type="email"
+                            required
+                            placeholder="email@anda.com"
+                            value={customerEmail}
+                            onChange={(e) => setCustomerEmail(e.target.value)}
+                            className="neo-input w-full px-4 py-3 text-sm font-bold"
+                          />
+                        ) : (
+                          <div className="p-4 bg-[#0B0D12] border-[2.5px] border-[#00E5FF] rounded-[2px] space-y-3">
+                            <div className="flex items-center gap-1.5">
+                              <Lock className="w-3.5 h-3.5 text-[#C8FF00] shrink-0" />
+                              <span className="text-[11px] font-black uppercase text-[#00E5FF] tracking-wide">
+                                {(() => {
+                                  const productNames = items
+                                    .map((item) => localizeProduct(item.product, language).name)
+                                    .join(', ');
+                                  return pick({
+                                    id: `Akun untuk ${productNames}`,
+                                    en: `Account for ${productNames}`,
+                                    zh: `${productNames} 专属账号`,
+                                    ms: `Akaun untuk ${productNames}`,
+                                  });
+                                })()}
+                              </span>
+                            </div>
+
+                            <div className="space-y-2">
+                              <div className="flex items-center justify-between gap-2 bg-[#141822] px-3.5 py-2.5 rounded-[2px] border-2 border-[#FAFAFA]/30">
+                                <div className="min-w-0">
+                                  <span className="text-[9px] font-black uppercase text-[#9CA3AF] block">Email</span>
+                                  <span className="text-xs font-black text-[#FAFAFA] font-mono truncate block">
+                                    {generatedAccount.email}
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyField('email', generatedAccount.email)}
+                                  className="neo-btn-sm px-2.5 py-1 bg-[#0B0D12] hover:bg-[#C8FF00] text-[10px] font-black text-[#FAFAFA] hover:text-[#0B0D12] flex items-center gap-1 shrink-0 cursor-pointer"
+                                >
+                                  {copiedField === 'email' ? (
+                                    <><Check className="w-3 h-3 text-[#C8FF00]" /><span>Disalin</span></>
+                                  ) : (
+                                    <><Copy className="w-3 h-3" /><span>Salin</span></>
+                                  )}
+                                </button>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-2 bg-[#141822] px-3.5 py-2.5 rounded-[2px] border-2 border-[#FAFAFA]/30">
+                                <div className="min-w-0">
+                                  <span className="text-[9px] font-black uppercase text-[#9CA3AF] block">Password</span>
+                                  <span className="text-xs font-black text-[#C8FF00] font-mono truncate block">
+                                    {generatedAccount.password}
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyField('password', generatedAccount.password)}
+                                  className="neo-btn-sm px-2.5 py-1 bg-[#0B0D12] hover:bg-[#C8FF00] text-[10px] font-black text-[#FAFAFA] hover:text-[#0B0D12] flex items-center gap-1 shrink-0 cursor-pointer"
+                                >
+                                  {copiedField === 'password' ? (
+                                    <><Check className="w-3 h-3 text-[#C8FF00]" /><span>Disalin</span></>
+                                  ) : (
+                                    <><Copy className="w-3 h-3" /><span>Salin</span></>
+                                  )}
+                                </button>
+                              </div>
+                            </div>
+
+                            <p className="text-[11px] font-bold text-[#9CA3AF]">
+                              {pick({
+                                id: 'Simpan email & password di atas untuk login ke akun Anda.',
+                                en: 'Save the email & password above to log into your account.',
+                                zh: '请保存上方随机生成的邮箱与密码以便登录。',
+                                ms: 'Simpan e-mel & kata laluan di atas untuk log masuk ke akaun anda.',
+                              })}
+                            </p>
+                          </div>
                         )}
                       </div>
-                    </div>
-                  </div>
 
-                  {/* Primary CTA Button */}
-                  <button
-                    type="submit"
-                    disabled={isLoadingCheckout}
-                    className={`neo-btn w-full mt-5 py-3.5 sm:py-4 rounded-xl text-white text-xs sm:text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 ${isUsdtSelected
-                      ? 'bg-emerald-600 hover:bg-emerald-700'
-                      : 'bg-[#DC2626] hover:bg-[#B91C1C]'
-                      }`}
-                  >
-                    {isLoadingCheckout ? (
-                      <>
-                        <RefreshCw className="w-4 h-4 animate-spin" />
+                      <div>
+                        <label className="block text-[11px] font-black text-[#9CA3AF] uppercase mb-1.5 tracking-wider">
+                          {pick({
+                            id: 'NOMOR WHATSAPP (OPSIONAL UNTUK NOTIFIKASI)',
+                            en: 'WHATSAPP NUMBER (OPTIONAL FOR ALERTS)',
+                            zh: 'WHATSAPP 号码（选填）',
+                            ms: 'NOMBOR WHATSAPP (PILIHAN)',
+                          })}
+                        </label>
+                        <input
+                          type="tel"
+                          placeholder="08123456789"
+                          value={customerWhatsApp}
+                          onChange={(e) => setCustomerWhatsApp(e.target.value)}
+                          className="neo-input w-full px-4 py-3 text-sm font-bold"
+                        />
+                      </div>
+                    </div>
+                  </section>
+                </Reveal>
+
+                <Reveal immediate delayMs={200} durationMs={1000}>
+                  <section className="neo-card p-5 sm:p-7">
+                    <h2 className="text-base sm:text-lg font-extrabold uppercase tracking-tight text-[#FAFAFA] font-display mb-4">
+                      {pick({
+                        id: 'PILIH METODE PEMBAYARAN',
+                        en: 'SELECT PAYMENT METHOD',
+                        zh: '选择付款方式',
+                        ms: 'PILIH KAEDAH PEMBAYARAN',
+                      })}
+                    </h2>
+
+                    <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod('QRIS')}
+                        className={`py-4 px-4 rounded-[2px] flex flex-col items-center justify-center gap-1 cursor-pointer border-[2.5px] ${
+                          !isUsdtSelected
+                            ? 'bg-[#C8FF00] text-[#0B0D12] border-[#0B0D12] shadow-[5px_5px_0px_#000000]'
+                            : 'bg-[#0B0D12] text-[#FAFAFA] border-[#FAFAFA]/40 hover:border-[#C8FF00]'
+                        }`}
+                      >
+                        <span className="text-sm font-black uppercase tracking-wide">DYNAMIC QRIS</span>
+                        <span className={`text-[10px] font-bold uppercase ${!isUsdtSelected ? 'text-[#0B0D12]/80' : 'text-[#9CA3AF]'}`}>
+                          AUTO AMOUNT • IDR
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod('USDT_BEP20')}
+                        className={`py-4 px-4 rounded-[2px] flex flex-col items-center justify-center gap-1 cursor-pointer border-[2.5px] ${
+                          isUsdtSelected
+                            ? 'bg-[#00E5FF] text-[#0B0D12] border-[#0B0D12] shadow-[5px_5px_0px_#000000]'
+                            : 'bg-[#0B0D12] text-[#FAFAFA] border-[#FAFAFA]/40 hover:border-[#00E5FF]'
+                        }`}
+                      >
+                        <span className="text-sm font-black uppercase tracking-wide">USDT (BEP20)</span>
+                        <span className={`text-[10px] font-bold uppercase ${isUsdtSelected ? 'text-[#0B0D12]/80' : 'text-[#9CA3AF]'}`}>
+                          BNB SMART CHAIN
+                        </span>
+                      </button>
+                    </div>
+                  </section>
+                </Reveal>
+              </div>
+
+              {/* RIGHT COLUMN: RINGKASAN PESANAN & HIGHLIGHTED UNIQUE CODE */}
+              <aside className="lg:col-span-5 lg:sticky lg:top-24">
+                <Reveal immediate delayMs={300} durationMs={1050}>
+                  <section className="neo-card-lime p-5 sm:p-7">
+                    <h2 className="text-lg sm:text-xl font-extrabold uppercase tracking-tight text-[#FAFAFA] font-display mb-4">
+                      {pick({ id: 'RINGKASAN PESANAN', en: 'ORDER SUMMARY', zh: '订单摘要', ms: 'RINGKASAN PESANAN' })}
+                    </h2>
+
+                    <span className="text-[10px] font-black uppercase tracking-wider text-[#9CA3AF] block mb-2.5">
+                      {pick({
+                        id: `PRODUK YANG DIPILIH (${items.length} ITEM):`,
+                        en: `SELECTED PRODUCTS (${items.length} ITEMS):`,
+                        zh: `已选商品 (${items.length} 件):`,
+                        ms: `PRODUK YANG DIPILIH (${items.length} ITEM):`,
+                      })}
+                    </span>
+
+                    <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1 mb-5 slim-scrollbar">
+                      {items.map((item, idx) => {
+                        const catalogProduct =
+                          FLASH_SALE_PRODUCTS.find((p) => p.id === item.product.id) ||
+                          ALL_PRODUCTS.find((p) => p.id === item.product.id) ||
+                          item.product;
+                        const locProd = localizeProduct(catalogProduct, language);
+                        const itemNormalUnitIdr =
+                          item.product.selectedTier?.price ??
+                          catalogProduct.priceIdr ??
+                          item.product.priceIdr ??
+                          convertUsdToIdr(item.finalPriceUsd);
+                        const itemStoreOriginalUnitIdr = !item.product.selectedTier
+                          ? catalogProduct.originalPriceIdr ||
+                            item.product.originalPriceIdr ||
+                            (catalogProduct.originalPriceUsd
+                              ? convertUsdToIdr(catalogProduct.originalPriceUsd)
+                              : 0)
+                          : 0;
+                        const itemPricing = resolveResellerDisplayPricing({
+                          sellingPriceIdr: itemNormalUnitIdr,
+                          originalPriceIdr: itemStoreOriginalUnitIdr,
+                          isApprovedReseller,
+                        });
+                        const itemBaseIdr = itemPricing.finalPriceIdr;
+
+                        return (
+                          <div key={idx} className="neo-card-sm p-3 flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <BrandLogo
+                                brand={item.product.brand}
+                                size="sm"
+                                imageUrl={catalogProduct.imageUrl}
+                                alt={locProd.name}
+                              />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <h3 className="font-black text-[#FAFAFA] text-xs sm:text-sm uppercase font-display truncate">
+                                    {locProd.name}
+                                  </h3>
+                                  {itemPricing.isResellerDiscountApplied && (
+                                    <span className="text-[9px] font-black bg-[#00E5FF] text-[#0B0D12] px-1.5 py-0.5 rounded-[2px]">
+                                      Reseller -20%
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="text-[11px] text-[#9CA3AF] font-bold block">
+                                  Qty: {item.quantity} • {item.product.selectedTier?.label || locProd.durationBadge}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <span className="font-black text-[#C8FF00] text-xs sm:text-sm font-mono block">
+                                {formatPriceByLanguage(itemBaseIdr * item.quantity, language)}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Price Breakdown */}
+                    <div className="space-y-2.5 text-xs sm:text-sm pt-3 border-t-2 border-[#FAFAFA]/15">
+                      <div className="flex items-center justify-between text-[#9CA3AF] font-bold">
+                        <span>{pick({ id: 'Harga Produk:', en: 'Base Product Price:', zh: '商品小计:', ms: 'Harga Produk:' })}</span>
+                        <span className="font-black text-[#FAFAFA] font-mono">
+                          {isUsdtSelected
+                            ? formatUsdt(
+                                resellerDiscountTotalIdr > 0
+                                  ? convertIdrToUsdt(normalSubtotalIdr)
+                                  : previewTotalUsdt
+                              )
+                            : formatIdr(resellerDiscountTotalIdr > 0 ? normalSubtotalIdr : baseTotalIdr)}
+                        </span>
+                      </div>
+
+                      {resellerDiscountTotalIdr > 0 && (
+                        <div className="flex items-center justify-between text-[#00E5FF] font-black">
+                          <span>Diskon Reseller (-20%):</span>
+                          <span className="font-mono">
+                            -
+                            {isUsdtSelected
+                              ? formatUsdt(convertIdrToUsdt(resellerDiscountTotalIdr))
+                              : formatIdr(resellerDiscountTotalIdr)}
+                          </span>
+                        </div>
+                      )}
+
+                      {isUsdtSelected ? (
+                        <div className="flex items-center justify-between text-[#9CA3AF] font-bold">
+                          <span>{pick({ id: 'Jaringan:', en: 'Network:', zh: '网络:', ms: 'Rangkaian:' })}</span>
+                          <span className="font-black text-[#00E5FF] font-mono text-xs">
+                            BEP20 • 0 USDT Fee
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between text-[#9CA3AF] font-bold">
+                          <span className="flex items-center gap-1.5">
+                            <span>{pick({ id: 'Kode Unik Verifikasi:', en: 'Unique Code:', zh: '唯一验证码:', ms: 'Kod Unik:' })}</span>
+                            <span className="text-[10px] bg-[#C8FF00] text-[#0B0D12] px-1.5 py-0.5 rounded-[2px] font-mono font-black">
+                              +{uniqueCode}
+                            </span>
+                          </span>
+                          <span className="font-black text-[#C8FF00] font-mono">
+                            +{formatIdr(uniqueCode)}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Final Exact Total */}
+                      <div className="flex items-baseline justify-between pt-3.5 mt-2 border-t-2 border-[#FAFAFA]">
+                        <span className="text-sm sm:text-base font-black text-[#FAFAFA] uppercase">
+                          {pick({ id: 'Total Exact:', en: 'Exact Total:', zh: '应付总额:', ms: 'Jumlah Tepat:' })}
+                        </span>
+                        <div className="text-right">
+                          <span className="text-xl sm:text-2xl font-black font-mono block">
+                            {isUsdtSelected ? (
+                              <span className="text-[#00E5FF]">{formatUsdt(previewTotalUsdt)}</span>
+                            ) : (
+                              renderHighlightedIdr(previewFinalTotalIdr)
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={isLoadingCheckout}
+                      className="neo-btn-lime w-full mt-5 py-4 text-xs sm:text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    >
+                      {isLoadingCheckout ? (
+                        <>
+                          <RefreshCw className="w-4 h-4 animate-spin" />
+                          <span>
+                            {isUsdtSelected ? 'PREPARING USDT WALLET...' : 'GENERATING DYNAMIC QRIS...'}
+                          </span>
+                        </>
+                      ) : (
                         <span>
                           {isUsdtSelected
-                            ? pick({
-                              id: 'MENYIAPKAN WALLET USDT (BEP20)...',
-                              en: 'PREPARING USDT (BEP20) WALLET...',
-                              zh: '正在准备 USDT (BEP20) 钱包...',
-                              ms: 'MENYEDIAKAN DOMPET USDT (BEP20)...',
-                            })
-                            : pick({
-                              id: 'MEMBUAT DYNAMIC QRIS...',
-                              en: 'GENERATING DYNAMIC QRIS...',
-                              zh: '正在生成动态 QRIS...',
-                              ms: 'MENJANA DYNAMIC QRIS...',
-                            })}
+                            ? pick({ id: 'LANJUT KE USDT (BEP20)', en: 'CONTINUE TO USDT', zh: '继续 USDT 支付', ms: 'TERUSKAN KE USDT' })
+                            : pick({ id: 'GENERATE DYNAMIC QRIS', en: 'GENERATE DYNAMIC QRIS', zh: '生成动态 QRIS', ms: 'JANA DYNAMIC QRIS' })}
                         </span>
-                      </>
-                    ) : (
-                      <>
-                        <span>
-                          {pick({
-                            id: 'LANJUT',
-                            en: 'CONTINUE',
-                            zh: '继续',
-                            ms: 'TERUSKAN',
-                          })}
-                        </span>
-                      </>
-                    )}
-                  </button>
-                </section>
+                      )}
+                    </button>
+                  </section>
+                </Reveal>
               </aside>
             </form>
           </div>
         )}
 
         {/* ========================================================
-            HALAMAN 2: PEMBAYARAN QRIS/USDT & UPLOAD BUKTI (1 LAYAR)
+            HALAMAN 2: SCANNER-SAFE DYNAMIC QRIS & UPLOAD BUKTI
            ======================================================== */}
         {step === 'payment' && activeOrder && (
-          <div
-            className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10 space-y-6"
-          >
-            {/* FULL-WIDTH TOP BANNER */}
-            <div className="neo-card rounded-2xl px-5 sm:px-7 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 neo-scroll-reveal">
-              <div className="flex items-center gap-3 flex-wrap">
-                <span className="text-sm sm:text-base font-black text-black font-mono uppercase">
-                  ORDER ID: #{activeOrder.orderNumber}
-                </span>
-                {timeLeft === 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveOrder(null);
-                      setQrisPayload('');
-                      setUniqueCode(Math.floor(100 + Math.random() * 900));
-                      setStep('form');
-                    }}
-                    className="neo-btn-sm px-3 py-1 rounded-lg bg-[#DC2626] text-white text-[10px] font-black uppercase cursor-pointer"
-                  >
-                    Waktu Habis • Buat Ulang
-                  </button>
-                )}
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+            {/* ORDER ID BANNER */}
+            <Reveal immediate delayMs={100} durationMs={950}>
+              <div className="neo-card px-5 sm:px-7 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <span className="text-sm sm:text-base font-black text-[#C8FF00] font-mono uppercase">
+                    ORDER ID: #{activeOrder.orderNumber}
+                  </span>
+                  <span className="text-[11px] font-bold text-[#9CA3AF] uppercase">
+                    • {activeOrder.customerEmail}
+                  </span>
+                  {timeLeft === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveOrder(null);
+                        setQrisPayload('');
+                        setUniqueCode(Math.floor(100 + Math.random() * 900));
+                        setStep('form');
+                      }}
+                      className="neo-btn-lime px-3 py-1 text-[10px] font-black uppercase cursor-pointer"
+                    >
+                      Waktu Habis • Buat Ulang
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            </Reveal>
 
-            {/* 2-COLUMN 50/50 GRID: LEFT QRIS/USDT | RIGHT UPLOAD + HELP */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-start">
               {/* LEFT COLUMN: QRIS OR USDT CARD */}
-              {activeOrder.paymentMethodCode === 'USDT_BEP20' ? (
-                <section className="neo-card rounded-2xl p-5 sm:p-7 flex flex-col items-center text-center neo-scroll-reveal-delay-1">
-                  <div className="flex items-center justify-center gap-2 mb-3">
-                    <span className="bg-amber-400 text-black text-[11px] font-black px-3 py-1 rounded-md border-2 border-black shadow-[2px_2px_0px_#000]">
-                      BNB SMART CHAIN
-                    </span>
-                    <span className="bg-emerald-600 text-white text-[11px] font-black px-3 py-1 rounded-md border-2 border-black shadow-[2px_2px_0px_#000]">
-                      USDT (BEP20)
-                    </span>
-                  </div>
-
-                  <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight text-black font-display mb-4">
-                    TOKO KELONTONG • CRYPTO WALLET
-                  </h2>
-
-                  <div className="bg-white p-4 rounded-2xl border-2 border-black shadow-[4px_4px_0px_#000] max-w-[270px] w-full flex flex-col items-center">
-                    <img
-                      src="/foto/usdt-bep20.png"
-                      alt="QR Wallet USDT (BEP20)"
-                      className="w-full h-auto max-w-[220px] aspect-square object-contain rounded-lg"
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleDownloadQrImage}
-                    className="neo-btn-sm mt-4 px-5 py-2.5 rounded-xl bg-white hover:bg-[#F5F3EE] text-black text-xs font-black uppercase tracking-wide flex items-center gap-2 cursor-pointer"
-                  >
-                    <Download className="w-4 h-4 stroke-[2.5]" />
-                    <span>SIMPAN / DOWNLOAD QR</span>
-                  </button>
-
-                  <div className="w-full mt-4 px-3 py-2 bg-amber-100 border-2 border-black rounded-xl text-[11px] font-black text-amber-950">
-                    ⚠️ Wajib kirim lewat jaringan: {USDT_BEP20_NETWORK}
-                  </div>
-
-                  {/* Wallet Address Box */}
-                  <div className="w-full mt-3 bg-[#F5F2EA] border-2 border-black rounded-xl p-3.5 text-left">
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <span className="text-[10px] font-black uppercase text-neutral-600">
-                        ALAMAT WALLET USDT (BEP20):
+              <Reveal immediate delayMs={200} durationMs={980}>
+                {activeOrder.paymentMethodCode === 'USDT_BEP20' ? (
+                  <section className="neo-card p-5 sm:p-7 flex flex-col items-center text-center">
+                    <div className="flex items-center justify-center gap-2 mb-3">
+                      <span className="bg-[#C8FF00] text-[#0B0D12] text-[11px] font-black px-3 py-1 rounded-[2px] border-2 border-[#0B0D12]">
+                        BNB SMART CHAIN
                       </span>
+                      <span className="bg-[#00E5FF] text-[#0B0D12] text-[11px] font-black px-3 py-1 rounded-[2px] border-2 border-[#0B0D12]">
+                        USDT (BEP20)
+                      </span>
+                    </div>
+
+                    <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight text-[#FAFAFA] font-display mb-4">
+                      VELOAI • CRYPTO WALLET
+                    </h2>
+
+                    {/* SCANNER-SAFE WHITE CONTAINER */}
+                    <div className="bg-[#FFFFFF] p-5 sm:p-6 rounded-[2px] border-[3px] border-[#000000] shadow-[6px_6px_0px_#C8FF00] max-w-[280px] w-full flex flex-col items-center">
+                      <img
+                        src="/foto/usdt-bep20.png"
+                        alt="QR Wallet USDT (BEP20)"
+                        className="w-full h-auto max-w-[220px] aspect-square object-contain"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleDownloadQrImage}
+                      className="neo-btn-sm mt-5 px-5 py-2.5 bg-[#0B0D12] hover:bg-[#C8FF00] text-[#FAFAFA] hover:text-[#0B0D12] text-xs font-black uppercase tracking-wide flex items-center gap-2 cursor-pointer"
+                    >
+                      <Download className="w-4 h-4 stroke-[2.5]" />
+                      <span>SIMPAN / DOWNLOAD QR</span>
+                    </button>
+
+                    <div className="w-full mt-4 px-3 py-2 bg-[#0B0D12] border-2 border-[#C8FF00] rounded-[2px] text-[11px] font-black text-[#C8FF00]">
+                      ⚠️ Wajib kirim lewat jaringan: {USDT_BEP20_NETWORK}
+                    </div>
+
+                    <div className="w-full mt-3 bg-[#0B0D12] border-2 border-[#FAFAFA]/40 rounded-[2px] p-3.5 text-left">
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <span className="text-[10px] font-black uppercase text-[#9CA3AF]">
+                          ALAMAT WALLET USDT (BEP20):
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopyField(
+                              'wallet',
+                              activeOrder.cryptoWalletAddress || USDT_BEP20_WALLET_ADDRESS
+                            )
+                          }
+                          className="neo-btn-sm px-2.5 py-1 bg-[#141822] hover:bg-[#C8FF00] text-[10px] font-black uppercase text-[#FAFAFA] hover:text-[#0B0D12] flex items-center gap-1 cursor-pointer"
+                        >
+                          {copiedField === 'wallet' ? (
+                            <><Check className="w-3 h-3 text-[#C8FF00]" /><span>DISALIN</span></>
+                          ) : (
+                            <><Copy className="w-3 h-3" /><span>SALIN</span></>
+                          )}
+                        </button>
+                      </div>
+                      <div className="bg-[#141822] px-3 py-2 rounded-[2px] border border-[#FAFAFA]/20 font-mono text-xs font-black text-[#FAFAFA] break-all allow-select">
+                        {activeOrder.cryptoWalletAddress || USDT_BEP20_WALLET_ADDRESS}
+                      </div>
+                    </div>
+
+                    <div className="w-full mt-3 bg-[#0B0D12] border-2 border-[#00E5FF] rounded-[2px] p-4 flex items-center justify-between gap-3 text-left">
+                      <div>
+                        <span className="text-[10px] font-black uppercase text-[#9CA3AF] block">
+                          NOMINAL TEPAT USDT:
+                        </span>
+                        <span className="text-2xl sm:text-3xl font-black text-[#00E5FF] font-mono block mt-0.5">
+                          {formatUsdt(activeOrder.totalUsdt || 0)}
+                        </span>
+                        <span className="text-[11px] font-bold text-[#9CA3AF] font-mono">
+                          ≈ {formatIdr(activeOrder.finalTotalIdr)}
+                        </span>
+                      </div>
                       <button
                         type="button"
                         onClick={() =>
-                          handleCopyField(
-                            'wallet',
-                            activeOrder.cryptoWalletAddress || USDT_BEP20_WALLET_ADDRESS
-                          )
+                          handleCopyField('usdt_amount', Number(activeOrder.totalUsdt || 0).toFixed(2))
                         }
-                        className="neo-btn-sm px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 text-[10px] font-black uppercase text-black flex items-center gap-1 cursor-pointer"
+                        className="neo-btn-sm px-3.5 py-2 bg-[#141822] hover:bg-[#C8FF00] text-xs font-black uppercase text-[#FAFAFA] hover:text-[#0B0D12] flex items-center gap-1.5 cursor-pointer shrink-0"
                       >
-                        {copiedField === 'wallet' ? (
-                          <>
-                            <Check className="w-3 h-3 text-emerald-600" />
-                            <span>DISALIN</span>
-                          </>
+                        {copiedField === 'usdt_amount' ? (
+                          <><Check className="w-3.5 h-3.5 text-[#C8FF00]" /><span>DISALIN</span></>
                         ) : (
-                          <>
-                            <Copy className="w-3 h-3" />
-                            <span>SALIN</span>
-                          </>
+                          <><Copy className="w-3.5 h-3.5" /><span>SALIN</span></>
                         )}
                       </button>
                     </div>
-                    <div className="bg-white px-3 py-2 rounded-lg border-2 border-black font-mono text-xs font-black text-black break-all allow-select">
-                      {activeOrder.cryptoWalletAddress || USDT_BEP20_WALLET_ADDRESS}
+                  </section>
+                ) : (
+                  /* SCANNER-SAFE DYNAMIC QRIS CARD */
+                  <section className="neo-card-lime p-5 sm:p-7 flex flex-col items-center text-center">
+                    <div className="flex items-center justify-center gap-2 mb-3">
+                      <span className="bg-[#00E5FF] text-[#0B0D12] text-[11px] font-black px-3 py-1 rounded-[2px] border-2 border-[#0B0D12] tracking-wide uppercase">
+                        DYNAMIC QRIS EMVCO
+                      </span>
+                      <span className="bg-[#C8FF00] text-[#0B0D12] text-[11px] font-black px-3 py-1 rounded-[2px] border-2 border-[#0B0D12] tracking-wide uppercase">
+                        AUTO-FILL NOMINAL
+                      </span>
                     </div>
-                  </div>
 
-                  {/* Exact USDT Amount Box */}
-                  <div className="w-full mt-3 bg-[#F5F2EA] border-2 border-black rounded-xl p-4 flex items-center justify-between gap-3 text-left">
-                    <div>
-                      <span className="text-[10px] font-black uppercase text-neutral-600 block">
-                        JUMLAH NOMINAL TEPAT YANG HARUS DIBAYAR:
-                      </span>
-                      <span className="text-2xl sm:text-3xl font-black text-emerald-700 font-mono block mt-0.5">
-                        {formatUsdt(activeOrder.totalUsdt || 0)}
-                      </span>
-                      <span className="text-[11px] font-bold text-neutral-600 font-mono">
-                        ≈ {formatIdr(activeOrder.finalTotalIdr)}
+                    <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight text-[#FAFAFA] font-display mb-1">
+                      SCAN QRIS UNTUK BAYAR
+                    </h2>
+                    <p className="text-[11px] font-bold text-[#9CA3AF] mb-5">
+                      Nominal exact sudah tertanam otomatis di dalam QRIS (GoPay, OVO, DANA, ShopeePay, m-Banking).
+                    </p>
+
+                    {/* STRICT PURE-WHITE SCANNER-SAFE QR CONTAINER (>= 20px QUIET ZONE) */}
+                    <div
+                      ref={qrContainerRef}
+                      className="bg-[#FFFFFF] p-6 rounded-[2px] border-[3px] border-[#000000] shadow-[6px_6px_0px_#C8FF00] max-w-[300px] w-full flex flex-col items-center"
+                    >
+                      {qrisPayload ? (
+                        <QRCodeSVG
+                          value={qrisPayload}
+                          size={248}
+                          level="M"
+                          bgColor="#FFFFFF"
+                          fgColor="#000000"
+                          includeMargin={false}
+                          className="w-full h-auto max-w-[248px] aspect-square"
+                        />
+                      ) : (
+                        <img
+                          src="/foto/qris.png"
+                          alt="Dynamic QRIS"
+                          className="w-full h-auto object-contain"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = '/qris.png';
+                          }}
+                        />
+                      )}
+                      <span className="mt-3 text-[10px] font-black uppercase tracking-widest text-[#0B0D12] font-mono">
+                        NMID: ID1025428862870
                       </span>
                     </div>
+
                     <button
                       type="button"
-                      onClick={() =>
-                        handleCopyField(
-                          'usdt_amount',
-                          Number(activeOrder.totalUsdt || 0).toFixed(2)
-                        )
-                      }
-                      className="neo-btn-sm px-3.5 py-2 rounded-lg bg-white hover:bg-amber-100 text-xs font-black uppercase text-black flex items-center gap-1.5 cursor-pointer shrink-0"
+                      onClick={handleDownloadQrImage}
+                      className="neo-btn-sm mt-5 px-5 py-2.5 bg-[#0B0D12] hover:bg-[#C8FF00] text-[#FAFAFA] hover:text-[#0B0D12] text-xs font-black uppercase tracking-wide flex items-center gap-2 cursor-pointer"
                     >
-                      {copiedField === 'usdt_amount' ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>DISALIN</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>SALIN</span>
-                        </>
-                      )}
+                      <Download className="w-4 h-4 stroke-[2.5]" />
+                      <span>SIMPAN / DOWNLOAD QRIS</span>
                     </button>
-                  </div>
-                </section>
-              ) : (
-                /* QRIS CARD */
-                <section className="neo-card rounded-2xl p-5 sm:p-7 flex flex-col items-center text-center neo-scroll-reveal-delay-1">
-                  {/* Top Badges: ALIPAY+ & QRIS */}
-                  <div className="flex items-center justify-center gap-2 mb-3">
-                    <span className="bg-[#1677FF] text-white text-[11px] font-black px-3 py-1 rounded-md border-2 border-black shadow-[2px_2px_0px_#000] tracking-wide">
-                      ALIPAY+
-                    </span>
-                    <span className="bg-[#DC2626] text-white text-[11px] font-black px-3 py-1 rounded-md border-2 border-black shadow-[2px_2px_0px_#000] tracking-wide">
-                      QRIS
-                    </span>
-                  </div>
 
-                  {/* Merchant Name */}
-                  <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight text-black font-display mb-4">
-                    TOKO KELONTONG
-                  </h2>
+                    {/* PRICE BREAKDOWN + HIGHLIGHTED UNIQUE CODE */}
+                    <div className="w-full mt-5 bg-[#0B0D12] border-[2.5px] border-[#FAFAFA] rounded-[2px] p-4 space-y-2.5 text-left">
+                      <div className="flex items-center justify-between text-xs font-bold text-[#9CA3AF]">
+                        <span>Harga Produk:</span>
+                        <span className="font-mono text-[#FAFAFA]">{formatIdr(activeOrder.totalIdr)}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs font-bold text-[#9CA3AF]">
+                        <span>Kode Unik Transaksi:</span>
+                        <span className="font-mono font-black text-[#0B0D12] bg-[#C8FF00] px-2 py-0.5 rounded-[2px]">
+                          +{activeOrder.uniqueCode}
+                        </span>
+                      </div>
+                      <div className="pt-2.5 border-t-2 border-[#FAFAFA]/20 flex items-center justify-between gap-2">
+                        <div>
+                          <span className="text-[10px] font-black uppercase text-[#9CA3AF] block">
+                            TOTAL EXACT (PERHATIKAN 3 DIGIT TERAKHIR):
+                          </span>
+                          <span className="text-2xl sm:text-3xl font-black font-mono block mt-0.5">
+                            {renderHighlightedIdr(activeOrder.finalTotalIdr)}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyField('idr_amount', String(activeOrder.finalTotalIdr))}
+                          className="neo-btn-sm px-3 py-2 bg-[#141822] hover:bg-[#C8FF00] text-[#FAFAFA] hover:text-[#0B0D12] text-[10px] font-black uppercase flex items-center gap-1 cursor-pointer shrink-0"
+                        >
+                          {copiedField === 'idr_amount' ? (
+                            <><Check className="w-3.5 h-3.5 text-[#C8FF00]" /><span>DISALIN</span></>
+                          ) : (
+                            <><Copy className="w-3.5 h-3.5" /><span>SALIN</span></>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+                )}
+              </Reveal>
 
-                  {/* Large QR Code inside thick black frame */}
-                  <div
-                    ref={qrContainerRef}
-                    className="bg-white p-4 sm:p-5 rounded-2xl border-2 border-black shadow-[4px_4px_0px_#000] max-w-[290px] w-full flex flex-col items-center"
-                  >
-                    {qrisPayload ? (
-                      <QRCodeSVG
-                        value={qrisPayload}
-                        size={250}
-                        level="M"
-                        includeMargin={false}
-                        className="w-full h-auto max-w-[244px] aspect-square rounded-md"
-                      />
-                    ) : (
-                      <img
-                        src="/foto/qris.png"
-                        alt="QRIS Toko Kelontong"
-                        className="w-full h-auto object-contain rounded-lg"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src = '/qris.png';
-                        }}
-                      />
-                    )}
-                  </div>
-
-                  {/* Functional Download QRIS Button */}
-                  <button
-                    type="button"
-                    onClick={handleDownloadQrImage}
-                    className="neo-btn-sm mt-4 px-5 py-2.5 rounded-xl bg-white hover:bg-[#F5F3EE] text-black text-xs font-black uppercase tracking-wide flex items-center gap-2 cursor-pointer"
-                  >
-                    <Download className="w-4 h-4 stroke-[2.5]" />
-                    <span>SIMPAN / DOWNLOAD QRIS</span>
-                  </button>
-
-                  {/* Cream Price Box */}
-                  <div className="w-full mt-5 bg-[#F5F2EA] border-2 border-black rounded-xl p-4 flex items-center justify-center text-center">
-                    <span className="text-2xl sm:text-3xl font-black text-[#DC2626] font-mono">
-                      {formatIdr(activeOrder.finalTotalIdr)}
-                    </span>
-                  </div>
-                </section>
-              )}
-
-              {/* RIGHT COLUMN: 2 STACKED CARDS (UPLOAD PEMBAYARAN + BANTUAN & KONFIRMASI) */}
-              <div className="space-y-6">
-                {/* Card 1: UPLOAD PEMBAYARAN */}
-                <section className="neo-card rounded-2xl p-5 sm:p-7 space-y-5 neo-scroll-reveal-delay-1">
+              {/* RIGHT COLUMN: UPLOAD BUKTI + SUPPORT */}
+              <Reveal immediate delayMs={320} durationMs={1000} className="space-y-6">
+                <section className="neo-card p-5 sm:p-7 space-y-5">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-white border-2 border-black shadow-[2px_2px_0px_#000] text-black flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-[2px] bg-[#0B0D12] border-[2px] border-[#C8FF00] text-[#C8FF00] flex items-center justify-center shrink-0">
                       <UploadCloud className="w-4 h-4 stroke-[2.5]" />
                     </div>
-                    <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-black font-display">
+                    <h2 className="text-base sm:text-lg font-extrabold uppercase tracking-tight text-[#FAFAFA] font-display">
                       {pick({
-                        id: 'UPLOAD PEMBAYARAN',
+                        id: 'UPLOAD BUKTI PEMBAYARAN',
                         en: 'UPLOAD PAYMENT PROOF',
                         zh: '上传付款凭证',
                         ms: 'MUAT NAIK PEMBAYARAN',
@@ -1742,7 +1622,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     </h2>
                   </div>
 
-                  {/* Hidden file input */}
                   <input
                     type="file"
                     ref={proofFileInputRef}
@@ -1752,20 +1631,16 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   />
 
                   {proofImage ? (
-                    <div className="p-4 bg-[#F5F3EE] rounded-xl border-2 border-black shadow-[3px_3px_0px_#000] flex items-center gap-4">
-                      <div className="w-20 h-20 rounded-xl overflow-hidden bg-white border-2 border-black shrink-0 flex items-center justify-center">
-                        <img
-                          src={proofImage}
-                          alt="Bukti Transfer"
-                          className="w-full h-full object-cover"
-                        />
+                    <div className="p-4 bg-[#0B0D12] rounded-[2px] border-[2.5px] border-[#C8FF00] flex items-center gap-4">
+                      <div className="w-20 h-20 rounded-[2px] overflow-hidden bg-[#141822] border-2 border-[#FAFAFA] shrink-0 flex items-center justify-center">
+                        <img src={proofImage} alt="Bukti Transfer" className="w-full h-full object-cover" />
                       </div>
                       <div className="flex-1 min-w-0 space-y-1">
-                        <div className="flex items-center gap-1.5 text-emerald-700 text-xs font-black uppercase">
+                        <div className="flex items-center gap-1.5 text-[#C8FF00] text-xs font-black uppercase">
                           <CheckCircle2 className="w-4 h-4 shrink-0" />
                           <span>Bukti Siap Diverifikasi</span>
                         </div>
-                        <p className="text-xs text-neutral-600 truncate font-mono font-bold">
+                        <p className="text-xs text-[#9CA3AF] truncate font-mono font-bold">
                           {proofFileName || 'bukti_transfer.png'}
                         </p>
                         <button
@@ -1775,7 +1650,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                             setProofFileName('');
                             if (proofFileInputRef.current) proofFileInputRef.current.value = '';
                           }}
-                          className="inline-flex items-center gap-1 text-[11px] text-[#DC2626] font-black uppercase tracking-wider cursor-pointer pt-1"
+                          className="inline-flex items-center gap-1 text-[11px] text-rose-400 font-black uppercase tracking-wider cursor-pointer pt-1"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>Hapus &amp; Ganti Foto</span>
@@ -1791,21 +1666,25 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                       onDragLeave={() => setIsDraggingProof(false)}
                       onDrop={handleProofDrop}
                       onClick={() => proofFileInputRef.current?.click()}
-                      className={`p-6 sm:p-8 rounded-xl border-2 border-dashed text-center cursor-pointer flex flex-col items-center justify-center transition-all duration-500 ${isDraggingProof
-                        ? 'border-[#DC2626] bg-red-50 shadow-[4px_4px_0px_#DC2626]'
-                        : 'border-black bg-white hover:bg-[#FAF8F4]'
-                        }`}
+                      className={`p-6 sm:p-8 rounded-[2px] border-[2.5px] border-dashed text-center cursor-pointer flex flex-col items-center justify-center transition-all ${
+                        isDraggingProof
+                          ? 'border-[#C8FF00] bg-[#C8FF00]/10'
+                          : 'border-[#FAFAFA]/40 bg-[#0B0D12] hover:border-[#C8FF00]'
+                      }`}
                     >
-                      <span className="neo-btn-sm px-5 py-2.5 bg-[#090D16] text-white rounded-lg text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5">
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>UPLOAD BUKTI</span>
+                      <span className="neo-btn-sm px-5 py-2.5 bg-[#141822] text-[#FAFAFA] text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5">
+                        <Upload className="w-3.5 h-3.5 text-[#C8FF00]" />
+                        <span>UPLOAD BUKTI TRANSFER</span>
+                      </span>
+                      <span className="text-[11px] text-[#9CA3AF] font-bold mt-2.5">
+                        Klik atau drag screenshot bukti transfer QRIS (JPG/PNG)
                       </span>
                     </div>
                   )}
 
                   {proofError && (
-                    <div className="p-3 bg-rose-100 border-2 border-[#DC2626] rounded-xl flex items-center gap-2 text-xs text-rose-950 font-bold shadow-[2px_2px_0px_#DC2626]">
-                      <AlertCircle className="w-4 h-4 shrink-0 text-[#DC2626]" />
+                    <div className="p-3 bg-rose-950/80 border-2 border-rose-500 rounded-[2px] flex items-center gap-2 text-xs text-rose-200 font-bold">
+                      <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
                       <span>{proofError}</span>
                     </div>
                   )}
@@ -1815,7 +1694,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     id="btn-confirm-payment"
                     onClick={handleConfirmPayment}
                     disabled={isVerifyingPayment}
-                    className="neo-btn w-full py-3.5 sm:py-4 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs sm:text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="neo-btn-lime w-full py-4 text-xs sm:text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {isVerifyingPayment ? (
                       <>
@@ -1831,18 +1710,18 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                   </button>
                 </section>
 
-                {/* Card 2: Bantuan & Konfirmasi (Light Blue Accent) */}
-                <section className="neo-card rounded-2xl p-4 sm:p-5 bg-[#EFF6FF] flex items-center justify-between gap-4 neo-scroll-reveal-delay-2">
+                {/* Support Card */}
+                <section className="neo-card p-4 sm:p-5 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-11 h-11 rounded-xl bg-[#229ED9] border-2 border-black shadow-[3px_3px_0px_#000] text-white flex items-center justify-center shrink-0">
+                    <div className="w-11 h-11 rounded-[2px] velo-cyber-gradient border-2 border-[#0B0D12] text-[#0B0D12] flex items-center justify-center shrink-0">
                       <Send className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
-                      <h3 className="text-sm font-black text-black font-display truncate">
-                        Bantuan &amp; Konfirmasi
+                      <h3 className="text-sm font-black text-[#FAFAFA] font-display truncate uppercase">
+                        VeloAI Support 24/7
                       </h3>
-                      <p className="text-xs font-bold text-neutral-600 truncate">
-                        Telegram: @buybitsofficial
+                      <p className="text-xs font-bold text-[#9CA3AF] truncate">
+                        Bantuan &amp; Konfirmasi Instan
                       </p>
                     </div>
                   </div>
@@ -1851,13 +1730,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
                     href="https://t.me/buybitsofficial"
                     target="_blank"
                     rel="noreferrer"
-                    className="neo-btn-sm px-4 py-2.5 rounded-xl bg-[#229ED9] hover:bg-[#1a8bc2] text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    className="neo-btn-sm px-4 py-2.5 bg-[#00E5FF] text-[#0B0D12] border-[#0B0D12] text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
                   >
                     <span>CHAT</span>
                     <ExternalLink className="w-3.5 h-3.5 stroke-[2.5]" />
                   </a>
                 </section>
-              </div>
+              </Reveal>
             </div>
           </div>
         )}
@@ -1866,200 +1745,170 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
             HALAMAN 3: SELESAI (PEMBAYARAN BERHASIL)
            ======================================================== */}
         {step === 'success' && completedOrder && (
-          <div
-            className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10"
-          >
-            <section className="neo-card rounded-2xl p-6 sm:p-10 neo-scroll-reveal">
-              {/* SUCCESS HEADER */}
-              <div className="text-center flex flex-col items-center">
-                <div className="relative inline-flex items-center justify-center mb-4">
-                  <Sparkles className="w-5 h-5 text-black absolute -left-8 top-4 stroke-[2]" />
-                  <Sparkles className="w-4 h-4 text-black absolute -right-7 -top-1 stroke-[2]" />
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#DC2626] border-[3px] border-black shadow-[4px_4px_0px_#000] flex items-center justify-center">
-                    <Check className="w-9 h-9 sm:w-11 sm:h-11 text-[#4ADE80] stroke-[3.5]" />
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+            <Reveal immediate delayMs={100} durationMs={1000}>
+              <section className="neo-card-lime p-6 sm:p-10">
+                <div className="text-center flex flex-col items-center">
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-[2px] bg-[#C8FF00] border-[3px] border-[#0B0D12] shadow-[5px_5px_0px_#000000] flex items-center justify-center mb-4">
+                    <Check className="w-9 h-9 sm:w-11 sm:h-11 text-[#0B0D12] stroke-[3.5]" />
+                  </div>
+
+                  <h1 className="text-2xl sm:text-4xl font-extrabold uppercase tracking-tight text-[#FAFAFA] font-display">
+                    PEMBAYARAN BERHASIL!
+                  </h1>
+                  <p className="text-xs sm:text-sm text-[#9CA3AF] font-medium mt-1.5">
+                    Terima kasih telah bertransaksi di VeloAI — The AI Marketplace.
+                  </p>
+
+                  <div className="mt-4 inline-flex items-center px-4 py-1.5 rounded-[2px] bg-[#0B0D12] border-[2px] border-[#C8FF00] text-[11px] font-black uppercase tracking-wider text-[#C8FF00]">
+                    STATUS: LUNAS &amp; SELESAI
                   </div>
                 </div>
 
-                <h1 className="text-2xl sm:text-4xl font-black uppercase tracking-tight text-black font-display">
-                  PEMBAYARAN BERHASIL!
-                </h1>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 mt-8">
+                  <div className="neo-card-sm p-5 flex flex-col justify-between gap-4">
+                    <div>
+                      <h2 className="text-xs font-black uppercase tracking-wider text-[#C8FF00] font-display mb-3">
+                        DETAIL PRODUK &amp; KREDENSIAL
+                      </h2>
 
-                <p className="text-xs sm:text-sm text-neutral-600 font-medium mt-1.5">
-                  Terima kasih! Pesanan Anda telah selesai diproses.
-                </p>
+                      <div className="space-y-2.5">
+                        {completedOrder.items.map((item, idx) => {
+                          const catalogProduct =
+                            FLASH_SALE_PRODUCTS.find((p) => p.id === item.product.id) ||
+                            ALL_PRODUCTS.find((p) => p.id === item.product.id) ||
+                            item.product;
+                          const locProd = localizeProduct(catalogProduct, language);
+                          const duration = item.product.selectedTier?.label || locProd.durationBadge;
+                          const itemTotalIdr =
+                            (item.finalPriceIdr ??
+                              item.product.selectedTier?.price ??
+                              item.product.priceIdr ??
+                              0) * item.quantity;
 
-                <div className="mt-4 inline-flex items-center px-4 py-1.5 rounded-full bg-[#F5F3EE] border-2 border-black shadow-[2px_2px_0px_#000] text-[11px] font-black uppercase tracking-wider text-black">
-                  STATUS: LUNAS &amp; SELESAI
-                </div>
-              </div>
-
-              {/* INNER 2-COLUMN GRID */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 mt-8">
-                {/* LEFT BOX: DETAIL PRODUK & KREDENSIAL */}
-                <div className="neo-card-sm rounded-2xl p-5 flex flex-col justify-between gap-4">
-                  <div>
-                    <h2 className="text-xs font-black uppercase tracking-wider text-black font-display mb-3">
-                      DETAIL PRODUK &amp; KREDENSIAL
-                    </h2>
-
-                    <div className="space-y-2.5">
-                      {completedOrder.items.map((item, idx) => {
-                        const catalogProduct =
-                          FLASH_SALE_PRODUCTS.find((p) => p.id === item.product.id) ||
-                          ALL_PRODUCTS.find((p) => p.id === item.product.id) ||
-                          item.product;
-                        const locProd = localizeProduct(catalogProduct, language);
-                        const duration =
-                          item.product.selectedTier?.label || locProd.durationBadge;
-                        const itemTotalIdr =
-                          (item.finalPriceIdr ??
-                            item.product.selectedTier?.price ??
-                            item.product.priceIdr ??
-                            0) * item.quantity;
-
-                        return (
-                          <div
-                            key={idx}
-                            className="bg-white border-2 border-black rounded-xl p-3 shadow-[3px_3px_0px_#000] flex items-center justify-between gap-3"
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-8 h-8 rounded-lg bg-[#F5F3EE] border-2 border-black flex items-center justify-center shrink-0">
-                                <Star className="w-4 h-4 text-black" />
-                              </div>
-                              <div className="min-w-0">
-                                <div className="text-xs font-black uppercase text-black font-display truncate">
-                                  {locProd.name}
+                          return (
+                            <div
+                              key={idx}
+                              className="bg-[#141822] border-2 border-[#FAFAFA]/30 rounded-[2px] p-3 flex items-center justify-between gap-3"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-8 h-8 rounded-[2px] bg-[#0B0D12] border border-[#C8FF00] flex items-center justify-center shrink-0">
+                                  <Star className="w-4 h-4 text-[#C8FF00]" />
                                 </div>
-                                <div className="text-[10px] font-bold text-neutral-500">
-                                  {item.quantity} ITEM • Durasi: {duration}
+                                <div className="min-w-0">
+                                  <div className="text-xs font-black uppercase text-[#FAFAFA] font-display truncate">
+                                    {locProd.name}
+                                  </div>
+                                  <div className="text-[10px] font-bold text-[#9CA3AF]">
+                                    {item.quantity} ITEM • {duration}
+                                  </div>
                                 </div>
                               </div>
+                              <span className="text-xs font-black text-[#C8FF00] font-mono shrink-0">
+                                {formatIdr(itemTotalIdr)}
+                              </span>
                             </div>
-                            <span className="text-xs font-black text-black font-mono shrink-0">
-                              {formatIdr(itemTotalIdr)}
-                            </span>
-                          </div>
-                        );
-                      })}
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Credential Delivery Cream Box */}
-                  <div className="bg-[#FDF8EE] border-2 border-[#E7DEC9] rounded-xl p-3.5 space-y-2">
-                    <span className="text-[10px] font-black uppercase tracking-wide text-black block">
-                      KREDENSIAL / DETAIL AKUN TELAH DIKIRIM KE:
-                    </span>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-bold text-black">
-                      <span className="inline-flex items-center gap-1.5 font-mono break-all">
-                        <Mail className="w-3.5 h-3.5 text-neutral-700 shrink-0" />
-                        <span>{completedOrder.customerEmail}</span>
+                    <div className="bg-[#141822] border-2 border-[#00E5FF]/50 rounded-[2px] p-3.5 space-y-2">
+                      <span className="text-[10px] font-black uppercase tracking-wide text-[#00E5FF] block">
+                        KREDENSIAL DIKIRIM KE:
                       </span>
-                      {completedOrder.customerWhatsApp && (
-                        <span className="inline-flex items-center gap-1.5 font-mono">
-                          <Phone className="w-3.5 h-3.5 text-neutral-700 shrink-0" />
-                          <span>{completedOrder.customerWhatsApp}</span>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-bold text-[#FAFAFA]">
+                        <span className="inline-flex items-center gap-1.5 font-mono break-all">
+                          <Mail className="w-3.5 h-3.5 text-[#C8FF00] shrink-0" />
+                          <span>{completedOrder.customerEmail}</span>
                         </span>
-                      )}
+                        {completedOrder.customerWhatsApp && (
+                          <span className="inline-flex items-center gap-1.5 font-mono">
+                            <Phone className="w-3.5 h-3.5 text-[#C8FF00] shrink-0" />
+                            <span>{completedOrder.customerWhatsApp}</span>
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <p className="text-[11px] font-medium text-neutral-600">
-                      ✓ Silakan cek kotak masuk / folder spam email Anda untuk detail login akun.
-                    </p>
+                  </div>
+
+                  <div className="neo-card-sm p-5 relative overflow-hidden flex flex-col justify-between">
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none select-none absolute right-5 top-1/2 -translate-y-1/2 -rotate-12 border-[3px] border-[#C8FF00] bg-[#0B0D12]/90 text-[#C8FF00] px-3.5 py-1 rounded-[2px] text-sm sm:text-base font-black uppercase tracking-wider z-10"
+                    >
+                      LUNAS / PAID
+                    </div>
+
+                    <div>
+                      <h2 className="text-xs font-black uppercase tracking-wider text-[#C8FF00] font-display mb-3.5">
+                        RINGKASAN TRANSAKSI
+                      </h2>
+
+                      <div className="space-y-2.5 text-xs relative z-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[#9CA3AF] font-bold">No. Invoice:</span>
+                          <span className="font-black text-[#FAFAFA] font-mono text-right">
+                            {formatInvoiceCode(completedOrder)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[#9CA3AF] font-bold">Metode:</span>
+                          <span className="font-black text-[#FAFAFA] text-right">
+                            {completedOrder.paymentMethodCode === 'USDT_BEP20'
+                              ? 'USDT (BEP20)'
+                              : 'Dynamic QRIS'}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[#9CA3AF] font-bold">Waktu:</span>
+                          <span className="font-black text-[#FAFAFA] text-right">
+                            {formatPaymentDateTime(completedOrder)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[#9CA3AF] font-bold">Kode Unik:</span>
+                          <span className="font-black text-[#C8FF00] font-mono text-right">
+                            {completedOrder.paymentMethodCode === 'USDT_BEP20'
+                              ? '0 USDT'
+                              : `+${completedOrder.uniqueCode || 0}`}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-baseline justify-between pt-3.5 mt-4 border-t-2 border-[#FAFAFA]/30 relative z-0">
+                      <span className="text-sm font-black text-[#FAFAFA]">Total Bayar:</span>
+                      <span className="text-lg sm:text-xl font-black text-[#C8FF00] font-mono">
+                        {completedOrder.paymentMethodCode === 'USDT_BEP20' && completedOrder.totalUsdt
+                          ? formatUsdt(completedOrder.totalUsdt)
+                          : formatIdr(completedOrder.finalTotalIdr)}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
-                {/* RIGHT BOX: RINGKASAN TRANSAKSI + LUNAS/PAID STAMP */}
-                <div className="neo-card-sm rounded-2xl p-5 relative overflow-hidden flex flex-col justify-between">
-                  {/* Tilted Red Stamp LUNAS / PAID */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none select-none absolute right-6 top-1/2 -translate-y-1/2 -rotate-12 border-[3px] border-[#DC2626] bg-white/90 text-[#DC2626] px-3.5 py-1 rounded-lg text-sm sm:text-base font-black uppercase tracking-wider shadow-[2px_2px_0px_rgba(220,38,38,0.2)] z-10"
+                <div className="mt-8 flex flex-col items-center gap-3 max-w-md mx-auto">
+                  <button
+                    type="button"
+                    onClick={onBackToCatalog}
+                    className="neo-btn-lime w-full py-3.5 text-xs sm:text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    LUNAS / PAID
-                  </div>
+                    <Home className="w-4 h-4 stroke-[2.75]" />
+                    <span>KEMBALI KE KATALOG VELOAI</span>
+                  </button>
 
-                  <div>
-                    <h2 className="text-xs font-black uppercase tracking-wider text-black font-display mb-3.5">
-                      RINGKASAN TRANSAKSI
-                    </h2>
-
-                    <div className="space-y-2.5 text-xs relative z-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-neutral-600 font-bold">No. Invoice:</span>
-                        <span className="font-black text-black font-mono text-right">
-                          {formatInvoiceCode(completedOrder)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-neutral-600 font-bold">Metode Pembayaran:</span>
-                        <span className="font-black text-black text-right">
-                          {completedOrder.paymentMethodCode === 'USDT_BEP20'
-                            ? 'USDT (BEP20)'
-                            : 'QRIS (Dynamic)'}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-neutral-600 font-bold">Waktu Pembayaran:</span>
-                        <span className="font-black text-black text-right">
-                          {formatPaymentDateTime(completedOrder)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-neutral-600 font-bold">Biaya Layanan:</span>
-                        <span className="font-black text-black font-mono text-right">
-                          {completedOrder.paymentMethodCode === 'USDT_BEP20'
-                            ? 'Gratis (0 USDT)'
-                            : formatIdr(completedOrder.uniqueCode || 0)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-baseline justify-between pt-3.5 mt-4 border-t-2 border-black relative z-0">
-                    <span className="text-sm font-black text-black">Total Pembayaran:</span>
-                    <span className="text-lg sm:text-xl font-black text-[#DC2626] font-mono">
-                      {completedOrder.paymentMethodCode === 'USDT_BEP20' &&
-                        completedOrder.totalUsdt
-                        ? formatUsdt(completedOrder.totalUsdt)
-                        : formatIdr(completedOrder.finalTotalIdr)}
-                    </span>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={handleDownloadInvoiceReceipt}
+                    className="neo-btn w-full py-3.5 bg-[#0B0D12] hover:bg-[#141822] text-[#FAFAFA] text-xs sm:text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4 stroke-[2.5]" />
+                    <span>DOWNLOAD STRUK / INVOICE</span>
+                  </button>
                 </div>
-              </div>
-
-              {/* BOTTOM ACTIONS */}
-              <div className="mt-8 flex flex-col items-center gap-3 max-w-md mx-auto">
-                <button
-                  type="button"
-                  onClick={onBackToCatalog}
-                  className="neo-btn w-full py-3.5 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs sm:text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Home className="w-4 h-4 stroke-[2.5]" />
-                  <span>KEMBALI KE BERANDA KATALOG</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleDownloadInvoiceReceipt}
-                  className="neo-btn w-full py-3.5 rounded-xl bg-white hover:bg-[#F5F3EE] text-black text-xs sm:text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Download className="w-4 h-4 stroke-[2.5]" />
-                  <span>DOWNLOAD STRUK / INVOICE</span>
-                </button>
-
-                <a
-                  href="https://t.me/buybitsofficial"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-1 inline-flex items-center gap-1.5 text-xs font-bold text-neutral-600 hover:text-black transition-colors"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Butuh bantuan? Chat Telegram @buybitsofficial</span>
-                </a>
-              </div>
-            </section>
+              </section>
+            </Reveal>
           </div>
         )}
         </PageTransition>

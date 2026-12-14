@@ -591,14 +591,14 @@ function StorefrontApp() {
       <AntiAiWatermark />
 
       {/* Primary Secured Container (Blackout Target) */}
-      <div id="secured-content" className="min-h-screen bg-[#F5F4F0] relative">
+      <div id="secured-content" className="min-h-screen bg-[#0B0D12] text-[#FAFAFA] relative">
         <PageTransition transitionKey={isCheckoutOpen ? 'checkout-page' : 'storefront-page'}>
           {isCheckoutOpen ? (
             <Suspense
               fallback={
                 <div className="min-h-screen checkout-neobrutal-bg flex items-center justify-center p-6 font-space">
-                  <div className="neo-card rounded-2xl px-6 py-4 text-sm font-black uppercase text-black">
-                    Memuat Halaman Checkout...
+                  <div className="neo-card px-6 py-4 text-sm font-black uppercase text-[#C8FF00]">
+                    Memuat VeloAI Checkout...
                   </div>
                 </div>
               }
@@ -612,19 +612,8 @@ function StorefrontApp() {
             </Suspense>
           ) : (
       <div
-        className="min-h-screen flex flex-col bg-[#F5F4F0] paper-bg text-[#171C2B] selection:bg-[#F29A45] selection:text-white relative"
+        className="min-h-screen flex flex-col bg-[#0B0D12] text-[#FAFAFA] selection:bg-[#C8FF00] selection:text-[#0B0D12] relative"
       >
-        {/* Realistic Tactile Paper Fiber & Grain Overlay (GPU isolated to avoid scroll repaint) */}
-        <div
-          className="fixed inset-0 pointer-events-none z-30 opacity-[0.035] mix-blend-multiply"
-          style={{
-            backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='paperNoise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23paperNoise)'/%3E%3C/svg%3E")`,
-            willChange: 'transform',
-            transform: 'translateZ(0)',
-            contain: 'strict',
-          }}
-          aria-hidden="true"
-        />
 
       {/* Persistent Storefront Header (never flickers on tab switches or product detail transitions) */}
       <Header
@@ -673,7 +662,7 @@ function StorefrontApp() {
         {selectedQuickViewProduct ? (
           <Suspense
             fallback={
-              <div className="min-h-[70vh] checkout-neobrutal-bg flex items-center justify-center font-space text-xs font-black uppercase text-black">
+              <div className="min-h-[70vh] checkout-neobrutal-bg flex items-center justify-center font-space text-xs font-black uppercase text-[#C8FF00]">
                 Memuat detail produk...
               </div>
             }
@@ -730,36 +719,39 @@ function StorefrontApp() {
             />
 
             {/* PILIHAN FAVORIT PELANGGAN KAMI */}
-            <section className="py-12 sm:py-16 bg-[#F5F4F0] paper-bg text-[#171C2B] border-t border-[#D8DCE5]">
+            <section className="py-12 sm:py-16 bg-[#0B0D12] velo-grid-bg text-[#FAFAFA] border-t-[3px] border-[#FAFAFA]">
               <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <Reveal durationMs={550}>
+                <Reveal durationMs={1000}>
                   <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
                     <div>
-                      <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[#171C2B] uppercase tracking-tight">
+                      <span className="inline-block text-[10px] font-black uppercase tracking-[0.16em] text-[#00E5FF] font-space mb-2">
+                        // TOP AI PICKS
+                      </span>
+                      <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[#FAFAFA] uppercase tracking-tight">
                         {t('home.customer_favorites_title')}
                       </h2>
                     </div>
 
                     <button
                       onClick={() => {
-                        setActiveTab('FLASH SALE');
+                        setActiveTab('MENU');
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#171C2B] hover:text-[#DC4545] transition-colors cursor-pointer font-space group"
+                      className="neo-btn-sm inline-flex items-center gap-1.5 px-4 py-2 bg-[#141822] hover:bg-[#C8FF00] text-xs font-black uppercase tracking-wider text-[#FAFAFA] hover:text-[#0B0D12] cursor-pointer font-space group self-start sm:self-auto"
                     >
-                      <span className="underline underline-offset-4">{t('home.view_all_products')}</span>
-                      <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                      <span>{t('home.view_all_products')}</span>
+                      <ArrowUpRight className="w-4 h-4 stroke-[2.75]" />
                     </button>
                   </div>
                 </Reveal>
 
                 {/* Customer Favorite Product Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                   {topTrendingProducts.map((product, idx) => (
                     <Reveal
                       key={`favorite-${product.id}`}
-                      delayMs={(idx % 4) * 60}
-                      durationMs={550}
+                      delayMs={(idx % 4) * 100}
+                      durationMs={1000}
                       className="h-full neo-product-card-slot"
                     >
                       <FlashSaleProductCard
@@ -875,21 +867,24 @@ function StorefrontApp() {
       </main>
 
       {/* FOOTER */}
-      <footer className="bg-[#111827] text-white border-t border-white/10 pt-14 pb-8">
-        <Reveal durationMs={550} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-10 border-b border-white/10">
+      <footer className="bg-[#0B0D12] text-[#FAFAFA] border-t-[3px] border-[#FAFAFA] pt-14 pb-8">
+        <Reveal durationMs={1000} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-10 border-b-2 border-[#FAFAFA]/15">
             <div className="space-y-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[#DC4545] flex items-center justify-center text-white p-1.5 shadow-[0_4px_12px_-4px_rgba(220,69,69,0.5)]">
-                  <svg viewBox="0 0 24 24" fill="currentColor" className="w-full h-full text-white">
-                    <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
-                  </svg>
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-[2px] border-[2.5px] border-[#C8FF00] bg-[#0B0D12] shadow-[3px_3px_0px_#C8FF00] overflow-hidden flex items-center justify-center flex-shrink-0">
+                  <img src="/veloai-logo.png" alt="VeloAI" className="w-full h-full object-cover" />
                 </div>
-                <span className="text-lg font-extrabold tracking-tight font-display uppercase">
-                  buybits<span className="text-[#F29A45]">official</span>
-                </span>
+                <div>
+                  <span className="text-lg font-black tracking-tight font-display uppercase block leading-none">
+                    VELO<span className="text-[#C8FF00]">AI</span>
+                  </span>
+                  <span className="text-[9px] font-bold text-[#00E5FF] tracking-[0.16em] uppercase font-space">
+                    THE AI MARKETPLACE
+                  </span>
+                </div>
               </div>
-              <p className="text-xs text-white/65 leading-relaxed">
+              <p className="text-xs text-[#9CA3AF] leading-relaxed">
                 {t('footer.description')}
               </p>
               <div className="pt-1">
@@ -897,23 +892,23 @@ function StorefrontApp() {
                   href="https://t.me/buybitsofficial"
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#252D40] hover:bg-[#2AABEE] text-white text-xs font-bold uppercase tracking-wider border border-white/12 hover:border-[#2AABEE] transition-colors font-space"
+                  className="neo-btn-sm inline-flex items-center gap-2 px-3.5 py-2 bg-[#141822] hover:bg-[#00E5FF] text-[#FAFAFA] hover:text-[#0B0D12] text-xs font-black uppercase tracking-wider font-space"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Telegram: @buybitsofficial</span>
+                  <span>Telegram Support</span>
                 </a>
               </div>
             </div>
 
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[#F29A45] mb-3.5 font-space">
+              <h4 className="text-xs font-black uppercase tracking-wider text-[#C8FF00] mb-3.5 font-space">
                 {t('footer.quick_menu')}
               </h4>
-              <ul className="space-y-2.5 text-xs text-white/70 font-medium">
+              <ul className="space-y-2.5 text-xs text-[#9CA3AF] font-bold font-space">
                 <li>
                   <button
                     onClick={() => navigateTab('HOME')}
-                    className="hover:text-[#F29A45] transition-colors cursor-pointer"
+                    className="hover:text-[#C8FF00] transition-colors cursor-pointer uppercase"
                   >
                     {t('nav.home')}
                   </button>
@@ -924,7 +919,7 @@ function StorefrontApp() {
                       setLookupOrderNumber(undefined);
                       setIsOrderLookupOpen(true);
                     }}
-                    className="hover:text-[#F29A45] transition-colors cursor-pointer text-[#F29A45] font-semibold"
+                    className="hover:text-[#C8FF00] transition-colors cursor-pointer text-[#00E5FF] font-black uppercase"
                   >
                     {t('topbar.track_order')}
                   </button>
@@ -932,7 +927,7 @@ function StorefrontApp() {
                 <li>
                   <button
                     onClick={() => navigateTab('MENU')}
-                    className="hover:text-[#F29A45] transition-colors cursor-pointer"
+                    className="hover:text-[#C8FF00] transition-colors cursor-pointer uppercase"
                   >
                     {t('nav.store')}
                   </button>
@@ -940,7 +935,7 @@ function StorefrontApp() {
                 <li>
                   <button
                     onClick={() => navigateTab('FLASH SALE')}
-                    className="hover:text-[#F29A45] transition-colors cursor-pointer"
+                    className="hover:text-[#C8FF00] transition-colors cursor-pointer uppercase"
                   >
                     {t('nav.flash_sale')}
                   </button>
@@ -948,17 +943,15 @@ function StorefrontApp() {
                 <li>
                   <button
                     onClick={() => navigateTab('RESELLER')}
-                    className="hover:text-[#F29A45] transition-colors cursor-pointer text-emerald-400 font-semibold"
+                    className="hover:text-[#C8FF00] transition-colors cursor-pointer text-[#C8FF00] font-black uppercase"
                   >
                     Program Reseller (-20%)
                   </button>
                 </li>
                 <li>
                   <button
-                    onClick={() => {
-                      navigateTab('ABOUT');
-                    }}
-                    className="hover:text-[#F29A45] transition-colors cursor-pointer"
+                    onClick={() => navigateTab('ABOUT')}
+                    className="hover:text-[#C8FF00] transition-colors cursor-pointer uppercase"
                   >
                     {t('nav.about')}
                   </button>
@@ -967,39 +960,39 @@ function StorefrontApp() {
             </div>
 
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[#F29A45] mb-3.5 font-space">
+              <h4 className="text-xs font-black uppercase tracking-wider text-[#C8FF00] mb-3.5 font-space">
                 {t('footer.security_guarantee')}
               </h4>
-              <ul className="space-y-2.5 text-xs text-white/70 font-medium">
+              <ul className="space-y-2.5 text-xs text-[#9CA3AF] font-medium">
                 <li className="flex items-center gap-2">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#C8FF00]" />
                   <span>{t('footer.warranty_badge')}</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Zap className="w-3.5 h-3.5 text-[#F29A45]" />
+                  <Zap className="w-3.5 h-3.5 text-[#00E5FF]" />
                   <span>{t('footer.delivery_badge')}</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#C8FF00]" />
                   <span>{t('footer.legal_badge')}</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Lock className="w-3.5 h-3.5 text-[#DC4545]" />
-                  <span>Dynamic QRIS Standar Bank Indonesia</span>
+                  <Lock className="w-3.5 h-3.5 text-[#00E5FF]" />
+                  <span>Dynamic QRIS EMVCo Bank Indonesia</span>
                 </li>
               </ul>
             </div>
 
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[#F29A45] mb-3.5 font-space">
+              <h4 className="text-xs font-black uppercase tracking-wider text-[#C8FF00] mb-3.5 font-space">
                 {{ id: 'Layanan Pelanggan & Support', en: 'Customer Care & Support', zh: '客户服务与支持', ms: 'Khidmat Pelanggan & Sokongan' }[language]}
               </h4>
-              <p className="text-xs text-white/65 mb-3.5 leading-relaxed">
+              <p className="text-xs text-[#9CA3AF] mb-3.5 leading-relaxed">
                 {{
-                  id: 'Hubungi kami kapan saja untuk konsultasi atau klaim garansi.',
-                  en: 'Contact us anytime for assistance or warranty replacement.',
-                  zh: '如需咨询或申请质保换新，欢迎随时联系我们。',
-                  ms: 'Hubungi kami bila-bila masa untuk bantuan atau tuntutan jaminan.',
+                  id: 'Hubungi tim VeloAI kapan saja untuk konsultasi atau klaim garansi.',
+                  en: 'Contact VeloAI anytime for assistance or warranty replacement.',
+                  zh: '如需咨询或申请质保换新，欢迎随时联系 VeloAI。',
+                  ms: 'Hubungi VeloAI bila-bila masa untuk bantuan atau tuntutan jaminan.',
                 }[language]}
               </p>
               <div className="flex flex-col gap-2.5">
@@ -1007,20 +1000,18 @@ function StorefrontApp() {
                   href="https://t.me/buybitsofficial"
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#DC4545] hover:bg-[#c53838] text-white text-xs font-bold uppercase tracking-wider shadow-[0_6px_16px_-6px_rgba(220,69,69,0.5)] transition-colors cursor-pointer font-space"
+                  className="neo-btn-lime inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-black uppercase tracking-wider cursor-pointer font-space"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Telegram @buybitsofficial</span>
+                  <span>Telegram Support 24/7</span>
                 </a>
               </div>
             </div>
           </div>
 
-          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-[11px] text-white/50 gap-3 font-space">
-            <p>© {new Date().getFullYear()} buybitsofficial. {t('footer.copyright')}</p>
-            <p>
-              Telegram: @buybitsofficial • Dynamic QRIS Bank Indonesia
-            </p>
+          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-[11px] text-[#9CA3AF] gap-3 font-space">
+            <p>© {new Date().getFullYear()} VeloAI — The AI Marketplace. {t('footer.copyright')}</p>
+            <p>Dynamic QRIS EMVCo • Instant AI Delivery</p>
           </div>
         </Reveal>
       </footer>

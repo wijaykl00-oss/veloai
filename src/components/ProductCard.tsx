@@ -1,12 +1,14 @@
 import React from 'react';
-import { ArrowUpRight, ShoppingCart, Star, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, ShoppingCart, Star, ShieldCheck, Zap } from 'lucide-react';
 import { Product } from '../types';
 import { BrandLogo } from './BrandLogo';
-import { convertUsdToIdr, formatIdr, formatUsd } from '../data/products';
+import { convertUsdToIdr } from '../data/products';
 import { useLanguage } from '../context/LanguageContext';
 import { localizeProduct } from '../i18n/productTranslations';
 import { formatPriceByLanguage } from '../services/currencyService';
 import { resolveResellerDisplayPricing } from '../utils/resellerPricing';
+import { useCursorProximity } from '../hooks/useCursorProximity';
+import { Reveal } from './ui/Reveal';
 
 interface ProductCardProps {
   product: Product;
@@ -24,18 +26,18 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   onQuickView,
   onBuyNow,
   onAddToCart,
-  currencyMode = 'USD',
   isApprovedReseller = false,
 }) => {
   const { language, t } = useLanguage();
   const localized = localizeProduct(product, language);
+  const proximityRef = useCursorProximity<HTMLDivElement>();
 
   const isSoldOut = false;
   const isFlashSaleEligible = !isSoldOut && (isFlashSaleActive || product.inFlashSaleBatch === 1);
 
-  // IDR Base Price (compute reseller 20% discount in IDR first before currency conversion)
   const baseIdr = product.priceIdr || convertUsdToIdr(product.priceUsd);
-  const originalIdr = product.originalPriceIdr || (product.originalPriceUsd ? convertUsdToIdr(product.originalPriceUsd) : 0);
+  const originalIdr =
+    product.originalPriceIdr || (product.originalPriceUsd ? convertUsdToIdr(product.originalPriceUsd) : 0);
   const resellerPricing = resolveResellerDisplayPricing({
     sellingPriceIdr: baseIdr,
     originalPriceIdr: originalIdr,
@@ -43,39 +45,29 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   });
   const effectiveIdr = resellerPricing.finalPriceIdr;
 
-  // Dynamic price display based on active language (Single Source of Truth)
   const displayPrice = formatPriceByLanguage(effectiveIdr, language);
-
   const originalDisplayPrice = resellerPricing.strikethroughPriceIdr
     ? formatPriceByLanguage(resellerPricing.strikethroughPriceIdr, language)
     : null;
 
   const hasDiscount = !isSoldOut && (originalIdr > baseIdr || !!product.discountPercent);
-  const discountPercentValue = product.discountPercent || (originalIdr > baseIdr ? Math.round(((originalIdr - baseIdr) / originalIdr) * 100) : 0);
+  const discountPercentValue =
+    product.discountPercent ||
+    (originalIdr > baseIdr ? Math.round(((originalIdr - baseIdr) / originalIdr) * 100) : 0);
   const discountLabel = hasDiscount && discountPercentValue ? `-${discountPercentValue}%` : null;
-
-  const soldOutLabel = {
-    id: 'STOK HABIS',
-    en: 'SOLD OUT',
-    zh: '已售罄',
-    ms: 'STOK HABIS',
-  }[language] || 'STOK HABIS';
 
   return (
     <div
+      ref={proximityRef}
       id={`product-card-${product.id}`}
       onClick={() => onQuickView(product)}
-      className={`h-full p-5 flex flex-col justify-between group cursor-pointer select-none ${
-        isSoldOut
-          ? 'bg-[#ECEAE4] border-2 border-neutral-400 rounded-[14px] shadow-[5px_5px_0px_#6b7280] opacity-80'
-          : 'neo-product-card'
-      }`}
+      className="h-full neo-product-card p-5 flex flex-col justify-between group cursor-pointer select-none"
     >
       <div>
-        {/* Top Row: Brand Logo + Minimalist Discount Pill + Quick-View Arrow */}
-        <div className="flex items-center justify-between gap-2 mb-3.5">
+        {/* Top Row: Thumbnail / Logo + Category / Discount Badges + View Arrow */}
+        <Reveal delayMs={60} durationMs={950} className="flex items-center justify-between gap-2 mb-4">
           <div
-            className="cursor-pointer neo-product-card-logo"
+            className="cursor-pointer border-[2.5px] border-[#FAFAFA] rounded-[2px] p-0.5 bg-[#0B0D12] shadow-[3px_3px_0px_#000000] transition-transform duration-300 group-hover:scale-105"
             onClick={(e) => {
               e.stopPropagation();
               onQuickView(product);
@@ -85,23 +77,15 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
           </div>
 
           <div className="flex items-center gap-1.5 ml-auto flex-wrap justify-end">
-            {isSoldOut ? (
-              <span className="bg-[#111827] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider font-space">
-                {soldOutLabel}
+            {hasDiscount && discountLabel && (
+              <span className="bg-[#C8FF00] text-[#0B0D12] border-[2px] border-[#0B0D12] text-[11px] font-black px-2 py-0.5 rounded-[2px] tracking-tight font-space uppercase shadow-[2px_2px_0px_#000000]">
+                {discountLabel}
               </span>
-            ) : (
-              <>
-                {hasDiscount && discountLabel && (
-                  <span className="bg-[#DC4545] text-white border border-[#171C2B] text-[11px] font-extrabold px-2.5 py-0.5 rounded-full tracking-tight font-space">
-                    {discountLabel}
-                  </span>
-                )}
-                {resellerPricing.isResellerDiscountApplied && (
-                  <span className="bg-emerald-600 text-white border border-[#171C2B] text-[10px] font-extrabold px-2 py-0.5 rounded-full tracking-tight font-space">
-                    Reseller -20%
-                  </span>
-                )}
-              </>
+            )}
+            {resellerPricing.isResellerDiscountApplied && (
+              <span className="velo-cyber-gradient text-[#0B0D12] border-[2px] border-[#0B0D12] text-[10px] font-black px-2 py-0.5 rounded-[2px] tracking-tight font-space uppercase">
+                Reseller -20%
+              </span>
             )}
 
             <button
@@ -111,130 +95,98 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
                 e.stopPropagation();
                 onQuickView(product);
               }}
-              className="w-8 h-8 rounded-full bg-[#F5F4F0] hover:bg-[#F29A45] text-[#171C2B] hover:text-white border-2 border-[#171C2B] flex items-center justify-center cursor-pointer flex-shrink-0"
+              className="w-8 h-8 rounded-[2px] bg-[#0B0D12] hover:bg-[#C8FF00] text-[#FAFAFA] hover:text-[#0B0D12] border-[2.5px] border-[#FAFAFA] hover:border-[#0B0D12] flex items-center justify-center cursor-pointer flex-shrink-0"
               title={t('product.view_details')}
             >
-              <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
+              <ArrowUpRight className="w-4 h-4 stroke-[2.75]" />
             </button>
           </div>
-        </div>
+        </Reveal>
 
-        {/* Product Title */}
-        <h3
-          onClick={(e) => {
-            e.stopPropagation();
-            onQuickView(product);
-          }}
-          className={`text-base sm:text-[17px] font-extrabold tracking-tight leading-snug uppercase cursor-pointer transition-colors mt-1 font-display line-clamp-1 ${
-            isSoldOut ? 'text-[#737987]' : 'text-[#171C2B] group-hover:text-[#DC4545]'
-          }`}
-        >
-          {localized.name}
-        </h3>
-
-        {/* Trust Badge */}
-        <div className="mt-2.5">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/80 text-[11px] font-semibold">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>{t('product.private_no_sharing')}</span>
-          </div>
-        </div>
-
-        {/* Rating and Stock Row */}
-        <div className="flex items-center justify-between text-xs font-semibold text-[#737987] pt-3 mt-3 border-t border-[#D8DCE5]/70 font-space">
-          <div className="flex items-center gap-1">
-            <Star className="w-3.5 h-3.5 fill-[#F29A45] text-[#F29A45]" />
-            <span className="text-[#171C2B] font-bold">{product.rating ? product.rating : 0}</span>
-          </div>
-          <div>
-            <span className="text-[#737987] font-medium">{t('product.remaining')} </span>
-            <span className="font-bold text-[#DC4545]">
-              {product.availableStock && product.availableStock > 0 ? product.availableStock : 7}
-            </span>
-          </div>
-        </div>
-
-        {/* Price Row */}
-        <div
-          onClick={(e) => {
-            e.stopPropagation();
-            onQuickView(product);
-          }}
-          className="flex flex-wrap items-baseline gap-2 mt-2.5 cursor-pointer"
-        >
-          <span
-            className={`text-xl sm:text-2xl font-extrabold tracking-tight font-space ${
-              isSoldOut ? 'text-[#737987]' : 'text-[#DC4545]'
-            }`}
+        {/* Product Name */}
+        <Reveal delayMs={150} durationMs={980}>
+          <h3
+            onClick={(e) => {
+              e.stopPropagation();
+              onQuickView(product);
+            }}
+            className="text-base sm:text-[17px] font-extrabold tracking-tight leading-snug uppercase cursor-pointer transition-colors mt-1 font-display line-clamp-1 text-[#FAFAFA] group-hover:text-[#C8FF00]"
           >
-            {displayPrice}
-          </span>
+            {localized.name}
+          </h3>
 
-          <span className="text-xs text-[#737987] font-semibold font-space">
-            {product.priceUnit || '/bln'}
-          </span>
+          {/* Trust Badge */}
+          <div className="mt-2.5 flex items-center gap-2 flex-wrap">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[2px] bg-[#0B0D12] text-[#00E5FF] border-[1.5px] border-[#00E5FF]/60 text-[10px] font-bold uppercase tracking-wider font-space">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#00E5FF]" />
+              <span>{t('product.private_no_sharing')}</span>
+            </div>
+          </div>
+        </Reveal>
 
-          {originalDisplayPrice && (
-            <span className="text-xs text-[#737987]/75 line-through font-space">
-              {originalDisplayPrice}
+        {/* Rating & Stock + Price Row */}
+        <Reveal delayMs={240} durationMs={1000}>
+          <div className="flex items-center justify-between text-xs font-semibold text-[#9CA3AF] pt-3 mt-3 border-t-2 border-[#FAFAFA]/15 font-space">
+            <div className="flex items-center gap-1">
+              <Star className="w-3.5 h-3.5 fill-[#C8FF00] text-[#C8FF00]" />
+              <span className="text-[#FAFAFA] font-bold">{product.rating ? product.rating.toFixed(1) : '4.9'}</span>
+            </div>
+            <div>
+              <span className="text-[#9CA3AF] font-medium">{t('product.remaining')} </span>
+              <span className="font-black text-[#C8FF00]">
+                {product.availableStock && product.availableStock > 0 ? product.availableStock : 7}
+              </span>
+            </div>
+          </div>
+
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              onQuickView(product);
+            }}
+            className="flex flex-wrap items-baseline gap-2 mt-3 cursor-pointer"
+          >
+            <span className="text-xl sm:text-2xl font-black tracking-tight font-space text-[#C8FF00]">
+              {displayPrice}
             </span>
-          )}
-        </div>
+            <span className="text-xs text-[#9CA3AF] font-bold font-space uppercase">
+              {product.priceUnit || '/bln'}
+            </span>
+            {originalDisplayPrice && (
+              <span className="text-xs text-[#9CA3AF]/65 line-through font-space">
+                {originalDisplayPrice}
+              </span>
+            )}
+          </div>
+        </Reveal>
       </div>
 
       {/* Bottom Action Buttons */}
-      <div className="pt-3.5 mt-4 border-t border-[#D8DCE5]/80 flex items-center gap-2">
-        {isSoldOut ? (
-          <>
-            <button
-              type="button"
-              disabled
-              onClick={(e) => { e.stopPropagation(); }}
-              className="flex-1 py-2.5 px-4 rounded-xl bg-neutral-200 text-neutral-500 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-not-allowed font-space border border-neutral-300"
-            >
-              <span>{soldOutLabel}</span>
-            </button>
+      <Reveal delayMs={330} durationMs={1020} className="pt-4 mt-4 border-t-2 border-[#FAFAFA]/15 flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onBuyNow(product);
+          }}
+          className="neo-btn-lime flex-1 py-2.5 px-4 text-xs sm:text-[13px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer font-space"
+        >
+          <Zap className="w-3.5 h-3.5 fill-[#0B0D12] text-[#0B0D12]" />
+          <span>{isFlashSaleEligible ? t('product.buy_discount') : t('product.buy')}</span>
+        </button>
 
-            <button
-              type="button"
-              disabled
-              onClick={(e) => { e.stopPropagation(); }}
-              className="w-10 h-10 rounded-xl bg-neutral-100 text-neutral-400 cursor-not-allowed border border-neutral-300 flex items-center justify-center flex-shrink-0"
-              title={soldOutLabel}
-            >
-              <ShoppingCart className="w-4 h-4 text-neutral-400" />
-            </button>
-          </>
-        ) : (
-          <>
-            {/* BUY NOW — Midnight Navy with Smooth Hover & Orange Accent */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onBuyNow(product);
-              }}
-              className="flex-1 py-2.5 px-4 rounded-xl bg-[#111827] hover:bg-[#DC4545] text-white text-xs sm:text-[13px] font-extrabold uppercase tracking-wider flex items-center justify-center gap-1.5 border-2 border-[#171C2B] cursor-pointer font-space transition-colors duration-250"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-[#F29A45]" />
-              <span>{isFlashSaleEligible ? t('product.buy_discount') : t('product.buy')}</span>
-            </button>
-
-            {/* Cart Button — Crisp Neo-Brutalist Surface with Orange Hover */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onAddToCart(product);
-              }}
-              className="w-10 h-10 rounded-xl bg-[#F5F4F0] hover:bg-[#F29A45] text-[#171C2B] hover:text-white border-2 border-[#171C2B] cursor-pointer flex-shrink-0 flex items-center justify-center transition-colors duration-250"
-              title={t('product.add_cart')}
-            >
-              <ShoppingCart className="w-4 h-4" />
-            </button>
-          </>
-        )}
-      </div>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onAddToCart(product);
+          }}
+          className="neo-btn-sm w-10 h-10 bg-[#0B0D12] hover:bg-[#00E5FF] text-[#FAFAFA] hover:text-[#0B0D12] cursor-pointer flex-shrink-0 flex items-center justify-center"
+          title={t('product.add_cart')}
+        >
+          <ShoppingCart className="w-4 h-4 stroke-[2.5]" />
+        </button>
+      </Reveal>
     </div>
   );
 });

@@ -1,14 +1,10 @@
 import React from 'react';
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Sparkles,
-  Star,
-} from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ShieldCheck, Zap, Cpu } from 'lucide-react';
 import { Product } from '../types';
 import { useLanguage } from '../context/LanguageContext';
-import { ZeroGravityHeroCard, ZeroGravityHeroCardData } from './ZeroGravityHeroCard';
 import { Reveal } from './ui/Reveal';
+import { BrandLogo } from './BrandLogo';
+import { useCursorProximity } from '../hooks/useCursorProximity';
 
 interface HeroSectionProps {
   onShopNow: () => void;
@@ -17,13 +13,64 @@ interface HeroSectionProps {
   products: Product[];
 }
 
+interface FeaturedHeroTileProps {
+  title: string;
+  badge: string;
+  product?: Product;
+  onSelect: (product: Product) => void;
+  index: number;
+}
+
+const FeaturedHeroTile: React.FC<FeaturedHeroTileProps> = ({
+  title,
+  badge,
+  product,
+  onSelect,
+  index,
+}) => {
+  const proximityRef = useCursorProximity<HTMLButtonElement>();
+  if (!product) return null;
+
+  return (
+    <Reveal immediate delayMs={320 + index * 95} durationMs={1000} className="neo-product-card-slot min-w-[155px] sm:min-w-0 snap-start">
+      <button
+        ref={proximityRef}
+        type="button"
+        onClick={() => onSelect(product)}
+        className="w-full h-full neo-product-card p-3.5 sm:p-4 text-left flex flex-col justify-between gap-3 cursor-pointer group"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="border-[2px] border-[#FAFAFA] rounded-[2px] p-0.5 bg-[#0B0D12]">
+            <BrandLogo brand={product.brand} size="sm" imageUrl={product.imageUrl} alt={title} />
+          </div>
+          <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 bg-[#0B0D12] text-[#00E5FF] border border-[#00E5FF]/60 rounded-[2px] font-space">
+            {badge}
+          </span>
+        </div>
+
+        <div className="flex items-end justify-between gap-2">
+          <div>
+            <div className="text-sm sm:text-base font-black uppercase tracking-tight text-[#FAFAFA] group-hover:text-[#C8FF00] font-display leading-none">
+              {title}
+            </div>
+            <div className="text-[10px] font-bold text-[#9CA3AF] uppercase mt-1 font-space">
+              INSTANT QRIS
+            </div>
+          </div>
+          <ArrowUpRight className="w-4 h-4 text-[#C8FF00] stroke-[2.75] shrink-0" />
+        </div>
+      </button>
+    </Reveal>
+  );
+};
+
 export const HeroSection: React.FC<HeroSectionProps> = ({
   onShopNow,
   onSelectProduct,
   onHowToOrder,
   products,
 }) => {
-  const { language, t } = useLanguage();
+  const { t } = useLanguage();
 
   const gptProduct = products.find((p) => p.brand === 'chatgpt') || products[0];
   const cursorProduct = products.find((p) => p.brand === 'cursor') || products[1];
@@ -31,217 +78,150 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const geminiProduct = products.find((p) => p.brand === 'google') || products[3];
   const claudeProduct = products.find((p) => p.brand === 'claude') || products[4];
 
-  const heroCards: ZeroGravityHeroCardData[] = [
-    {
-      title: 'GPT',
-      badge: 'PLUS / PRO',
-      isRed: true,
-      product: gptProduct,
-      boySprite: '/naruto/naruto-grip-1.png',
-      cardIndex: 1,
-      floatDuration: 3.8,
-      emblemType: 'gpt',
-    },
-    {
-      title: 'CURSOR',
-      badge: 'AI IDE',
-      isRed: false,
-      product: cursorProduct,
-      boySprite: '/naruto/naruto-grip-2.png',
-      cardIndex: 2,
-      floatDuration: 4.3,
-      emblemType: 'cursor',
-    },
-    {
-      title: 'HIGGSFIELD',
-      badge: 'VIDEO AI',
-      isRed: true,
-      product: higgsfieldProduct,
-      boySprite: '/naruto/naruto-grip-3.png',
-      cardIndex: 3,
-      floatDuration: 3.6,
-      emblemType: 'higgsfield',
-    },
-    {
-      title: 'GEMINI',
-      badge: 'ULTRA / PRO',
-      isRed: false,
-      product: geminiProduct,
-      boySprite: '/naruto/naruto-grip-4.png',
-      cardIndex: 4,
-      floatDuration: 4.5,
-      emblemType: 'gemini',
-    },
-    {
-      title: 'CLAUDE',
-      badge: 'MAX / PRO',
-      isRed: true,
-      product: claudeProduct,
-      boySprite: '/naruto/naruto-grip-5.png',
-      cardIndex: 5,
-      floatDuration: 4.0,
-      emblemType: 'claude',
-    },
+  const featuredTiles = [
+    { title: 'CHATGPT', badge: 'PLUS / PRO', product: gptProduct },
+    { title: 'CURSOR', badge: 'AI IDE', product: cursorProduct },
+    { title: 'CLAUDE', badge: 'MAX / PRO', product: claudeProduct },
+    { title: 'GEMINI', badge: 'ULTRA / PRO', product: geminiProduct },
+    { title: 'HIGGSFIELD', badge: 'VIDEO AI', product: higgsfieldProduct },
   ];
 
   return (
-    <section className="w-full bg-[#F5F4F0] pt-5 sm:pt-9 pb-7 sm:pb-12 border-b border-[#D8DCE5] relative overflow-hidden">
-      {/* Subtle Soft Backdrop (Right side fade into #F5F4F0) */}
-      <div className="absolute inset-x-0 top-0 h-[430px] sm:h-[500px] pointer-events-none overflow-hidden z-0">
-        <img
-          src="/naruto/konoha-bg.jpg"
-          alt=""
-          decoding="async"
-          className="w-full h-full object-cover object-right-top opacity-20 sm:opacity-25 select-none"
-          style={{
-            maskImage: 'linear-gradient(to left, rgba(0,0,0,0.85) 20%, rgba(0,0,0,0.3) 55%, rgba(0,0,0,0) 80%)',
-            WebkitMaskImage:
-              'linear-gradient(to left, rgba(0,0,0,0.85) 20%, rgba(0,0,0,0.3) 55%, rgba(0,0,0,0) 80%)',
-          }}
-        />
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(245,244,240,0.55) 0%, rgba(245,244,240,0.22) 45%, rgba(245,244,240,0.96) 90%, #F5F4F0 100%)',
-          }}
-        />
-      </div>
+    <section className="w-full velo-grid-bg pt-8 sm:pt-12 pb-10 sm:pb-16 border-b-[3px] border-[#FAFAFA] relative overflow-hidden">
+      {/* Subtle Cyber Cyan-Blue Ambient Glow (non-muddy, crisp contrast) */}
+      <div
+        className="pointer-events-none absolute -top-24 -right-24 w-[420px] h-[420px] rounded-full opacity-15 blur-3xl"
+        style={{ background: 'linear-gradient(135deg, #00E5FF 0%, #2563EB 100%)' }}
+        aria-hidden="true"
+      />
 
-      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 relative z-10">
-        {/* Two-Column Balanced Editorial Hero */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-6 lg:gap-6">
-          {/* LEFT COLUMN: Editorial Headline, Stats & CTAs */}
-          <Reveal immediate delayMs={0} durationMs={550} className="lg:col-span-7 space-y-5 sm:space-y-6">
-            {/* Marketplace Label */}
-            <div className="inline-flex items-center gap-2 bg-white border border-[#D8DCE5] px-3.5 py-1.5 rounded-full shadow-[0_2px_8px_-3px_rgba(17,24,39,0.08)]">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                className="w-3.5 h-3.5 text-[#DC4545] flex-shrink-0"
-              >
-                <path
-                  d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"
-                  fill="currentColor"
-                />
-              </svg>
-              <span className="text-[10px] sm:text-xs font-bold text-[#171C2B] tracking-[0.1em] uppercase font-space">
-                {t('hero.trusted_marketplace')}
-              </span>
-            </div>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-10">
+          {/* LEFT COLUMN: Brutalist Display Headline, Stats & CTAs */}
+          <div className="lg:col-span-7 space-y-6">
+            <Reveal immediate delayMs={0} durationMs={950}>
+              <div className="inline-flex items-center gap-2 bg-[#141822] border-[2.5px] border-[#C8FF00] px-3.5 py-1.5 rounded-[2px] shadow-[4px_4px_0px_#C8FF00]">
+                <Cpu className="w-3.5 h-3.5 text-[#C8FF00]" />
+                <span className="text-[10px] sm:text-xs font-black text-[#FAFAFA] tracking-[0.14em] uppercase font-space">
+                  VELOAI — THE AI MARKETPLACE
+                </span>
+              </div>
+            </Reveal>
 
-            {/* Large Headline */}
-            <div>
-              <h1 className="font-display text-2xl xs:text-3xl sm:text-4xl lg:text-[46px] font-black text-[#171C2B] tracking-tight leading-[1.12] uppercase break-words">
+            <Reveal immediate delayMs={100} durationMs={1000}>
+              <h1 className="font-display text-3xl sm:text-5xl lg:text-[54px] font-extrabold text-[#FAFAFA] tracking-tight leading-[1.06] uppercase">
                 {t('hero.title_part1')}{' '}
-                <span className="inline-flex items-center justify-center align-middle mx-1 px-2.5 py-0.5 sm:px-3 sm:py-1 bg-[#DC4545] text-white rounded-lg shadow-[0_6px_16px_-6px_rgba(220,69,69,0.55)]">
-                  <ArrowRight className="w-3.5 h-3.5 sm:w-5 sm:h-5 stroke-[2.75]" />
+                <span className="inline-flex items-center justify-center align-middle mx-1 px-2.5 py-1 bg-[#C8FF00] text-[#0B0D12] border-[2.5px] border-[#0B0D12] rounded-[2px] shadow-[4px_4px_0px_#000000]">
+                  <ArrowRight className="w-5 h-5 sm:w-6 sm:h-6 stroke-[3]" />
                 </span>{' '}
-                {t('hero.title_part2')}
+                <span className="velo-cyber-text">{t('hero.title_part2')}</span>
               </h1>
-            </div>
+            </Reveal>
 
-            {/* Customer Stats & Primary/Secondary CTAs Row */}
-            <div className="pt-1 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
-              {/* 3 Stat Cards Capsule */}
-              <div className="grid grid-cols-3 bg-white border border-[#D8DCE5] shadow-[0_4px_14px_-6px_rgba(17,24,39,0.08)] rounded-2xl overflow-hidden divide-x divide-[#D8DCE5]">
-                <div className="text-center px-3.5 sm:px-4 py-2.5">
-                  <div className="text-base sm:text-xl font-extrabold text-[#171C2B] font-space leading-none flex items-center justify-center gap-1">
-                    <span className="text-[#F29A45] text-xs">⚡</span>
-                    <span>3K+</span>
+            <Reveal immediate delayMs={200} durationMs={1020}>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4 pt-1">
+                {/* 3 Neo-Brutalist Stat Blocks */}
+                <div className="grid grid-cols-3 bg-[#141822] border-[2.5px] border-[#FAFAFA] shadow-[5px_5px_0px_#000000] rounded-[2px] divide-x-[2px] divide-[#FAFAFA]/20">
+                  <div className="text-center px-3.5 sm:px-4 py-2.5">
+                    <div className="text-base sm:text-xl font-black text-[#C8FF00] font-space leading-none">
+                      3K+
+                    </div>
+                    <div className="text-[9px] sm:text-[10px] text-[#9CA3AF] font-bold uppercase tracking-wider mt-1 font-space">
+                      {t('hero.customers')}
+                    </div>
                   </div>
-                  <div className="text-[9px] sm:text-[10px] text-[#737987] font-semibold uppercase tracking-wider mt-1">
-                    {t('hero.customers')}
+                  <div className="text-center px-3.5 sm:px-4 py-2.5">
+                    <div className="text-base sm:text-xl font-black text-[#00E5FF] font-space leading-none">
+                      2K+
+                    </div>
+                    <div className="text-[9px] sm:text-[10px] text-[#9CA3AF] font-bold uppercase tracking-wider mt-1 font-space">
+                      {t('hero.orders')}
+                    </div>
+                  </div>
+                  <div className="text-center px-3.5 sm:px-4 py-2.5">
+                    <div className="text-base sm:text-xl font-black text-[#FAFAFA] font-space leading-none">
+                      4.9★
+                    </div>
+                    <div className="text-[9px] sm:text-[10px] text-[#9CA3AF] font-bold uppercase tracking-wider mt-1 font-space">
+                      {t('hero.rating')}
+                    </div>
                   </div>
                 </div>
-                <div className="text-center px-3.5 sm:px-4 py-2.5">
-                  <div className="text-base sm:text-xl font-extrabold text-[#171C2B] font-space leading-none flex items-center justify-center gap-1">
-                    <span className="text-emerald-600 text-xs">✔</span>
-                    <span>2K+</span>
-                  </div>
-                  <div className="text-[9px] sm:text-[10px] text-[#737987] font-semibold uppercase tracking-wider mt-1">
-                    {t('hero.orders')}
-                  </div>
+
+                {/* Primary & Secondary CTAs */}
+                <div className="flex items-center gap-3 w-full sm:w-auto">
+                  <button
+                    type="button"
+                    onClick={onShopNow}
+                    id="hero-btn-shop-now"
+                    className="neo-btn-lime flex-1 sm:flex-none px-5 sm:px-7 py-3.5 font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer font-space"
+                  >
+                    <span>{t('hero.shop_now')}</span>
+                    <ArrowUpRight className="w-4 h-4 stroke-[3]" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onHowToOrder}
+                    id="hero-btn-how-to-order"
+                    className="neo-btn flex-1 sm:flex-none px-4 sm:px-5 py-3.5 bg-[#141822] hover:bg-[#1A202E] text-[#FAFAFA] font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center cursor-pointer font-space"
+                  >
+                    <span>{t('hero.how_to_order')}</span>
+                  </button>
                 </div>
-                <div className="text-center px-3.5 sm:px-4 py-2.5">
-                  <div className="text-base sm:text-xl font-extrabold text-[#171C2B] font-space flex items-center justify-center gap-1 leading-none">
-                    <span>4.9</span>
-                    <span className="text-[#F29A45] text-xs sm:text-sm font-black">★</span>
-                  </div>
-                  <div className="text-[9px] sm:text-[10px] text-[#737987] font-semibold uppercase tracking-wider mt-1">
-                    {t('hero.rating')}
-                  </div>
+              </div>
+            </Reveal>
+          </div>
+
+          {/* RIGHT COLUMN: VeloAI Brand Emblem Card */}
+          <Reveal immediate delayMs={180} durationMs={1050} className="lg:col-span-5 flex items-center justify-center">
+            <div className="w-full max-w-[360px] neo-card-lime p-6 relative">
+              <div className="flex items-center justify-between pb-4 mb-5 border-b-2 border-[#FAFAFA]/15">
+                <span className="text-[10px] font-black uppercase tracking-[0.16em] text-[#C8FF00] font-space">
+                  SYS // VERIFIED AI STORE
+                </span>
+                <span className="px-2 py-0.5 text-[10px] font-black uppercase bg-[#C8FF00] text-[#0B0D12] rounded-[2px] font-space">
+                  ONLINE
+                </span>
+              </div>
+
+              <div className="flex items-center justify-center py-2">
+                <div className="w-40 h-40 sm:w-48 sm:h-48 border-[3px] border-[#FAFAFA] rounded-[2px] shadow-[6px_6px_0px_#000000] overflow-hidden bg-[#0B0D12]">
+                  <img
+                    src="/veloai-logo.png"
+                    alt="VeloAI — The AI Marketplace"
+                    className="w-full h-full object-cover"
+                  />
                 </div>
               </div>
 
-              {/* Primary (Brand Red) & Secondary (Clean White) CTA Buttons */}
-              <div className="flex items-center gap-2.5 w-full sm:w-auto">
-                <button
-                  onClick={onShopNow}
-                  id="hero-btn-shop-now"
-                  className="flex-1 sm:flex-none px-5 sm:px-7 py-3 rounded-xl bg-[#DC4545] hover:bg-[#c53838] text-white font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-[0_8px_20px_-8px_rgba(220,69,69,0.55)] hover:-translate-y-0.5 cursor-pointer font-space"
-                >
-                  <span>{t('hero.shop_now')}</span>
-                  <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
-                </button>
-
-                <button
-                  onClick={onHowToOrder}
-                  id="hero-btn-how-to-order"
-                  className="flex-1 sm:flex-none px-4 sm:px-5 py-3 rounded-xl bg-white hover:bg-[#FAF9F6] text-[#171C2B] font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center border border-[#D8DCE5] hover:border-[#111827]/30 shadow-[0_2px_8px_-3px_rgba(17,24,39,0.06)] hover:-translate-y-0.5 cursor-pointer font-space"
-                >
-                  <span>{t('hero.how_to_order')}</span>
-                </button>
+              <div className="mt-5 pt-4 border-t-2 border-[#FAFAFA]/15 grid grid-cols-2 gap-2.5 text-[11px] font-bold font-space">
+                <div className="flex items-center gap-1.5 text-[#FAFAFA]">
+                  <Zap className="w-3.5 h-3.5 text-[#C8FF00] shrink-0" />
+                  <span>DYNAMIC QRIS</span>
+                </div>
+                <div className="flex items-center gap-1.5 text-[#00E5FF]">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#00E5FF] shrink-0" />
+                  <span>100% PRIVATE</span>
+                </div>
               </div>
-            </div>
-          </Reveal>
-
-          {/* RIGHT COLUMN: Main Character Illustration with Subtle Refined Halo */}
-          <Reveal immediate delayMs={90} durationMs={580} className="lg:col-span-5 flex items-center justify-center relative py-2 sm:py-0">
-            <div className="relative w-56 h-56 sm:w-72 sm:h-72 lg:w-[320px] lg:h-[320px] flex items-center justify-center">
-              <svg
-                viewBox="0 0 320 320"
-                fill="none"
-                className="absolute inset-0 w-full h-full pointer-events-none"
-              >
-                <circle
-                  cx="160"
-                  cy="168"
-                  r="116"
-                  fill="#FFFFFF"
-                  fillOpacity="0.72"
-                  stroke="#D8DCE5"
-                  strokeWidth="1.5"
-                />
-                <circle
-                  cx="160"
-                  cy="168"
-                  r="98"
-                  stroke="#F29A45"
-                  strokeWidth="1.5"
-                  strokeOpacity="0.35"
-                  strokeDasharray="10 8"
-                />
-              </svg>
-
-              <img
-                src="/naruto/hero-naruto.png"
-                alt="Naruto Uzumaki - Buybits Official Maskot"
-                decoding="async"
-                className="relative z-10 w-[88%] h-[88%] object-contain drop-shadow-[0_14px_24px_rgba(17,24,39,0.16)] select-none"
-              />
             </div>
           </Reveal>
         </div>
 
-        {/* 5-Card Product Showcase Row */}
-        <Reveal immediate delayMs={140} durationMs={580}>
-          <div className="mt-5 sm:mt-7 flex md:grid md:grid-cols-5 gap-3 sm:gap-4 overflow-x-auto md:overflow-visible pb-2 md:pb-0 no-scrollbar snap-x relative z-20">
-            {heroCards.map((card, idx) => (
-              <ZeroGravityHeroCard key={idx} card={card} />
-            ))}
-          </div>
-        </Reveal>
+        {/* 5-Card Featured AI Tools Row */}
+        <div className="mt-8 sm:mt-10 flex md:grid md:grid-cols-5 gap-3.5 sm:gap-4 overflow-x-auto md:overflow-visible pb-3 md:pb-0 no-scrollbar snap-x relative z-20">
+          {featuredTiles.map((tile, idx) => (
+            <FeaturedHeroTile
+              key={tile.title}
+              title={tile.title}
+              badge={tile.badge}
+              product={tile.product}
+              onSelect={onSelectProduct}
+              index={idx}
+            />
+          ))}
+        </div>
       </div>
     </section>
   );

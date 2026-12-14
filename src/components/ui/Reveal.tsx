@@ -3,13 +3,13 @@ import React, { useEffect, useRef, useState } from 'react';
 interface RevealProps {
   children: React.ReactNode;
   className?: string;
-  /** Stagger delay in milliseconds (e.g. 60-90ms increments for grids) */
+  /** Stagger delay in milliseconds (90-120ms increments recommended) */
   delayMs?: number;
-  /** Animation duration in milliseconds (650-850ms recommended) */
+  /** Animation duration in milliseconds (900-1100ms cinematic reveal) */
   durationMs?: number;
   /** Optional wrapper element tag */
-  as?: 'div' | 'section' | 'header' | 'footer' | 'article';
-  /** Trigger immediately on mount (useful for above-the-fold Hero content) */
+  as?: 'div' | 'section' | 'header' | 'footer' | 'article' | 'span';
+  /** Trigger immediately on mount (useful for above-the-fold Hero & full-screen transitions) */
   immediate?: boolean;
 }
 
@@ -19,55 +19,66 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
- * Progressive-enhancement Scroll Reveal using IntersectionObserver.
- * - Starts visible if JS or IntersectionObserver is unavailable (safe no-JS fallback).
- * - Animates once only (unobserves immediately after entering viewport).
- * - Uses only GPU-composited opacity, translateY(24px -> 0), and subtle blur(4px -> 0).
- * - Respects prefers-reduced-motion automatically.
+ * Slow Staggered Scroll Reveal using IntersectionObserver.
+ * - Initial hidden state: opacity 0, translateY(28px), blur(6px)
+ * - Revealed state: opacity 1, translateY(0), blur(0px)
+ * - Easing: cubic-bezier(0.16, 1, 0.3, 1), duration 900-1100ms
+ * - Clears filter & will-change immediately after settle so QR codes and sticky elements stay razor sharp.
  */
 export const Reveal: React.FC<RevealProps> = ({
   children,
   className = '',
   delayMs = 0,
-  durationMs = 550,
+  durationMs = 1000,
   as: Component = 'div',
   immediate = false,
 }) => {
   const ref = useRef<HTMLElement | null>(null);
 
-  const [state, setState] = useState<'idle' | 'hidden' | 'visible'>(() => {
+  const [state, setState] = useState<'idle' | 'hidden' | 'visible' | 'settled'>(() => {
     if (typeof window === 'undefined') return 'idle';
-    if (!('IntersectionObserver' in window) || prefersReducedMotion()) return 'visible';
+    if (!('IntersectionObserver' in window) || prefersReducedMotion()) return 'settled';
     return 'hidden';
   });
 
   useEffect(() => {
-    if (state === 'visible' || state === 'idle') return;
+    if (state !== 'hidden') return;
     if (prefersReducedMotion()) {
-      setState('visible');
+      setState('settled');
       return;
     }
 
     if (immediate) {
-      const raf = window.requestAnimationFrame(() => {
-        setState('visible');
+      let raf2 = 0;
+      const raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => {
+          setState('visible');
+        });
       });
-      return () => window.cancelAnimationFrame(raf);
+      return () => {
+        window.cancelAnimationFrame(raf1);
+        window.cancelAnimationFrame(raf2);
+      };
     }
 
     const node = ref.current;
     if (!node || !('IntersectionObserver' in window)) {
-      setState('visible');
+      setState('settled');
       return;
     }
 
-    // Immediate visibility check for elements already inside the viewport on initial load
     const rect = node.getBoundingClientRect();
     if (rect.top < window.innerHeight * 0.96 && rect.bottom > 0) {
-      const raf = window.requestAnimationFrame(() => {
-        setState('visible');
+      let raf2 = 0;
+      const raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => {
+          setState('visible');
+        });
       });
-      return () => window.cancelAnimationFrame(raf);
+      return () => {
+        window.cancelAnimationFrame(raf1);
+        window.cancelAnimationFrame(raf2);
+      };
     }
 
     const observer = new IntersectionObserver(
@@ -82,7 +93,7 @@ export const Reveal: React.FC<RevealProps> = ({
       },
       {
         threshold: 0.01,
-        rootMargin: '0px 0px -24px 0px',
+        rootMargin: '0px 0px -20px 0px',
       }
     );
 
@@ -90,23 +101,40 @@ export const Reveal: React.FC<RevealProps> = ({
     return () => observer.disconnect();
   }, [immediate, state]);
 
+  // Clear filter/transform/will-change immediately after transition completes so QR codes stay crisp
+  useEffect(() => {
+    if (state !== 'visible') return;
+    const totalMs = durationMs + delayMs + 60;
+    const timer = window.setTimeout(() => {
+      setState('settled');
+    }, totalMs);
+    return () => window.clearTimeout(timer);
+  }, [state, durationMs, delayMs]);
+
   const isHidden = state === 'hidden';
-  const style: React.CSSProperties | undefined =
-    state === 'idle'
-      ? undefined
-      : {
-          transitionProperty: 'opacity, transform, filter, box-shadow',
-          transitionDuration: `${durationMs}ms`,
-          transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
-          transitionDelay: isHidden ? '0ms' : `${delayMs}ms`,
-        };
+  const isSettled = state === 'settled' || state === 'idle';
+
+  const style: React.CSSProperties | undefined = isSettled
+    ? undefined
+    : {
+        transitionProperty: 'opacity, transform, filter',
+        transitionDuration: `${durationMs}ms`,
+        transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)',
+        transitionDelay: isHidden ? '0ms' : `${delayMs}ms`,
+      };
+
+  const stateClass = isHidden
+    ? 'reveal-hidden'
+    : isSettled
+      ? 'reveal-settled'
+      : 'reveal-visible';
 
   return (
     <Component
       ref={ref as any}
       data-reveal={state}
       style={style}
-      className={`reveal-block ${isHidden ? 'reveal-hidden' : 'reveal-visible'} ${className}`}
+      className={`reveal-block ${stateClass} ${className}`}
     >
       {children}
     </Component>

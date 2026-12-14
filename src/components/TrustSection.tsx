@@ -18,25 +18,23 @@ export const TrustSection: React.FC = () => {
         ms: 'Akaun Sah & Peribadi',
       }),
       description: pick({
-        id: '100% akun private legal dengan email eksklusif dan keamanan sandi penuh, bukan akun curian atau shared ilegal.',
+        id: '100% akun private legal dengan email eksklusif dan kontrol sandi penuh, bukan akun curian atau shared ilegal.',
         en: '100% legal private accounts with dedicated email & password control, never hacked or illegally shared.',
         zh: '100% 正版官方账号，独享邮箱与独立密码管理，绝非盗号或非法混用。',
-        ms: '100% akaun sah peribadi dengan e-mel eksklusif & kata laluan sendiri, bukan akaun curian atau kongsi haram.',
+        ms: '100% akaun sah peribadi dengan e-mel eksklusif & kata laluan sendiri.',
       }),
       badge: pick({ id: '100% Dedicated', en: '100% Dedicated', zh: '独享专有', ms: '100% Khusus' }),
-      accent: '#DC2626',
     },
     {
       icon: Zap,
       title: pick({ id: 'Instant Delivery', en: 'Instant Delivery', zh: '极速自动交付', ms: 'Penghantaran Pantas' }),
       description: pick({
-        id: 'Kredensial akun atau lisensi API langsung dikirim otomatis dalam 1-3 menit setelah pembayaran QRIS terkonfirmasi.',
-        en: 'Account credentials or API keys are automatically delivered in 1-3 minutes once payment is verified.',
+        id: 'Kredensial akun atau lisensi API langsung dikirim otomatis dalam 1-3 menit setelah pembayaran Dynamic QRIS terkonfirmasi.',
+        en: 'Account credentials or API keys are automatically delivered in 1-3 minutes once Dynamic QRIS payment is verified.',
         zh: '付款完成后系统自动发货，1-3 分钟内即可收到账号凭证或 API 密钥。',
         ms: 'Akaun atau kunci API dihantar secara automatik dalam 1-3 minit selepas bayaran disahkan.',
       }),
       badge: pick({ id: '1-3 Menit', en: '1-3 Minutes', zh: '1-3 分钟', ms: '1-3 Minit' }),
-      accent: '#DC2626',
     },
     {
       icon: Award,
@@ -45,94 +43,84 @@ export const TrustSection: React.FC = () => {
         id: 'Garansi aktif selama durasi langganan. Pergantian akun instan atau perbaikan jika terjadi kendala teknis.',
         en: 'Guaranteed support for your entire active subscription. Instant account replacement if any technical issue arises.',
         zh: '订阅期内享受全周期售后保障，遇到技术问题直接极速换新或排查。',
-        ms: 'Jaminan sepanjang tempoh langganan. Penggantian akaun pantas jika terdapat sebarang isu teknikal.',
+        ms: 'Jaminan sepanjang tempoh langganan dengan penggantian pantas.',
       }),
       badge: pick({ id: 'Garansi Penuh', en: 'Full Replacement', zh: '保障护航', ms: 'Jaminan Penuh' }),
-      accent: '#DC2626',
     },
     {
       icon: Lock,
-      title: pick({ id: 'Secure QRIS Payment', en: 'Secure QRIS Payment', zh: '安全 Dynamic QRIS 支付', ms: 'Bayaran QRIS Selamat' }),
+      title: pick({ id: 'Dynamic QRIS EMVCo', en: 'Dynamic QRIS EMVCo', zh: '安全 Dynamic QRIS 支付', ms: 'Bayaran QRIS Selamat' }),
       description: pick({
-        id: 'Standar Bank Indonesia (EMVCo) dengan kode nominal unik 3 digit, aman, otomatis tanpa upload bukti berbelit.',
-        en: 'Bank Indonesia standard (EMVCo) with unique 3-digit verification code for instant automated reconciliation.',
-        zh: '符合印尼央行标准，具备 3 位随机安全验证码，自动对账无需繁琐确认。',
-        ms: 'Piawaian Bank Indonesia dengan kod unik 3 digit untuk pengesahan automatik dan selamat.',
+        id: 'Standar Bank Indonesia (EMVCo) dengan kode nominal unik 3 digit otomatis terbaca di e-wallet saat scan.',
+        en: 'Bank Indonesia standard (EMVCo) with automatic 3-digit unique code pre-filled by e-wallet scanners.',
+        zh: '符合印尼央行标准，具备 3 位随机安全验证码，扫码自动填充精确金额。',
+        ms: 'Piawaian Bank Indonesia dengan kod unik 3 digit automatik.',
       }),
-      badge: pick({ id: 'Bank Indonesia', en: 'EMVCo QRIS', zh: '银联/QRIS', ms: 'Bank Indonesia' }),
-      accent: '#DC2626',
+      badge: pick({ id: 'EMVCo QRIS', en: 'EMVCo QRIS', zh: 'EMVCo QRIS', ms: 'EMVCo QRIS' }),
     },
     {
       icon: Headphones,
       title: pick({ id: '24/7 Customer Support', en: '24/7 Customer Support', zh: '24 小时客服在线', ms: 'Khidmat Pelanggan 24/7' }),
       description: pick({
-        id: 'Tim customer care siap melayani konsultasi pembelian, panduan login, hingga klaim garansi via Telegram @buybitsofficial.',
-        en: 'Our support team is always ready for purchase guidance, login setup, and warranty assistance via Telegram @buybitsofficial.',
-        zh: '专业客服团队随时解答选购疑问、登录配置与售后换新，Telegram @buybitsofficial 实时响应。',
-        ms: 'Pasukan sokongan sedia membantu panduan pembelian, cara log masuk dan tuntutan waranti melalui Telegram @buybitsofficial.',
+        id: 'Tim support VeloAI siap membantu konsultasi produk, panduan login, hingga klaim garansi kapan saja.',
+        en: 'The VeloAI support team is ready 24/7 for purchase guidance, setup help, and instant warranty claims.',
+        zh: 'VeloAI 专业客服团队 24/7 实时响应咨询、登录配置与售后换新。',
+        ms: 'Pasukan sokongan VeloAI sedia membantu anda 24/7.',
       }),
-      badge: pick({ id: '@buybitsofficial', en: '@buybitsofficial', zh: '专属客服', ms: '@buybitsofficial' }),
-      accent: '#DC2626',
+      badge: 'VELOAI CARE',
     },
   ];
 
   return (
-    <section className="py-14 sm:py-20 bg-[#111827] text-white relative overflow-hidden border-t border-white/10">
+    <section className="py-14 sm:py-20 bg-[#0B0D12] text-[#FAFAFA] relative overflow-hidden border-t-[3px] border-[#FAFAFA]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        {/* Section Header */}
-        <Reveal durationMs={550} className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#F29A45] bg-[#252D40] border border-white/12 px-3.5 py-1 rounded-full uppercase tracking-wider font-space">
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#F29A45]" />
+        <Reveal durationMs={1000} className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-[#0B0D12] bg-[#C8FF00] border-[2px] border-[#0B0D12] shadow-[3px_3px_0px_#000000] px-3.5 py-1 rounded-[2px] uppercase tracking-wider font-space">
+            <CheckCircle2 className="w-3.5 h-3.5 text-[#0B0D12]" />
             {pick({
-              id: 'STANDAR KUALITAS BUYBITS',
-              en: 'BUYBITS QUALITY STANDARDS',
-              zh: 'BUYBITS 卓越服务标准',
-              ms: 'PIAWAIAN KUALITI BUYBITS',
+              id: 'STANDAR KUALITAS VELOAI',
+              en: 'VELOAI QUALITY STANDARDS',
+              zh: 'VELOAI 卓越服务标准',
+              ms: 'PIAWAIAN KUALITI VELOAI',
             })}
           </span>
-          <h2 className="font-display text-2xl sm:text-4xl font-extrabold uppercase tracking-tight mt-4 text-white">
+          <h2 className="font-display text-2xl sm:text-4xl font-extrabold uppercase tracking-tight mt-4 text-[#FAFAFA]">
             {pick({
-              id: 'MENGAPA RIBUAN PELANGGAN MEMILIH KAMI?',
-              en: 'WHY THOUSANDS OF BUYERS CHOOSE US',
-              zh: '为何数千名开发者与用户选择我们？',
-              ms: 'MENGAPA RIBUAN PELANGGAN MEMILIH KAMI?',
+              id: 'MENGAPA RIBUAN BUILDER MEMILIH VELOAI?',
+              en: 'WHY THOUSANDS OF BUILDERS CHOOSE VELOAI',
+              zh: '为何数千名开发者选择 VELOAI？',
+              ms: 'MENGAPA RIBUAN PENGGUNA MEMILIH VELOAI?',
             })}
           </h2>
-          <p className="text-xs sm:text-sm text-white/65 mt-2.5 leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#9CA3AF] mt-3 leading-relaxed">
             {pick({
-              id: 'Komitmen kami memberikan layanan produk akun digital dan AI terbaik dengan keamanan dan kenyamanan maksimal.',
-              en: 'Our commitment to providing top-tier digital AI accounts with maximum reliability and security.',
+              id: 'Infrastruktur marketplace AI dengan pengiriman instan, keamanan penuh, dan pembayaran Dynamic QRIS otomatis.',
+              en: 'AI marketplace infrastructure engineered for instant delivery, full warranty, and automated Dynamic QRIS payments.',
               zh: '专注为您提供最高品质、安全可靠的数字账号与 AI 工具支持。',
               ms: 'Komitmen kami memberikan akaun digital & AI terbaik dengan jaminan keselamatan maksimum.',
             })}
           </p>
         </Reveal>
 
-        {/* 5 Pillars Grid — Lighter Navy #252D40 Cards with Subtle Borders & Orange Icons */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {trustPillars.map((pillar, idx) => {
             const Icon = pillar.icon;
             return (
-              <Reveal
-                key={idx}
-                delayMs={idx * 60}
-                durationMs={550}
-                className="h-full"
-              >
-                <div className="h-full bg-[#252D40] border border-white/10 rounded-2xl p-6 dark-card-hover hover:border-[#F29A45]/45 group">
+              <Reveal key={idx} delayMs={idx * 100} durationMs={1000} className="h-full">
+                <div className="h-full neo-card p-6 hover:border-[#C8FF00] hover:shadow-[6px_6px_0px_#C8FF00] group">
                   <div className="flex items-center justify-between gap-3 mb-4">
-                    <div className="w-11 h-11 rounded-xl bg-[#F29A45]/15 border border-[#F29A45]/30 text-[#F29A45] flex items-center justify-center transition-colors group-hover:bg-[#F29A45] group-hover:text-white">
-                      <Icon className="w-5 h-5" />
+                    <div className="w-11 h-11 rounded-[2px] bg-[#0B0D12] border-[2.5px] border-[#C8FF00] text-[#C8FF00] flex items-center justify-center transition-colors group-hover:bg-[#C8FF00] group-hover:text-[#0B0D12]">
+                      <Icon className="w-5 h-5 stroke-[2.5]" />
                     </div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#111827]/70 text-emerald-300 border border-emerald-400/20 font-space">
+                    <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-[2px] bg-[#0B0D12] text-[#00E5FF] border-[1.5px] border-[#00E5FF]/60 font-space">
                       {pillar.badge}
                     </span>
                   </div>
 
-                  <h3 className="font-display text-base sm:text-lg font-bold uppercase text-white tracking-tight mb-2 group-hover:text-[#F29A45] transition-colors">
+                  <h3 className="font-display text-base sm:text-lg font-extrabold uppercase text-[#FAFAFA] tracking-tight mb-2 group-hover:text-[#C8FF00] transition-colors">
                     {pillar.title}
                   </h3>
-                  <p className="text-xs sm:text-[13px] text-white/70 leading-relaxed">
+                  <p className="text-xs sm:text-[13px] text-[#9CA3AF] leading-relaxed">
                     {pillar.description}
                   </p>
                 </div>

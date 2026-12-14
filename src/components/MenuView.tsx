@@ -1,9 +1,8 @@
 import React, { useState, useMemo, useDeferredValue } from 'react';
-import { Search, Filter, Sparkles, SlidersHorizontal, ArrowUpDown } from 'lucide-react';
+import { Search, Sparkles, ArrowUpDown } from 'lucide-react';
 import { CategoryType, Product, BrandType } from '../types';
 import { ProductCard } from './ProductCard';
 import { Reveal } from './ui/Reveal';
-import { BrandLogo } from './BrandLogo';
 import { useLanguage } from '../context/LanguageContext';
 import { Language } from '../i18n/translations';
 import { translateCategoryLabel } from '../i18n/productTranslations';
@@ -68,7 +67,6 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
   const filteredProducts = useMemo(() => {
     return products
       .filter((p) => {
-        // Category filter (case-insensitive & synonym mapping)
         if (selectedCategory !== 'ALL') {
           const sel = selectedCategory.toLowerCase();
           const cat = p.category.toLowerCase();
@@ -82,11 +80,9 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
             (sel === 'developer' && (cat === 'developer' || cat === 'api'));
           if (!matchCat) return false;
         }
-        // Brand filter
         if (selectedBrand !== 'ALL' && p.brand !== selectedBrand) {
           return false;
         }
-        // Search filter (deferred to keep input typing crisp)
         if (deferredSearchQuery.trim()) {
           const q = deferredSearchQuery.toLowerCase();
           const matchName = p.name.toLowerCase().includes(q);
@@ -109,43 +105,60 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
   }, [products, selectedCategory, selectedBrand, deferredSearchQuery, sortBy]);
 
   return (
-    <div className="py-8 sm:py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="py-10 sm:py-14 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       {/* Page Header */}
-      <Reveal immediate durationMs={550} className="mb-8">
-        <div className="flex items-center gap-2 text-[#DC4545] text-xs font-bold uppercase tracking-wider mb-1.5 font-space">
-          <Sparkles className="w-4 h-4 text-[#F29A45]" />
+      <Reveal immediate durationMs={980} className="mb-8">
+        <div className="inline-flex items-center gap-2 bg-[#141822] border-[2px] border-[#C8FF00] px-3 py-1 rounded-[2px] text-[#C8FF00] text-[11px] font-black uppercase tracking-wider mb-3 font-space shadow-[3px_3px_0px_#C8FF00]">
+          <Sparkles className="w-3.5 h-3.5" />
           <span>
             {pick({
-              id: 'Katalog Lengkap Produk & Akun AI',
-              en: 'Complete Catalog of AI Tools & Accounts',
-              zh: 'AI 工具与正版账号完整目录',
-              ms: 'Katalog Lengkap Alat AI & Akaun',
+              id: 'Katalog Lengkap VeloAI',
+              en: 'Complete VeloAI Catalog',
+              zh: 'VeloAI 完整产品目录',
+              ms: 'Katalog Lengkap VeloAI',
             })}
           </span>
         </div>
-        <h1 className="text-2xl sm:text-4xl font-extrabold text-[#171C2B] uppercase tracking-tight font-display">
+        <h1 className="text-2xl sm:text-4xl font-extrabold text-[#FAFAFA] uppercase tracking-tight font-display">
           {pick({
-            id: 'MENU PRODUK & LAYANAN AI',
-            en: 'PRODUCT CATALOG & AI SERVICES',
-            zh: '产品目录与 AI 服务',
-            ms: 'MENU PRODUK & PERKHIDMATAN AI',
+            id: 'KATALOG PRODUK & AKUN AI',
+            en: 'AI PRODUCT & ACCOUNT CATALOG',
+            zh: 'AI 产品与正版账号目录',
+            ms: 'KATALOG PRODUK & AKAUN AI',
           })}
         </h1>
-        <p className="text-xs sm:text-sm text-[#737987] mt-1.5 max-w-2xl leading-relaxed">
+        <p className="text-xs sm:text-sm text-[#9CA3AF] mt-2 max-w-2xl leading-relaxed">
           {pick({
-            id: 'Pilih akun AI resmi personal private untuk kebutuhan coding, riset skripsi, copywriting, image generator, hingga token API backend.',
-            en: 'Explore official personal private AI accounts for coding, research, copywriting, image generation, and API tokens.',
-            zh: '挑选官方正版独享 AI 账号，满足编程开发、学术研究、文案创作、图像生成与后端 API 调用需求。',
-            ms: 'Pilih akaun AI rasmi peribadi untuk keperluan pengekodan, penyelidikan, penulisan iklan, penjana imej hingga token API.',
+            id: 'Pilih akun AI resmi private untuk coding, riset, copywriting, image generator, hingga API key dengan pembayaran Dynamic QRIS instan.',
+            en: 'Explore official private AI accounts for coding, research, copywriting, image generation, and API keys with instant Dynamic QRIS.',
+            zh: '挑选官方正版独享 AI 账号，满足编程开发、学术研究、文案创作与图像生成需求。',
+            ms: 'Pilih akaun AI rasmi peribadi dengan bayaran Dynamic QRIS segera.',
           })}
         </p>
       </Reveal>
 
-      {/* Filter and Control Bar */}
-      <Reveal immediate delayMs={60} durationMs={550} className="bg-white rounded-2xl p-4 sm:p-5 border border-[#D8DCE5] shadow-[0_2px_10px_-3px_rgba(17,24,39,0.06)] mb-8 space-y-4">
+      {/* Filter & Search Bar */}
+      <Reveal immediate delayMs={110} durationMs={1000} className="neo-card p-4 sm:p-6 mb-8 space-y-4">
+        {/* Search Input */}
+        <div className="relative">
+          <Search className="w-4 h-4 text-[#C8FF00] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder={pick({
+              id: 'Cari Claude, ChatGPT, Cursor, Gemini, API...',
+              en: 'Search Claude, ChatGPT, Cursor, Gemini, API...',
+              zh: '搜索 Claude、ChatGPT、Cursor、Gemini...',
+              ms: 'Cari Claude, ChatGPT, Cursor, Gemini...',
+            })}
+            className="neo-input w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm font-bold font-space"
+          />
+        </div>
+
         {/* Category Buttons */}
         <div>
-          <span className="text-[10px] font-bold text-[#737987] uppercase tracking-wider block mb-2.5 font-space">
+          <span className="text-[10px] font-black text-[#9CA3AF] uppercase tracking-wider block mb-2.5 font-space">
             {pick({
               id: 'Kategori Produk',
               en: 'Product Categories',
@@ -157,33 +170,39 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
             {categories.map((cat) => {
               const isSelected = selectedCategory === cat;
               const displayLabel = translateCategoryLabel(cat, language);
-              const count = cat === 'ALL'
-                ? products.length
-                : products.filter(p => {
-                    const sel = cat.toLowerCase();
-                    const c = p.category.toLowerCase();
-                    return c === sel ||
-                      (sel === 'hiburan' && c === 'entertainment') ||
-                      (sel === 'cloud storage' && (c === 'cloud' || c === 'cloud storage')) ||
-                      (sel === 'kreatif' && c === 'creative') ||
-                      (sel === 'ai assistant' && c === 'ai assistant') ||
-                      (sel === 'ai image' && c === 'ai image') ||
-                      (sel === 'developer' && c === 'developer');
-                  }).length;
+              const count =
+                cat === 'ALL'
+                  ? products.length
+                  : products.filter((p) => {
+                      const sel = cat.toLowerCase();
+                      const c = p.category.toLowerCase();
+                      return (
+                        c === sel ||
+                        (sel === 'hiburan' && c === 'entertainment') ||
+                        (sel === 'cloud storage' && (c === 'cloud' || c === 'cloud storage')) ||
+                        (sel === 'kreatif' && c === 'creative') ||
+                        (sel === 'ai assistant' && c === 'ai assistant') ||
+                        (sel === 'ai image' && c === 'ai image') ||
+                        (sel === 'developer' && (c === 'developer' || c === 'api'))
+                      );
+                    }).length;
               return (
                 <button
                   key={cat}
+                  type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider cursor-pointer font-space flex items-center gap-1.5 border ${
+                  className={`px-3.5 py-1.5 rounded-[2px] text-xs font-black uppercase tracking-wider cursor-pointer font-space flex items-center gap-1.5 border-[2px] ${
                     isSelected
-                      ? 'bg-[#111827] text-white border-[#111827] shadow-xs'
-                      : 'bg-[#F5F4F0] hover:bg-white text-[#171C2B] border-[#D8DCE5] hover:border-[#F29A45]'
+                      ? 'bg-[#C8FF00] text-[#0B0D12] border-[#0B0D12] shadow-[3px_3px_0px_#000000]'
+                      : 'bg-[#0B0D12] hover:border-[#C8FF00] text-[#FAFAFA] border-[#FAFAFA]/30'
                   }`}
                 >
                   <span>{displayLabel}</span>
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-bold ${
-                    isSelected ? 'bg-[#F29A45] text-white' : 'bg-white text-[#737987] border border-[#D8DCE5]'
-                  }`}>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded-[2px] font-black ${
+                      isSelected ? 'bg-[#0B0D12] text-[#C8FF00]' : 'bg-[#141822] text-[#9CA3AF]'
+                    }`}
+                  >
                     {count}
                   </span>
                 </button>
@@ -192,18 +211,18 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
           </div>
         </div>
 
-        {/* Brand Selector and Sort Selector */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3.5 border-t border-[#D8DCE5]">
-          {/* Brand Chips */}
+        {/* Brand Selector & Sort */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t-2 border-[#FAFAFA]/15">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-2xl no-scrollbar font-space">
             {brands.map((b) => (
               <button
                 key={b.id}
+                type="button"
                 onClick={() => setSelectedBrand(b.id)}
-                className={`px-3 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap cursor-pointer border ${
+                className={`px-3 py-1.5 rounded-[2px] text-[11px] font-black uppercase whitespace-nowrap cursor-pointer border-[2px] ${
                   selectedBrand === b.id
-                    ? 'bg-[#DC4545] text-white border-[#DC4545]'
-                    : 'bg-white text-[#171C2B] border-[#D8DCE5] hover:border-[#F29A45]'
+                    ? 'bg-[#00E5FF] text-[#0B0D12] border-[#0B0D12]'
+                    : 'bg-[#0B0D12] text-[#FAFAFA]/85 border-[#FAFAFA]/25 hover:border-[#00E5FF]'
                 }`}
               >
                 {b.name}
@@ -211,13 +230,12 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
             ))}
           </div>
 
-          {/* Sort Dropdown */}
           <div className="flex items-center gap-2 flex-shrink-0 font-space">
-            <ArrowUpDown className="w-3.5 h-3.5 text-[#F29A45]" />
+            <ArrowUpDown className="w-3.5 h-3.5 text-[#C8FF00]" />
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
-              className="text-xs bg-white border border-[#D8DCE5] hover:border-[#111827]/30 rounded-xl px-3 py-1.5 font-bold text-[#171C2B] focus:outline-hidden cursor-pointer"
+              className="neo-input text-xs px-3 py-1.5 font-bold cursor-pointer"
             >
               <option value="recommended">{t('store.sort_recommended')}</option>
               <option value="sold">{t('store.sort_sold')}</option>
@@ -230,24 +248,23 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
       </Reveal>
 
       {/* Result Stats */}
-      <div className="flex items-center justify-between text-xs text-neutral-500 font-semibold mb-4 px-1">
-        <span>
-          {t('store.showing_products', { count: filteredProducts.length })}
-        </span>
+      <div className="flex items-center justify-between text-xs text-[#9CA3AF] font-bold mb-5 px-1 font-space uppercase">
+        <span>{t('store.showing_products', { count: filteredProducts.length })}</span>
         {searchQuery && (
           <span>
-            {pick({ id: 'Filter pencarian:', en: 'Search filter:', zh: '搜索关键词:', ms: 'Penapis carian:' })} <b>"{searchQuery}"</b>
+            {pick({ id: 'Filter:', en: 'Filter:', zh: '搜索:', ms: 'Penapis:' })}{' '}
+            <b className="text-[#C8FF00]">"{searchQuery}"</b>
           </span>
         )}
       </div>
 
       {/* Products Grid */}
       {filteredProducts.length === 0 ? (
-        <div className="bg-white rounded-3xl p-12 text-center border border-neutral-200 space-y-3">
-          <div className="w-16 h-16 rounded-full bg-neutral-100 flex items-center justify-center mx-auto text-neutral-400">
+        <div className="neo-card p-12 text-center space-y-4">
+          <div className="w-16 h-16 rounded-[2px] bg-[#0B0D12] border-[2.5px] border-[#C8FF00] flex items-center justify-center mx-auto text-[#C8FF00]">
             <Search className="w-8 h-8" />
           </div>
-          <h3 className="text-base font-bold text-neutral-800">
+          <h3 className="text-base font-black uppercase text-[#FAFAFA] font-display">
             {pick({
               id: 'Produk Tidak Ditemukan',
               en: 'No Products Found',
@@ -255,21 +272,22 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
               ms: 'Produk Tidak Ditemui',
             })}
           </h3>
-          <p className="text-xs text-neutral-500 max-w-sm mx-auto">
+          <p className="text-xs text-[#9CA3AF] max-w-sm mx-auto">
             {pick({
-              id: `Tidak ada produk yang cocok dengan pencarian "${searchQuery}". Silakan coba kata kunci lain seperti Claude, ChatGPT, Cursor, atau OpenAI.`,
-              en: `No products matched "${searchQuery}". Please try keywords like Claude, ChatGPT, Cursor, or OpenAI.`,
-              zh: `没有找到与“${searchQuery}”匹配的商品，请尝试 Claude、ChatGPT、Cursor 或 OpenAI 等关键词。`,
-              ms: `Tiada produk yang sepadan dengan carian "${searchQuery}". Cuba kata kunci lain seperti Claude, ChatGPT, Cursor atau OpenAI.`,
+              id: `Tidak ada produk yang cocok dengan "${searchQuery}". Coba kata kunci lain seperti Claude, ChatGPT, atau Cursor.`,
+              en: `No products matched "${searchQuery}". Try keywords like Claude, ChatGPT, or Cursor.`,
+              zh: `没有找到与“${searchQuery}”匹配的商品，请尝试 Claude、ChatGPT 或 Cursor。`,
+              ms: `Tiada produk yang sepadan dengan "${searchQuery}".`,
             })}
           </p>
           <button
+            type="button"
             onClick={() => {
               setSelectedCategory('ALL');
               setSelectedBrand('ALL');
               onSearchChange('');
             }}
-            className="px-5 py-2 bg-neutral-900 text-white text-xs font-bold rounded-full cursor-pointer"
+            className="neo-btn-lime px-5 py-2.5 text-xs font-black uppercase cursor-pointer font-space"
           >
             {pick({
               id: 'Reset Semua Filter',
@@ -280,12 +298,12 @@ export const MenuView: React.FC<MenuViewProps> = React.memo(({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {filteredProducts.map((product, idx) => (
             <Reveal
               key={product.id}
-              delayMs={(idx % 4) * 60}
-              durationMs={550}
+              delayMs={(idx % 4) * 100}
+              durationMs={1000}
               className="h-full neo-product-card-slot"
             >
               <ProductCard
