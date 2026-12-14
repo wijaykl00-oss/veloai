@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, ArrowUpRight, ShieldCheck, Zap, Cpu } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Cpu } from 'lucide-react';
 import { Product } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { Reveal } from './ui/Reveal';
@@ -96,9 +96,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-8 lg:gap-10">
-          {/* LEFT COLUMN: Brutalist Display Headline, Stats & CTAs */}
-          <div className="lg:col-span-7 space-y-6">
+        <div className="max-w-4xl">
+          {/* Brutalist Display Headline, Stats & CTAs */}
+          <div className="space-y-6">
             <Reveal immediate delayMs={0} durationMs={950}>
               <div className="inline-flex items-center gap-2 bg-[#141822] border-[2.5px] border-[#C8FF00] px-3.5 py-1.5 rounded-[2px] shadow-[4px_4px_0px_#C8FF00]">
                 <Cpu className="w-3.5 h-3.5 text-[#C8FF00]" />
@@ -172,41 +172,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               </div>
             </Reveal>
           </div>
-
-          {/* RIGHT COLUMN: VeloAI Brand Emblem Card */}
-          <Reveal immediate delayMs={180} durationMs={1050} className="lg:col-span-5 flex items-center justify-center">
-            <div className="w-full max-w-[360px] neo-card-lime p-6 relative">
-              <div className="flex items-center justify-between pb-4 mb-5 border-b-2 border-[#FAFAFA]/15">
-                <span className="text-[10px] font-black uppercase tracking-[0.16em] text-[#C8FF00] font-space">
-                  SYS // VERIFIED AI STORE
-                </span>
-                <span className="px-2 py-0.5 text-[10px] font-black uppercase bg-[#C8FF00] text-[#0B0D12] rounded-[2px] font-space">
-                  ONLINE
-                </span>
-              </div>
-
-              <div className="flex items-center justify-center py-2">
-                <div className="w-40 h-40 sm:w-48 sm:h-48 border-[3px] border-[#FAFAFA] rounded-[2px] shadow-[6px_6px_0px_#000000] overflow-hidden bg-[#0B0D12]">
-                  <img
-                    src="/veloai-logo.png"
-                    alt="VeloAI — The AI Marketplace"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              </div>
-
-              <div className="mt-5 pt-4 border-t-2 border-[#FAFAFA]/15 grid grid-cols-2 gap-2.5 text-[11px] font-bold font-space">
-                <div className="flex items-center gap-1.5 text-[#FAFAFA]">
-                  <Zap className="w-3.5 h-3.5 text-[#C8FF00] shrink-0" />
-                  <span>DYNAMIC QRIS</span>
-                </div>
-                <div className="flex items-center gap-1.5 text-[#00E5FF]">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#00E5FF] shrink-0" />
-                  <span>100% PRIVATE</span>
-                </div>
-              </div>
-            </div>
-          </Reveal>
         </div>
 
         {/* 5-Card Featured AI Tools Row */}
