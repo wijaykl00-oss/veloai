@@ -60,13 +60,13 @@
 
 @layer utilities {
   .font-display {
-    font-family: 'Syne', 'Archivo Black', 'Space Grotesk', sans-serif;
+    font-family: 'Space Grotesk', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   }
   .font-brutal {
-    font-family: 'Archivo Black', 'Syne', sans-serif;
+    font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
   }
   .font-space {
-    font-family: 'Space Grotesk', monospace, sans-serif;
+    font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
   }
   .font-body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;

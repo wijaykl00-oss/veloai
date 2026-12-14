@@ -109,12 +109,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             </Reveal>
 
             <Reveal immediate delayMs={100} durationMs={1000}>
-              <h1 className="font-display text-3xl sm:text-5xl lg:text-[54px] font-extrabold text-[#FAFAFA] tracking-tight leading-[1.06] uppercase">
+              <h1 className="font-display text-2xl sm:text-4xl lg:text-[44px] font-bold text-[#FAFAFA] tracking-[-0.02em] leading-[1.16] uppercase">
                 {t('hero.title_part1')}{' '}
-                <span className="inline-flex items-center justify-center align-middle mx-1 px-2.5 py-1 bg-[#C8FF00] text-[#0B0D12] border-[2.5px] border-[#0B0D12] rounded-[2px] shadow-[4px_4px_0px_#000000]">
-                  <ArrowRight className="w-5 h-5 sm:w-6 sm:h-6 stroke-[3]" />
+                <span className="inline-flex items-center justify-center align-middle mx-1 px-2 py-0.5 bg-[#C8FF00] text-[#0B0D12] border-[2px] border-[#0B0D12] rounded-[2px] shadow-[3px_3px_0px_#000000]">
+                  <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.75]" />
                 </span>{' '}
-                <span className="velo-cyber-text">{t('hero.title_part2')}</span>
+                <span className="text-[#C8FF00]">{t('hero.title_part2')}</span>
               </h1>
             </Reveal>
 
